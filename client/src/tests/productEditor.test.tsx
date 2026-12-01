@@ -245,5 +245,25 @@ describe('product editor', () => {
       fireEvent.change(input, { target: { files: [new File([new Uint8Array([137, 80, 78, 71])], 'a.png', { type: 'image/png' })] } });
       expect(await screen.findByText(/not set up on this server/i)).toBeInTheDocument();
     });
+
+    it('rejects unsupported file formats up front and allows promoting a second uploaded image to cover', async () => {
+      fetchMock.mockResolvedValue(ok({ secureUrl: 'https://cdn.example.com/loafer-side.webp' }));
+      const { container } = render(<ProductEditor product={existing} token="t" onClose={vi.fn()} onSaved={vi.fn()} />);
+      const input = container.querySelector('input[type=file]') as HTMLInputElement;
+
+      // Reject unsupported format
+      fireEvent.change(input, { target: { files: [new File(['gif'], 'anim.gif', { type: 'image/gif' })] } });
+      expect(await screen.findByText(/Unsupported image format/i)).toBeInTheDocument();
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      // Valid file upload appends to the gallery
+      fireEvent.change(input, { target: { files: [new File([new Uint8Array([1, 2, 3])], 'side.webp', { type: 'image/webp' })] } });
+      expect(await screen.findByDisplayValue('https://cdn.example.com/loafer-side.webp')).toBeInTheDocument();
+
+      // Promote the newly uploaded image (last "Set as Cover" button) to Cover (moves to Image 1)
+      const coverButtons = screen.getAllByRole('button', { name: /Set as Cover/i });
+      fireEvent.click(coverButtons[coverButtons.length - 1]);
+      expect(screen.getByLabelText('Image 1 link')).toHaveValue('https://cdn.example.com/loafer-side.webp');
+    });
   });
 });

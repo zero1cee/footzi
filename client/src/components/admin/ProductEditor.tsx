@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X, Upload, Image as ImageIcon, Star, Loader2, AlertCircle } from 'lucide-react';
 import { adminService } from '@/services/adminService';
 import { Button } from '@/components/ui/Button';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -9,6 +9,7 @@ const BADGES = ['', 'New Arrival', 'Best Seller', 'Artisan Heritage', 'Limited R
 const ALL_SIZES = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
 const inputClass = 'w-full bg-white border border-ivory-300 px-3 py-2 rounded-xs text-xs focus:outline-none focus:border-charcoal-900';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/avif'];
 
 const readAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -72,8 +73,11 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
   const [cells, setCells] = useState<Record<string, Cell>>({});
   const [fillValue, setFillValue] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [brokenImages, setBrokenImages] = useState<Record<number, boolean>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const dialogRef = useDialogA11y<HTMLFormElement>(true, onClose);
 
@@ -105,23 +109,66 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [named, sortedSizes, cells, existingBySlot, form.name]);
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
-    setError(null);
-    if (file.size > MAX_IMAGE_BYTES) {
-      setError('That image is over 5 MB. Choose a smaller one.');
-      return;
+  const handleFiles = async (fileList: FileList | File[] | null | undefined) => {
+    if (!fileList || fileList.length === 0) return;
+    setUploadError(null);
+
+    const files = Array.from(fileList);
+    for (const file of files) {
+      if (file.type && !ALLOWED_IMAGE_TYPES.includes(file.type)) {
+        setUploadError('Unsupported image format. Choose a PNG, JPG, WebP, or AVIF image.');
+        return;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        setUploadError('That image is over 5 MB. Choose a smaller one.');
+        return;
+      }
     }
+
     setUploading(true);
     try {
-      const result = await adminService.uploadProductImage(await readAsDataUrl(file), token);
-      setImages((prev) => [...prev.filter(Boolean), result.secureUrl]);
+      for (const file of files) {
+        const result = await adminService.uploadProductImage(await readAsDataUrl(file), token);
+        const finalUrl = result.secureUrl || result.optimizedUrl;
+        setImages((prev) => [...prev.filter(Boolean), finalUrl]);
+      }
+      setBrokenImages({});
     } catch (err: any) {
-      setError(err.message || 'The upload failed');
+      setUploadError(err.message || 'The upload failed');
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
     }
+  };
+
+  const makeCover = (index: number) => {
+    if (index <= 0 || index >= images.length) return;
+    setImages((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.unshift(moved);
+      return next;
+    });
+    setColours((prev) =>
+      prev.map((c) => {
+        if (c.imageIndex === index) return { ...c, imageIndex: 0 };
+        if (c.imageIndex < index) return { ...c, imageIndex: c.imageIndex + 1 };
+        return c;
+      })
+    );
+    setBrokenImages({});
+  };
+
+  const handleRemoveImage = (index: number) => {
+    setImages((prev) => prev.filter((_, j) => j !== index));
+    setColours((prev) =>
+      prev.map((c) => {
+        if (c.imageIndex === index) return { ...c, imageIndex: 0 };
+        if (c.imageIndex > index) return { ...c, imageIndex: c.imageIndex - 1 };
+        return c;
+      })
+    );
+    setBrokenImages({});
   };
 
   const fillEmpty = () => {
@@ -263,26 +310,145 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
           <textarea id="pe-features" rows={3} className={inputClass} value={form.features} onChange={(e) => setForm({ ...form, features: e.target.value })} />
         </div>
 
-        <fieldset className="space-y-2">
-          <legend className="block font-semibold text-charcoal-700">Images (the first is the cover)</legend>
-          {images.map((url, i) => (
-            <div key={i} className="flex items-center gap-2">
-              {url && <img src={url} alt="" className="w-9 h-9 object-cover rounded-xs border border-ivory-300" />}
-              <span className="w-5 text-charcoal-500 text-center">{i + 1}</span>
-              <input aria-label={`Image ${i + 1} link`} className={inputClass} value={url} placeholder="https://…" onChange={(e) => setImages((prev) => prev.map((p, j) => (j === i ? e.target.value : p)))} />
-              <button type="button" aria-label={`Remove image ${i + 1}`} disabled={images.length === 1} onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))} className="p-1.5 text-charcoal-500 hover:text-red-700 disabled:opacity-30">
-                <Trash2 className="w-4 h-4" />
-              </button>
+        <fieldset className="space-y-3 bg-ivory-50/70 p-4 rounded-xs border border-ivory-200">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <legend className="font-semibold text-charcoal-800">
+              Product Imagery (Image 1 is the storefront cover)
+            </legend>
+            <span className="text-[10px] text-charcoal-500">
+              {imageCount} {imageCount === 1 ? 'image' : 'images'} attached
+            </span>
+          </div>
+
+          {/* Drag & Drop Upload Dropzone */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              void handleFiles(e.dataTransfer.files);
+            }}
+            className={`border-2 border-dashed rounded-xs p-4 text-center transition-colors ${
+              isDragging
+                ? 'border-sand-500 bg-sand-50'
+                : 'border-ivory-300 bg-white hover:border-sand-400'
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-ivory-100 border border-ivory-300 flex items-center justify-center text-sand-600 shrink-0">
+                {uploading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Upload className="w-4 h-4" />
+                )}
+              </div>
+              <div className="text-center sm:text-left">
+                <p className="text-xs text-charcoal-800 font-medium">
+                  Drag &amp; drop shoe photos here, or{' '}
+                  <label className="font-semibold text-sand-700 hover:text-charcoal-950 underline cursor-pointer">
+                    {uploading ? 'Uploading…' : 'Upload a file'}
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      multiple
+                      accept="image/png,image/jpeg,image/webp,image/avif"
+                      className="sr-only"
+                      disabled={uploading}
+                      onChange={(e) => void handleFiles(e.target.files)}
+                    />
+                  </label>
+                </p>
+                <p className="text-[10px] text-charcoal-500 mt-0.5">
+                  PNG, JPG, WebP, or AVIF • Max 5 MB per photo • Optimized via Cloudinary
+                </p>
+              </div>
             </div>
-          ))}
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => setImages((prev) => [...prev, ''])} className="flex items-center gap-1 font-semibold text-charcoal-800 underline py-1">
+          </div>
+
+          {/* Inline upload validation / server feedback right inside the image section */}
+          {uploadError && (
+            <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-xs flex items-start gap-2 text-[11px]" role="alert">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{uploadError}</span>
+            </div>
+          )}
+
+          {/* Attached Image Rows */}
+          <div className="space-y-2">
+            {images.map((url, i) => {
+              const trimmed = url.trim();
+              const isBroken = Boolean(brokenImages[i]);
+              return (
+                <div key={i} className="flex items-center gap-2.5 bg-white p-2 rounded-xs border border-ivory-200">
+                  <div className="w-11 h-11 rounded-xs border border-ivory-300 bg-ivory-100 flex items-center justify-center overflow-hidden shrink-0">
+                    {trimmed && !isBroken ? (
+                      <img
+                        src={trimmed}
+                        alt=""
+                        className="w-full h-full object-cover"
+                        onError={() => setBrokenImages((prev) => ({ ...prev, [i]: true }))}
+                      />
+                    ) : (
+                      <ImageIcon className="w-4 h-4 text-charcoal-400" />
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] uppercase tracking-wider font-semibold text-charcoal-500">
+                        Image {i + 1} {i === 0 && <span className="ml-1 text-sand-700 bg-sand-100 px-1.5 py-0.5 rounded-xs">Cover</span>}
+                      </span>
+                      {i > 0 && trimmed && (
+                        <button
+                          type="button"
+                          onClick={() => makeCover(i)}
+                          className="text-[10px] font-semibold text-sand-700 hover:text-charcoal-950 inline-flex items-center gap-1"
+                        >
+                          <Star className="w-3 h-3" /> Set as Cover
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      aria-label={`Image ${i + 1} link`}
+                      className={inputClass}
+                      value={url}
+                      placeholder="https://…"
+                      onChange={(e) => {
+                        setBrokenImages((prev) => ({ ...prev, [i]: false }));
+                        setImages((prev) => prev.map((p, j) => (j === i ? e.target.value : p)));
+                      }}
+                    />
+                    {isBroken && trimmed && (
+                      <p className="text-[10px] text-amber-700">Preview failed to load — verify this URL is publicly reachable.</p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label={`Remove image ${i + 1}`}
+                    disabled={images.length === 1}
+                    onClick={() => handleRemoveImage(i)}
+                    className="p-1.5 text-charcoal-500 hover:text-red-700 disabled:opacity-30 shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => setImages((prev) => [...prev, ''])}
+              className="flex items-center gap-1 font-semibold text-charcoal-800 hover:text-sand-700 underline py-1"
+            >
               <Plus className="w-3.5 h-3.5" /> Add image link
             </button>
-            <label className="font-semibold text-charcoal-800 underline cursor-pointer">
-              {uploading ? 'Uploading…' : 'Upload a file'}
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/avif" className="sr-only" disabled={uploading} onChange={(e) => handleFile(e.target.files?.[0])} />
-            </label>
           </div>
         </fieldset>
 
