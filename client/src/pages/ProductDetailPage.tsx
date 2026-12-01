@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { useProducts, useProductBySlug, useSubmitReview } from '@/hooks/useProducts';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { MOCK_PRODUCTS } from '@/data/mockProducts';
 import { useCartStore } from '@/store/useCartStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { formatINR } from '@/lib/utils';
@@ -249,10 +248,9 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
     }
   };
 
-  // Related styles come from the live catalogue (so prices and stock are current); the built-in
-  // list is only a fallback for when the server cannot be reached.
+  // Related styles come from the live catalogue (so archived items stay hidden and prices/stock are current).
   const { data: sameCategory } = useProducts({ category: product.category, limit: 6 });
-  const relatedPool = sameCategory?.products?.length ? sameCategory.products : MOCK_PRODUCTS.filter((p) => p.category === product.category);
+  const relatedPool = sameCategory ? sameCategory.products ?? [] : [];
   const relatedProducts = relatedPool.filter((p) => p.id !== product.id).slice(0, 3);
 
   const rememberViewed = useRecentStore((s) => s.add);

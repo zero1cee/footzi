@@ -86,7 +86,7 @@ export const productService = {
       query.set('page', page.toString());
       query.set('limit', limit.toString());
 
-      const res = await fetch(`/api/products?${query.toString()}`);
+      const res = await fetch(`/api/products?${query.toString()}`, { cache: 'no-cache' });
       if (res.ok) {
         const data = await res.json();
         return {
@@ -171,7 +171,7 @@ export const productService = {
   // Get single product by slug
   async getProductBySlug(slug: string): Promise<Product | null> {
     try {
-      const res = await fetch(`/api/products/${slug}`);
+      const res = await fetch(`/api/products/${slug}`, { cache: 'no-cache' });
       if (res.ok) {
         const data = await res.json();
         return storefrontView(normalizeProduct(data));

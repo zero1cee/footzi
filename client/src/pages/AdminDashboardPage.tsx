@@ -35,6 +35,7 @@ import { CustomersPanel } from '@/components/admin/CustomersPanel';
 import { SettingsPanel } from '@/components/admin/SettingsPanel';
 import { ProductEditor } from '@/components/admin/ProductEditor';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { queryClient } from '@/lib/queryClient';
 
 // The next admin actions for a return, following the order the server enforces
 const returnActions = (ret: any) => {
@@ -191,6 +192,8 @@ export const AdminDashboardPage: React.FC = () => {
         )
       );
       setEditingSku(null);
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['product'] });
       flash(`Variant ${sku} stock updated to ${editingStockVal}`, 3000);
     } catch (err: any) {
       setEditingSku(null);
@@ -204,6 +207,8 @@ export const AdminDashboardPage: React.FC = () => {
       setProductsList((prev) =>
         prev.map((p) => (p.id === productId ? { ...p, isActive: !p.isActive } : p))
       );
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['product'] });
       flash('Product visibility toggled', 3000);
     } catch (err: any) {
       flash(err.message || 'Could not change product visibility', 3000);
@@ -979,6 +984,8 @@ export const AdminDashboardPage: React.FC = () => {
             setProductsList((prev) => [created, ...prev]);
             setIsCreatingProduct(false);
             flash(`"${created.name}" published to the catalogue`, 4000);
+            void queryClient.invalidateQueries({ queryKey: ['products'] });
+            void queryClient.invalidateQueries({ queryKey: ['product'] });
             void fetchAdminData();
           }}
         />
@@ -994,6 +1001,8 @@ export const AdminDashboardPage: React.FC = () => {
             setProductsList((prev) => prev.map((p) => ((p.id || p._id) === updated.id ? updated : p)));
             setEditingProduct(null);
             flash(`"${updated.name}" updated`);
+            void queryClient.invalidateQueries({ queryKey: ['products'] });
+            void queryClient.invalidateQueries({ queryKey: ['product'] });
             void fetchAdminData(); // new sizes and colours also show up in the inventory screen
           }}
         />

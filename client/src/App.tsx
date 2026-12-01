@@ -1,6 +1,7 @@
 import React, { lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCartStore } from '@/store/useCartStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -58,8 +59,6 @@ const RouteTracker: React.FC = () => {
   }, [location.pathname]);
   return null;
 };
-
-const queryClient = new QueryClient();
 
 export const App: React.FC = () => {
   useEffect(() => {

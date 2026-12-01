@@ -17,7 +17,6 @@ import {
 import { useCartStore } from '@/store/useCartStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useProducts } from '@/hooks/useProducts';
-import { MOCK_PRODUCTS } from '@/data/mockProducts';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { formatINR } from '@/lib/utils';
 import { INDIAN_STATES, STATE_TO_CITIES, getStateFromCity, getCityAndStateFromPincode } from '@/lib/indiaGeo';
@@ -73,7 +72,7 @@ export const AccountPage: React.FC = () => {
     navigate(`/account/${tab}`);
   };
 
-  const catalog = catalogData?.products && catalogData.products.length > 0 ? catalogData.products : MOCK_PRODUCTS;
+  const catalog = catalogData ? catalogData.products ?? [] : [];
   const wishlistedProducts = catalog.filter((p) => wishlist.includes(p.id));
 
   // Orders and Returns state

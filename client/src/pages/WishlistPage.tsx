@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { Heart, Loader2, ArrowRight } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useProducts } from '@/hooks/useProducts';
-import { MOCK_PRODUCTS } from '@/data/mockProducts';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
@@ -13,7 +12,7 @@ export const WishlistPage: React.FC = () => {
   const { wishlist } = useCartStore();
   const { data, isLoading } = useProducts({ limit: 100 });
 
-  const catalog = data?.products && data.products.length > 0 ? data.products : MOCK_PRODUCTS;
+  const catalog = data ? data.products ?? [] : [];
   const wishlistedProducts = catalog.filter((p) => wishlist.includes(p.id));
 
   return (

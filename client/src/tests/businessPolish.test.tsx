@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TrustFeatures } from '@/components/home/TrustFeatures';
 import { AgraHeritageBanner } from '@/components/home/AgraHeritageBanner';
+import { NewArrivalsGrid } from '@/components/home/NewArrivalsGrid';
 import { Footer } from '@/components/common/Footer';
 import { Navbar } from '@/components/common/Navbar';
 import { ProductCard } from '@/components/ui/ProductCard';
@@ -25,6 +26,10 @@ const renderWithProviders = (ui: React.ReactElement, initialEntries = ['/']) => 
 describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
   beforeEach(() => {
     useAuthStore.setState({ user: null, token: null, isAuthenticated: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('removes dev/simulation/dropship jargon from TrustFeatures, AgraHeritageBanner, and Footer', () => {
@@ -51,11 +56,9 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
       </>
     );
 
-    // Public shopper: no admin portal links exposed
     expect(screen.queryByText(/Admin & Supplier Portal/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Admin Control Deck/i)).not.toBeInTheDocument();
 
-    // Open mobile menu as non-admin shopper
     const menuBtn = screen.getByLabelText(/open mobile menu/i);
     fireEvent.click(menuBtn);
     expect(screen.queryByText(/Admin Control Panel/i)).not.toBeInTheDocument();
@@ -123,10 +126,29 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     fireEvent.click(filtersBtn);
 
     expect(screen.getByText(/Refine Catalog/i)).toBeInTheDocument();
-    // Both desktop aside & mobile drawer have these headings -> verify multiple instances or presence inside mobile overlay
     expect(screen.getAllByText(/Leather Shades/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Price Range/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Footzi Line/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/In-Stock Only/i).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('NewArrivalsGrid shows empty curated message (and never falls back to mock shoes) when all shoes are archived', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ products: [], total: 0, page: 1, totalPages: 1 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    renderWithProviders(<NewArrivalsGrid />);
+
+    expect(await screen.findByText(/New silhouettes are being curated/i)).toBeInTheDocument();
+    expect(screen.queryByText(MOCK_PRODUCTS[0].name)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Loafers' }));
+    expect(await screen.findByText(/No active loafers available right now/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View All Categories/i })).toBeInTheDocument();
   });
 });

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2, Sparkles } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
-import { MOCK_PRODUCTS } from '@/data/mockProducts';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { Button } from '@/components/ui/Button';
 
@@ -16,14 +15,9 @@ export const NewArrivalsGrid: React.FC = () => {
     limit: 12,
   });
 
-  const fallbackFiltered =
-    selectedCategory === 'All'
-      ? MOCK_PRODUCTS
-      : MOCK_PRODUCTS.filter((p) => p.category === selectedCategory);
-
-  const displayedProducts = (data && data.products && data.products.length > 0)
-    ? data.products
-    : fallbackFiltered;
+  // productService.getProducts already provides offline fallback if the server cannot be reached.
+  // When the server responds with an empty list (e.g. all items archived), honour it faithfully.
+  const displayedProducts = data ? data.products ?? [] : [];
 
   return (
     <section className="py-16 md:py-24 bg-ivory-100 border-b border-ivory-200">
@@ -62,6 +56,25 @@ export const NewArrivalsGrid: React.FC = () => {
           <div className="py-20 flex justify-center items-center">
             <Loader2 className="w-8 h-8 animate-spin text-sand-500" />
           </div>
+        ) : displayedProducts.length === 0 ? (
+          <div className="bg-white border border-ivory-200 rounded-xs p-12 text-center space-y-3 max-w-xl mx-auto shadow-sm">
+            <Sparkles className="w-8 h-8 text-sand-500 mx-auto" />
+            <h3 className="font-serif text-xl font-medium text-charcoal-900">
+              {selectedCategory === 'All'
+                ? 'New silhouettes are being curated'
+                : `No active ${selectedCategory.toLowerCase()} available right now`}
+            </h3>
+            <p className="text-xs text-charcoal-500 leading-relaxed">
+              Our Agra atelier is preparing the next batch of handcrafted leather footwear.
+            </p>
+            {selectedCategory !== 'All' && (
+              <div className="pt-2">
+                <Button variant="outline" size="sm" onClick={() => setSelectedCategory('All')}>
+                  View All Categories
+                </Button>
+              </div>
+            )}
+          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
             {displayedProducts.map((product) => (
@@ -71,13 +84,15 @@ export const NewArrivalsGrid: React.FC = () => {
         )}
 
         {/* View All Button */}
-        <div className="mt-14 text-center">
-          <Link to="/shop">
-            <Button variant="outline" size="lg" className="gap-2">
-              Explore All Footwear Styles <ArrowRight className="w-4 h-4" />
-            </Button>
-          </Link>
-        </div>
+        {displayedProducts.length > 0 && (
+          <div className="mt-14 text-center">
+            <Link to="/shop">
+              <Button variant="outline" size="lg" className="gap-2">
+                Explore All Footwear Styles <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
+        )}
       </div>
     </section>
   );
