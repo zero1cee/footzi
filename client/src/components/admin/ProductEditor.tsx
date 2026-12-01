@@ -48,7 +48,7 @@ interface Props {
  * accounted for; this form only gives new combinations their opening stock.
  */
 export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSaved }) => {
-  const isNew = product === null;
+  const isNew = !product;
   const existingVariants: any[] = product?.variants ?? [];
   const existingBySlot = useMemo(() => new Map(existingVariants.map((v) => [cellKey(v.color, v.size), v])), [existingVariants]);
   const usedColours = useMemo(() => new Set(existingVariants.map((v) => v.color)), [existingVariants]);
@@ -187,10 +187,20 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
   };
 
   const problem = (): string | null => {
+    if (form.name.trim().length < 2) return 'Enter a product name (at least 2 characters).';
+    if (!Number.isFinite(price) || price <= 0) return 'Enter a valid selling price (₹).';
+    if (form.originalPrice.trim() !== '' && (!Number.isFinite(original) || original < price)) {
+      return 'Original price must be equal to or higher than the selling price.';
+    }
+    if (form.description.trim().length < 10) return 'Describe the shoe in at least 10 characters.';
+    if (imageCount === 0) return 'Add at least one image.';
+    const cleanedImages = images.map((i) => i.trim()).filter(Boolean);
+    if (cleanedImages.some((u) => !/^https:\/\/\S+$/.test(u) && !/^\/images\/\S+$/.test(u))) {
+      return 'Each image must be an https:// link or uploaded file.';
+    }
     if (named.length !== colours.length) return 'Give every colour a name, or remove the empty row.';
     if (new Set(named.map((c) => c.name.trim().toLowerCase())).size !== named.length) return 'Two colours have the same name.';
     if (sortedSizes.length === 0) return 'Choose at least one size.';
-    if (imageCount === 0) return 'Add at least one image.';
     for (const c of named) {
       if (c.imageIndex >= imageCount) return `Colour "${c.name}" points at image ${c.imageIndex + 1}, which does not exist.`;
       const hasStockRow = sortedSizes.some((s) => existingBySlot.has(cellKey(c.name, s)) || newVariants.some((v) => v.color === c.name.trim() && v.size === s));
@@ -209,11 +219,13 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setUploadError(null);
     const issue = problem();
     if (issue) {
       setError(issue);
       return;
     }
+    const effectiveOriginal = form.originalPrice.trim() === '' ? price : original;
     setSaving(true);
     try {
       const payload = {
@@ -221,9 +233,9 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
         category: form.category,
         description: form.description.trim(),
         price,
-        originalPrice: original,
-        material: form.material.trim(),
-        sole: form.sole.trim(),
+        originalPrice: effectiveOriginal,
+        material: form.material.trim() || 'Full-Grain Agra Calfskin',
+        sole: form.sole.trim() || 'Hand-stitched Leather Sole',
         badge: form.badge || null,
         features: form.features.split('\n').map((f: string) => f.trim()).filter(Boolean),
         images: images.map((i) => i.trim()).filter(Boolean),
@@ -246,13 +258,12 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
   const updateColour = (index: number, patch: Partial<Colour>) => setColours((prev) => prev.map((c, i) => (i === index ? { ...c, ...patch } : c)));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 bg-charcoal-950/60 overflow-y-auto" role="dialog" aria-modal="true" aria-label={isNew ? 'New footwear style' : `Edit ${product.name}`}>
-      <form ref={dialogRef} tabIndex={-1} onSubmit={save} noValidate className="focus:outline-none bg-white w-full max-w-3xl rounded-xs shadow-2xl border border-ivory-300 p-6 sm:p-8 relative space-y-5 text-xs my-4">
+    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 bg-charcoal-950/60 overflow-y-auto" role="dialog" aria-modal="true" aria-label={isNew ? 'New footwear style' : `Edit ${product.name}`}>
+      <form ref={dialogRef} tabIndex={-1} onSubmit={save} noValidate className="focus:outline-none bg-white w-full max-w-3xl rounded-xs shadow-2xl border border-ivory-300 p-6 sm:p-8 relative space-y-5 text-xs my-auto">
         <button type="button" onClick={onClose} aria-label="Close" className="absolute top-4 right-4 text-charcoal-400 hover:text-charcoal-900">
           <X className="w-5 h-5" />
         </button>
         <h3 className="font-serif text-xl font-medium text-charcoal-950">{isNew ? 'New footwear style' : 'Edit footwear style'}</h3>
-        {error && <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xs" role="alert">{error}</div>}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -550,6 +561,8 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
             {newVariants.length > 0 && <strong>{newVariants.length} new combination{newVariants.length === 1 ? '' : 's'} will be added.</strong>}
           </p>
         </section>
+
+        {error && <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xs" role="alert">{error}</div>}
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>Cancel</Button>

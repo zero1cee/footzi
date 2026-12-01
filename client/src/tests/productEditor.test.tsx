@@ -265,5 +265,30 @@ describe('product editor', () => {
       fireEvent.click(coverButtons[coverButtons.length - 1]);
       expect(screen.getByLabelText('Image 1 link')).toHaveValue('https://cdn.example.com/loafer-side.webp');
     });
+
+    it('surfaces validation errors near the publish button when required fields are missing', () => {
+      render(<ProductEditor product={null} token="t" onClose={vi.fn()} onSaved={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Publish style' }));
+      expect(screen.getByRole('alert')).toHaveTextContent(/Enter a product name/i);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('defaults blank originalPrice to the selling price when creating a style', async () => {
+      const onSaved = vi.fn();
+      fetchMock.mockResolvedValue(ok({ product: { id: '99' } }));
+      render(<ProductEditor product={null} token="t" onClose={vi.fn()} onSaved={onSaved} />);
+      fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Napa Derby' } });
+      fireEvent.change(screen.getByLabelText(/Selling price/i), { target: { value: '7500' } });
+      fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Handcrafted Italian leather derby shoe.' } });
+      fireEvent.change(screen.getByLabelText('Image 1 link'), { target: { value: 'https://cdn.example.com/derby.jpg' } });
+      fireEvent.change(screen.getByLabelText(/Colour 1 name/), { target: { value: 'Espresso' } });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Publish style' }));
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ id: '99' }));
+      const sent = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+      expect(sent.price).toBe(7500);
+      expect(sent.originalPrice).toBe(7500);
+    });
   });
 });
