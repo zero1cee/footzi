@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TrustFeatures } from '@/components/home/TrustFeatures';
 import { AgraHeritageBanner } from '@/components/home/AgraHeritageBanner';
 import { NewArrivalsGrid } from '@/components/home/NewArrivalsGrid';
+import { FeaturedCollections } from '@/components/home/FeaturedCollections';
+import { HeroSection } from '@/components/home/HeroSection';
 import { Footer } from '@/components/common/Footer';
 import { Navbar } from '@/components/common/Navbar';
 import { ProductCard } from '@/components/ui/ProductCard';
@@ -150,5 +152,52 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Loafers' }));
     expect(await screen.findByText(/No active loafers available right now/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /View All Categories/i })).toBeInTheDocument();
+  });
+
+  it('FeaturedCollections and HeroSection reflect 0 availability dynamically when all shoes are archived', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ products: [], total: 0, page: 1, totalPages: 1 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    renderWithProviders(
+      <>
+        <HeroSection />
+        <FeaturedCollections />
+      </>
+    );
+
+    const restockingBadges = await screen.findAllByText(/0 Available • Restocking/i);
+    expect(restockingBadges).toHaveLength(4);
+    expect(screen.queryByText(/6 Silhouettes/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Featured Masterpiece/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Monolith Court/i)).not.toBeInTheDocument();
+  });
+
+  it('FeaturedCollections updates category counts dynamically from active products', async () => {
+    const activeSet = [
+      { ...MOCK_PRODUCTS[0], id: 'l1', category: 'Loafers' },
+      { ...MOCK_PRODUCTS[0], id: 'l2', slug: 'loafer-2', name: 'Second Loafer', category: 'Loafers' },
+      { ...MOCK_PRODUCTS[0], id: 'b1', slug: 'boot-1', name: 'Agra Boot', category: 'Boots' },
+    ];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ products: activeSet, total: 3, page: 1, totalPages: 1 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    renderWithProviders(<FeaturedCollections />);
+
+    expect(await screen.findByText('2 Silhouettes')).toBeInTheDocument();
+    expect(screen.getByText('1 Silhouette')).toBeInTheDocument();
+    expect(screen.getAllByText(/0 Available • Restocking/i)).toHaveLength(2);
   });
 });
