@@ -114,7 +114,10 @@ describe('guest checkout', () => {
       expect(screen.getByText(/checking out as a guest/i)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /have an account\? sign in/i })).toHaveAttribute('href', '/login');
       for (const field of ['firstName', 'lastName', 'email', 'address', 'city', 'state', 'pincode']) {
-        expect((document.querySelector(`input[name="${field}"]`) as HTMLInputElement).value).toBe('');
+        const control = document.querySelector(`input[name="${field}"], select[name="${field}"]`) as
+          | HTMLInputElement
+          | HTMLSelectElement;
+        expect(control.value).toBe('');
       }
       expect(screen.queryByText(/interviewer|reviewer/i)).not.toBeInTheDocument();
     });

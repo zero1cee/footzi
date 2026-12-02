@@ -3,6 +3,8 @@
  * Provides Indian States, City-to-State resolution, and PIN Code routing for Delhivery fulfillment.
  */
 
+import { lookupPincodeDirectory, PINCODE_DISTRICTS_BY_STATE } from './indiaPincodeDirectory';
+
 export const INDIAN_STATES: string[] = [
   'Andhra Pradesh',
   'Arunachal Pradesh',
@@ -607,14 +609,56 @@ const PIN_CIRCLE_TO_STATE: Record<string, string> = {
   '85': 'Bihar',
 };
 
+const stateKey = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[.,]/g, ' ')
+    .replace(/\s+/g, ' ');
+
+const STATE_ALIASES: Record<string, string> = {
+  'andaman and nicobar islands': 'Andaman and Nicobar Islands',
+  'dadra and nagar haveli': 'Dadra and Nagar Haveli and Daman and Diu',
+  'daman and diu': 'Dadra and Nagar Haveli and Daman and Diu',
+  'jammu and kashmir': 'Jammu and Kashmir',
+  orissa: 'Odisha',
+  pondicherry: 'Puducherry',
+  uttaranchal: 'Uttarakhand',
+  'nct of delhi': 'Delhi',
+};
+
+/** Converts postal directory and legacy state names to the checkout's state/UT names. */
+export function normalizeIndianState(state: string): string {
+  if (!state?.trim()) return '';
+  const key = stateKey(state);
+  return STATE_ALIASES[key] || INDIAN_STATES.find((name) => stateKey(name) === key) || '';
+}
+
+/** Returns popular cities plus every district listed for the selected state/UT. */
+export function getCitiesForState(state: string): string[] {
+  const canonical = normalizeIndianState(state);
+  if (!canonical) return [];
+  return [...new Set([...(STATE_TO_CITIES[canonical] || []), ...(PINCODE_DISTRICTS_BY_STATE[canonical] || [])])];
+}
+
+const districtState = new Map<string, string | null>();
+for (const [state, districts] of Object.entries(PINCODE_DISTRICTS_BY_STATE)) {
+  for (const district of districts) {
+    const key = district.trim().toLowerCase();
+    const existing = districtState.get(key);
+    districtState.set(key, existing === undefined || existing === state ? state : null);
+  }
+}
+
 /**
- * Detects Indian State based on city name.
- * Returns state name if recognized, or undefined.
+ * Detects the state from a known city or postal district name.
+ * Returns state name if recognized, or undefined when the name is ambiguous/unknown.
  */
 export function getStateFromCity(city: string): string | undefined {
   if (!city) return undefined;
   const clean = city.trim().toLowerCase();
-  return CITY_TO_STATE[clean];
+  return CITY_TO_STATE[clean] || districtState.get(clean) || undefined;
 }
 
 /**
@@ -631,9 +675,9 @@ export function getCityAndStateFromPincode(pincode: string): { city: string; sta
     }
   }
 
-  // 2. Fall back to 2-digit postal circle
+  // 2. Fall back to a state only when the postal circle identifies one unambiguously.
   const circle = clean.slice(0, 2);
-  const state = PIN_CIRCLE_TO_STATE[circle];
+  const state = normalizeIndianState(PIN_CIRCLE_TO_STATE[circle] || '');
   if (state) {
     return {
       city: '', // User specifies exact local town/taluk
@@ -642,4 +686,28 @@ export function getCityAndStateFromPincode(pincode: string): { city: string; sta
   }
 
   return null;
+}
+
+/** Looks up a complete directory PIN, loading only its two-digit postal-region data shard. */
+export async function getCityAndStateFromPincodeAsync(
+  pincode: string
+): Promise<{ city: string; state: string } | null> {
+  const clean = pincode.trim().replace(/\D/g, '');
+  if (clean.length !== 6 || clean[0] === '0') return null;
+
+  const quickMatch = getCityAndStateFromPincode(clean);
+  // Keep the hand-curated urban mapping for well-known PINs, which is more specific than a district.
+  if (quickMatch?.city) return quickMatch;
+
+  try {
+    const entry = await lookupPincodeDirectory(clean);
+    if (entry) {
+      const [city, state] = entry;
+      return { city, state: normalizeIndianState(state) || state };
+    }
+  } catch {
+    // If a data shard cannot be loaded, keep the best immediate circle-level match.
+  }
+
+  return quickMatch;
 }

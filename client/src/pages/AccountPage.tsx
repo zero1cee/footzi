@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Package,
@@ -19,7 +19,14 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useProducts } from '@/hooks/useProducts';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { formatINR } from '@/lib/utils';
-import { INDIAN_STATES, STATE_TO_CITIES, getStateFromCity, getCityAndStateFromPincode } from '@/lib/indiaGeo';
+import {
+  INDIAN_STATES,
+  getCitiesForState,
+  getStateFromCity,
+  getCityAndStateFromPincode,
+  getCityAndStateFromPincodeAsync,
+  normalizeIndianState,
+} from '@/lib/indiaGeo';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { orderService } from '@/services/orderService';
@@ -96,6 +103,8 @@ export const AccountPage: React.FC = () => {
   const [isSavingAddr, setIsSavingAddr] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const pincodeLookupVersion = useRef(0);
+  const addressEditVersion = useRef(0);
 
   const emptyAddress = (isDefault = false) => ({
     name: user?.name || '',
@@ -113,13 +122,15 @@ export const AccountPage: React.FC = () => {
   };
 
   const startEditingAddress = (addr: any) => {
+    pincodeLookupVersion.current += 1;
+    addressEditVersion.current += 1;
     setEditingAddressId(addr._id);
     setAddrForm({
       name: addr.name,
       phone: addr.phone,
       addressLine: addr.addressLine,
       city: addr.city,
-      state: addr.state,
+      state: normalizeIndianState(addr.state),
       pincode: addr.pincode,
       isDefault: Boolean(addr.isDefault),
     });
@@ -128,6 +139,7 @@ export const AccountPage: React.FC = () => {
   };
 
   const closeAddressForm = () => {
+    pincodeLookupVersion.current += 1;
     setIsAddAddressOpen(false);
     setEditingAddressId(null);
     setAddrError(null);
@@ -666,6 +678,8 @@ export const AccountPage: React.FC = () => {
                     closeAddressForm();
                     return;
                   }
+                  pincodeLookupVersion.current += 1;
+                  addressEditVersion.current += 1;
                   setEditingAddressId(null);
                   setAddrError(null);
                   setAddrForm(emptyAddress((user?.addresses?.length ?? 0) === 0));
@@ -730,7 +744,7 @@ export const AccountPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block font-semibold text-charcoal-700 mb-1">City</label>
+                    <label className="block font-semibold text-charcoal-700 mb-1">City / District</label>
                     <input
                       type="text"
                       required
@@ -739,41 +753,40 @@ export const AccountPage: React.FC = () => {
                       value={addrForm.city}
                       onChange={(e) => {
                         const cityVal = e.target.value;
+                        addressEditVersion.current += 1;
                         const detectedState = getStateFromCity(cityVal);
-                        setAddrForm({
-                          ...addrForm,
+                        setAddrForm((prev) => ({
+                          ...prev,
                           city: cityVal,
-                          state: detectedState || addrForm.state,
-                        });
+                          state: detectedState || prev.state,
+                        }));
                       }}
                       className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 rounded-xs focus:outline-none focus:border-charcoal-900"
                     />
                     <datalist id="account-city-list">
-                      {(STATE_TO_CITIES[addrForm.state] || []).map((c) => (
+                      {getCitiesForState(addrForm.state).map((c) => (
                         <option key={c} value={c} />
                       ))}
                     </datalist>
-                    <span className="text-[9px] text-charcoal-400 block mt-0.5">Auto-detects state</span>
+                    <span className="text-[9px] text-charcoal-400 block mt-0.5">Suggestions update when you select a state; you can type your locality</span>
                   </div>
                   <div>
                     <label className="block font-semibold text-charcoal-700 mb-1">State</label>
-                    <input
-                      type="text"
+                    <select
                       required
-                      list="account-states-list"
-                      placeholder="Select State / UT"
                       value={addrForm.state}
-                      onChange={(e) => setAddrForm({ ...addrForm, state: e.target.value })}
+                      onChange={(e) => {
+                        addressEditVersion.current += 1;
+                        setAddrForm((prev) => ({ ...prev, state: e.target.value }));
+                      }}
                       className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 rounded-xs focus:outline-none focus:border-charcoal-900"
-                    />
-                    <datalist id="account-states-list">
+                    >
+                      <option value="">Select State / UT</option>
                       {INDIAN_STATES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
+                        <option key={s} value={s}>{s}</option>
                       ))}
-                    </datalist>
-                    <span className="text-[9px] text-charcoal-400 block mt-0.5">Dropdown options available</span>
+                    </select>
+                    <span className="text-[9px] text-charcoal-400 block mt-0.5">Select a state to see city and district suggestions</span>
                   </div>
                   <div>
                     <label className="block font-semibold text-charcoal-700 mb-1">6-Digit PIN Code</label>
@@ -787,16 +800,32 @@ export const AccountPage: React.FC = () => {
                       onChange={(e) => {
                         const pin = e.target.value.replace(/\D/g, '').slice(0, 6);
                         const geo = getCityAndStateFromPincode(pin);
-                        setAddrForm({
-                          ...addrForm,
+                        const lookupVersion = ++pincodeLookupVersion.current;
+                        const editVersion = addressEditVersion.current;
+                        setAddrForm((prev) => ({
+                          ...prev,
                           pincode: pin,
-                          city: geo?.city || addrForm.city,
-                          state: geo?.state || addrForm.state,
-                        });
+                          city: geo?.city || prev.city,
+                          state: geo?.state || prev.state,
+                        }));
+                        if (pin.length === 6) {
+                          void getCityAndStateFromPincodeAsync(pin).then((location) => {
+                            if (
+                              !location ||
+                              lookupVersion !== pincodeLookupVersion.current ||
+                              editVersion !== addressEditVersion.current
+                            ) return;
+                            setAddrForm((prev) =>
+                              prev.pincode === pin
+                                ? { ...prev, city: location.city || prev.city, state: location.state || prev.state }
+                                : prev
+                            );
+                          });
+                        }
                       }}
                       className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 rounded-xs focus:outline-none focus:border-charcoal-900"
                     />
-                    <span className="text-[9px] text-charcoal-400 block mt-0.5">Auto-detects city & state</span>
+                    <span className="text-[9px] text-charcoal-400 block mt-0.5">Fills city / district and state from the PIN; review if needed</span>
                   </div>
                 </div>
 

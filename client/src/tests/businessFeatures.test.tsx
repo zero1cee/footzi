@@ -4,7 +4,14 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { PincodeEstimator, calculateEstimate } from '@/components/ui/PincodeEstimator';
 import { OrderTrackingStepper } from '@/components/ui/OrderTrackingStepper';
 import { numberToIndianWords, getIndianStateCode } from '@/lib/utils';
-import { INDIAN_STATES, getStateFromCity, getCityAndStateFromPincode } from '@/lib/indiaGeo';
+import {
+  INDIAN_STATES,
+  getCitiesForState,
+  getStateFromCity,
+  getCityAndStateFromPincode,
+  getCityAndStateFromPincodeAsync,
+  normalizeIndianState,
+} from '@/lib/indiaGeo';
 
 describe('Business Features: Indian GST & Pincode Logistics', () => {
   beforeEach(() => {
@@ -175,6 +182,13 @@ describe('Business Features: Indian GST & Pincode Logistics', () => {
       expect(getCityAndStateFromPincode('500001')).toEqual({ city: 'Hyderabad', state: 'Telangana' });
       expect(getCityAndStateFromPincode('380001')).toEqual({ city: 'Ahmedabad', state: 'Gujarat' });
       expect(getCityAndStateFromPincode('682001')).toEqual({ city: 'Kochi', state: 'Kerala' });
+    });
+
+    it('looks up PINs outside the curated city list and offers state-specific postal districts', async () => {
+      await expect(getCityAndStateFromPincodeAsync('854301')).resolves.toEqual({ city: 'Purnia', state: 'Bihar' });
+      expect(getCitiesForState('Bihar')).toContain('Purnia');
+      expect(getStateFromCity('Purnia')).toBe('Bihar');
+      expect(normalizeIndianState('Daman & Diu')).toBe('Dadra and Nagar Haveli and Daman and Diu');
     });
 
     it('returns null on invalid or incomplete PIN codes', () => {

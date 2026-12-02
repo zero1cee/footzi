@@ -1,0 +1,130 @@
+/**
+ * Compact district/state lookup derived from the Department of Posts' All India Pincode Directory.
+ * Snapshot: indiapins release v2026.6.28 (source data last modified 2026-06-19).
+ * Each PIN is represented by its most common district/state among its post offices; people can still
+ * edit the city and state fields because a PIN may cover multiple localities or district records.
+ * Leh and Kargil records are normalized to Ladakh after the 2019 union-territory change.
+ * Source catalog: https://data.gov.in/catalog/all-india-pincode-directory-through-webservice
+ */
+export const PINCODE_DISTRICTS_BY_STATE: Record<string, string[]> = {
+  "Andaman and Nicobar Islands": ["Nicobar", "North And Middle Andaman", "South Andaman"],
+  "Andhra Pradesh": ["Ananthapur", "Chittoor", "Cuddapah", "East Godavari", "Guntur", "Krishna", "Kurnool", "Nellore", "Prakasam", "Srikakulam", "Visakhapatnam", "Vizianagaram", "West Godavari"],
+  "Arunachal Pradesh": ["Changlang", "Dibang Valley", "East Kameng", "East Siang", "Kurung Kumey", "Lohit", "Lower Dibang Valley", "Lower Subansiri", "Papum Pare", "Tawang", "Tirap", "Upper Siang", "Upper Subansiri", "West Kameng", "West Siang"],
+  "Assam": ["Barpeta", "Bongaigaon", "Cachar", "Darrang", "Dhemaji", "Dhubri", "Dibrugarh", "Goalpara", "Golaghat", "Hailakandi", "Jorhat", "Kamrup", "Karbi Anglong", "Karimganj", "Kokrajhar", "Lakhimpur", "Marigaon", "Nagaon", "Nalbari", "North Cachar Hills", "Sibsagar", "Sonitpur", "Tinsukia"],
+  "Bihar": ["Araria", "Arwal", "Aurangabad(Bh)", "Banka", "Begusarai", "Bhagalpur", "Bhojpur", "Buxar", "Darbhanga", "East Champaran", "Gaya", "Gopalganj", "Jamui", "Jehanabad", "Kaimur (Bhabua)", "Katihar", "Khagaria", "Kishanganj", "Lakhisarai", "Madhepura", "Madhubani", "Munger", "Muzaffarpur", "Nalanda", "Nawada", "Patna", "Purnia", "Rohtas", "Saharsa", "Samastipur", "Saran", "Sheikhpura", "Sheohar", "Sitamarhi", "Siwan", "Supaul", "Vaishali", "West Champaran"],
+  "Chandigarh": ["Chandigarh"],
+  "Chhattisgarh": ["Bastar", "Bijapur(Cgh)", "Bilaspur(Cgh)", "Dantewada", "Dhamtari", "Durg", "Gariaband", "Janjgir-Champa", "Jashpur", "Kanker", "Kawardha", "Korba", "Koriya", "Mahasamund", "Narayanpur", "Raigarh", "Raipur", "Rajnandgaon", "Surguja"],
+  "Dadra and Nagar Haveli and Daman and Diu": ["Dadra & Nagar Haveli", "Daman", "Diu"],
+  "Delhi": ["Central Delhi", "East Delhi", "New Delhi", "North Delhi", "North East Delhi", "North West Delhi", "South Delhi", "South West Delhi", "West Delhi"],
+  "Goa": ["North Goa", "South Goa"],
+  "Gujarat": ["Ahmedabad", "Amreli", "Anand", "Banaskantha", "Bharuch", "Bhavnagar", "Dahod", "Gandhi Nagar", "Jamnagar", "Junagadh", "Kachchh", "Kheda", "Mahesana", "Narmada", "Navsari", "Panch Mahals", "Patan", "Porbandar", "Rajkot", "Sabarkantha", "Surat", "Surendra Nagar", "Tapi", "The Dangs", "Vadodara", "Valsad"],
+  "Haryana": ["Ambala", "Bhiwani", "Faridabad", "Fatehabad", "Gurgaon", "Hisar", "Jhajjar", "Jind", "Kaithal", "Karnal", "Kurukshetra", "Mahendragarh", "Panchkula", "Panipat", "Rewari", "Rohtak", "Sirsa", "Sonipat", "Yamuna Nagar"],
+  "Himachal Pradesh": ["Bilaspur (Hp)", "Chamba", "Hamirpur(Hp)", "Kangra", "Kinnaur", "Kullu", "Lahul & Spiti", "Mandi", "Shimla", "Sirmaur", "Solan", "Una"],
+  "Jammu and Kashmir": ["Ananthnag", "Bandipur", "Baramulla", "Budgam", "Doda", "Jammu", "Kathua", "Kulgam", "Kupwara", "Poonch", "Pulwama", "Rajauri", "Reasi", "Shopian", "Srinagar", "Udhampur"],
+  "Jharkhand": ["Bokaro", "Chatra", "Deoghar", "Dhanbad", "Dumka", "East Singhbhum", "Garhwa", "Giridh", "Godda", "Gumla", "Hazaribag", "Jamtara", "Khunti", "Koderma", "Latehar", "Lohardaga", "Pakur", "Palamau", "Ramgarh", "Ranchi", "Sahibganj", "Seraikela-Kharsawan", "Simdega", "West Singhbhum"],
+  "Karnataka": ["Bagalkot", "Bangalore", "Bangalore Rural", "Belgaum", "Bellary", "Bidar", "Bijapur(Kar)", "Chamrajnagar", "Chickmagalur", "Chikkaballapur", "Chitradurga", "Dakshina Kannada", "Davangere", "Dharwad", "Gadag", "Gulbarga", "Hassan", "Haveri", "Kodagu", "Kolar", "Koppal", "Mandya", "Mysore", "Raichur", "Ramanagar", "Shimoga", "Tumkur", "Udupi", "Uttara Kannada", "Yadgir"],
+  "Kerala": ["Alappuzha", "Ernakulam", "Idukki", "Kannur", "Kasargod", "Kollam", "Kottayam", "Kozhikode", "Malappuram", "Palakkad", "Pathanamthitta", "Thiruvananthapuram", "Thrissur", "Wayanad"],
+  "Ladakh": ["Kargil", "Leh"],
+  "Lakshadweep": ["Lakshadweep"],
+  "Madhya Pradesh": ["Alirajpur", "Anuppur", "Ashok Nagar", "Balaghat", "Barwani", "Betul", "Bhind", "Bhopal", "Burhanpur", "Chhatarpur", "Chhindwara", "Damoh", "Datia", "Dewas", "Dhar", "Dindori", "East Nimar", "Guna", "Gwalior", "Harda", "Hoshangabad", "Indore", "Jabalpur", "Jhabua", "Katni", "Khandwa", "Khargone", "Mandla", "Mandsaur", "Morena", "Narsinghpur", "Neemuch", "Panna", "Raisen", "Rajgarh", "Ratlam", "Rewa", "Sagar", "Satna", "Sehore", "Seoni", "Shahdol", "Shajapur", "Sheopur", "Shivpuri", "Sidhi", "Singrauli", "Tikamgarh", "Ujjain", "Umaria", "Vidisha", "West Nimar"],
+  "Maharashtra": ["Ahmed Nagar", "Akola", "Amravati", "Aurangabad", "Beed", "Bhandara", "Buldhana", "Chandrapur", "Dhule", "Gadchiroli", "Gondia", "Hingoli", "Jalgaon", "Jalna", "Kolhapur", "Latur", "Mumbai", "Nagpur", "Nanded", "Nandurbar", "Nashik", "Osmanabad", "Parbhani", "Pune", "Raigarh(Mh)", "Ratnagiri", "Sangli", "Satara", "Sindhudurg", "Solapur", "Thane", "Wardha", "Washim", "Yavatmal"],
+  "Manipur": ["Bishnupur", "Chandel", "Churachandpur", "Imphal East", "Imphal West", "Senapati", "Tamenglong", "Thoubal", "Ukhrul"],
+  "Meghalaya": ["East Garo Hills", "East Khasi Hills", "Jaintia Hills", "Ri Bhoi", "South Garo Hills", "West Garo Hills", "West Khasi Hills"],
+  "Mizoram": ["Aizawl", "Champhai", "Kolasib", "Lawngtlai", "Lunglei", "Mammit", "Saiha", "Serchhip"],
+  "Nagaland": ["Dimapur", "Kiphire", "Kohima", "Longleng", "Mokokchung", "Mon", "Peren", "Phek", "Tuensang", "Wokha", "Zunhebotto"],
+  "Odisha": ["Angul", "Balangir", "Baleswar", "Bargarh", "Bhadrak", "Boudh", "Cuttack", "Debagarh", "Dhenkanal", "Gajapati", "Ganjam", "Jagatsinghapur", "Jajapur", "Jharsuguda", "Kalahandi", "Kandhamal", "Kendrapara", "Kendujhar", "Khorda", "Koraput", "Malkangiri", "Mayurbhanj", "Nabarangapur", "Nayagarh", "Nuapada", "Puri", "Rayagada", "Sambalpur", "Sonapur", "Sundergarh"],
+  "Puducherry": ["Karaikal", "Mahe", "Pondicherry"],
+  "Punjab": ["Amritsar", "Barnala", "Bathinda", "Faridkot", "Fatehgarh Sahib", "Fazilka", "Firozpur", "Gurdaspur", "Hoshiarpur", "Jalandhar", "Kapurthala", "Ludhiana", "Mansa", "Moga", "Mohali", "Muktsar", "Nawanshahr", "Pathankot", "Patiala", "Ropar", "Rupnagar", "Sangrur", "Tarn Taran"],
+  "Rajasthan": ["Ajmer", "Alwar", "Banswara", "Baran", "Barmer", "Bharatpur", "Bhilwara", "Bikaner", "Bundi", "Chittorgarh", "Churu", "Dausa", "Dholpur", "Dungarpur", "Ganganagar", "Hanumangarh", "Jaipur", "Jaisalmer", "Jalor", "Jhalawar", "Jhujhunu", "Jodhpur", "Karauli", "Kota", "Nagaur", "Pali", "Rajsamand", "Sawai Madhopur", "Sikar", "Sirohi", "Tonk", "Udaipur"],
+  "Sikkim": ["East Sikkim", "North Sikkim", "South Sikkim", "West Sikkim"],
+  "Tamil Nadu": ["Ariyalur", "Chennai", "Coimbatore", "Cuddalore", "Dharmapuri", "Dindigul", "Erode", "Kanchipuram", "Kanyakumari", "Karur", "Krishnagiri", "Madurai", "Nagapattinam", "Namakkal", "Nilgiris", "Perambalur", "Pudukkottai", "Ramanathapuram", "Salem", "Sivaganga", "Thanjavur", "Theni", "Tiruchirappalli", "Tirunelveli", "Tiruvallur", "Tiruvannamalai", "Tiruvarur", "Tuticorin", "Vellore", "Villupuram", "Virudhunagar"],
+  "Telangana": ["Adilabad", "Hyderabad", "K.V.Rangareddy", "Karim Nagar", "Khammam", "Mahabub Nagar", "Medak", "Nalgonda", "Nizamabad", "Warangal"],
+  "Tripura": ["Dhalai", "North Tripura", "South Tripura", "West Tripura"],
+  "Uttar Pradesh": ["Agra", "Aligarh", "Allahabad", "Ambedkar Nagar", "Auraiya", "Azamgarh", "Bagpat", "Bahraich", "Ballia", "Balrampur", "Banda", "Barabanki", "Bareilly", "Basti", "Bijnor", "Budaun", "Bulandshahr", "Chandauli", "Chitrakoot", "Deoria", "Etah", "Etawah", "Faizabad", "Farrukhabad", "Fatehpur", "Firozabad", "Gautam Buddha Nagar", "Ghaziabad", "Ghazipur", "Gonda", "Gorakhpur", "Hamirpur", "Hardoi", "Hathras", "Jalaun", "Jaunpur", "Jhansi", "Jyotiba Phule Nagar", "Kannauj", "Kanpur Dehat", "Kanpur Nagar", "Kaushambi", "Kheri", "Kushinagar", "Lalitpur", "Lucknow", "Maharajganj", "Mahoba", "Mainpuri", "Mathura", "Mau", "Meerut", "Mirzapur", "Moradabad", "Muzaffarnagar", "Pilibhit", "Pratapgarh", "Raebareli", "Rampur", "Saharanpur", "Sant Kabir Nagar", "Sant Ravidas Nagar", "Shahjahanpur", "Shrawasti", "Siddharthnagar", "Sitapur", "Sonbhadra", "Sultanpur", "Unnao", "Varanasi"],
+  "Uttarakhand": ["Almora", "Bageshwar", "Chamoli", "Champawat", "Dehradun", "Haridwar", "Nainital", "Pauri Garhwal", "Pithoragarh", "Rudraprayag", "Tehri Garhwal", "Udham Singh Nagar", "Uttarkashi"],
+  "West Bengal": ["Bankura", "Bardhaman", "Birbhum", "Cooch Behar", "Darjiling", "East Midnapore", "Hooghly", "Howrah", "Jalpaiguri", "Kolkata", "Malda", "Medinipur", "Murshidabad", "Nadia", "North 24 Parganas", "North Dinajpur", "Puruliya", "South 24 Parganas", "South Dinajpur", "West Midnapore"],
+};
+
+type PincodeShard = { PINCODE_DIRECTORY_SHARD: Record<string, readonly [city: string, state: string]> };
+
+// Load only the two-digit postal region needed for a PIN lookup.
+const PINCODE_SHARDS: Record<string, () => Promise<PincodeShard>> = {
+  "11": () => import('./pincodeData/11'),
+  "12": () => import('./pincodeData/12'),
+  "13": () => import('./pincodeData/13'),
+  "14": () => import('./pincodeData/14'),
+  "15": () => import('./pincodeData/15'),
+  "16": () => import('./pincodeData/16'),
+  "17": () => import('./pincodeData/17'),
+  "18": () => import('./pincodeData/18'),
+  "19": () => import('./pincodeData/19'),
+  "20": () => import('./pincodeData/20'),
+  "21": () => import('./pincodeData/21'),
+  "22": () => import('./pincodeData/22'),
+  "23": () => import('./pincodeData/23'),
+  "24": () => import('./pincodeData/24'),
+  "25": () => import('./pincodeData/25'),
+  "26": () => import('./pincodeData/26'),
+  "27": () => import('./pincodeData/27'),
+  "28": () => import('./pincodeData/28'),
+  "30": () => import('./pincodeData/30'),
+  "31": () => import('./pincodeData/31'),
+  "32": () => import('./pincodeData/32'),
+  "33": () => import('./pincodeData/33'),
+  "34": () => import('./pincodeData/34'),
+  "36": () => import('./pincodeData/36'),
+  "37": () => import('./pincodeData/37'),
+  "38": () => import('./pincodeData/38'),
+  "39": () => import('./pincodeData/39'),
+  "40": () => import('./pincodeData/40'),
+  "41": () => import('./pincodeData/41'),
+  "42": () => import('./pincodeData/42'),
+  "43": () => import('./pincodeData/43'),
+  "44": () => import('./pincodeData/44'),
+  "45": () => import('./pincodeData/45'),
+  "46": () => import('./pincodeData/46'),
+  "47": () => import('./pincodeData/47'),
+  "48": () => import('./pincodeData/48'),
+  "49": () => import('./pincodeData/49'),
+  "50": () => import('./pincodeData/50'),
+  "51": () => import('./pincodeData/51'),
+  "52": () => import('./pincodeData/52'),
+  "53": () => import('./pincodeData/53'),
+  "56": () => import('./pincodeData/56'),
+  "57": () => import('./pincodeData/57'),
+  "58": () => import('./pincodeData/58'),
+  "59": () => import('./pincodeData/59'),
+  "60": () => import('./pincodeData/60'),
+  "61": () => import('./pincodeData/61'),
+  "62": () => import('./pincodeData/62'),
+  "63": () => import('./pincodeData/63'),
+  "64": () => import('./pincodeData/64'),
+  "67": () => import('./pincodeData/67'),
+  "68": () => import('./pincodeData/68'),
+  "69": () => import('./pincodeData/69'),
+  "70": () => import('./pincodeData/70'),
+  "71": () => import('./pincodeData/71'),
+  "72": () => import('./pincodeData/72'),
+  "73": () => import('./pincodeData/73'),
+  "74": () => import('./pincodeData/74'),
+  "75": () => import('./pincodeData/75'),
+  "76": () => import('./pincodeData/76'),
+  "77": () => import('./pincodeData/77'),
+  "78": () => import('./pincodeData/78'),
+  "79": () => import('./pincodeData/79'),
+  "80": () => import('./pincodeData/80'),
+  "81": () => import('./pincodeData/81'),
+  "82": () => import('./pincodeData/82'),
+  "83": () => import('./pincodeData/83'),
+  "84": () => import('./pincodeData/84'),
+  "85": () => import('./pincodeData/85'),
+};
+
+export async function lookupPincodeDirectory(
+  pincode: string
+): Promise<readonly [city: string, state: string] | null> {
+  const loadShard = PINCODE_SHARDS[pincode.slice(0, 2)];
+  if (!loadShard) return null;
+  const shard = await loadShard();
+  return shard.PINCODE_DIRECTORY_SHARD[pincode] || null;
+}

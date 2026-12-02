@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { rememberGuestOrder } from '@/lib/guestOrders';
 import { Lock, CheckCircle2, ArrowRight, Truck, CreditCard, Sparkles, AlertCircle, ShieldCheck } from 'lucide-react';
@@ -7,7 +7,14 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { couponService } from '@/services/couponService';
 import { orderService, OrderAuth } from '@/services/orderService';
 import { formatINR, isBackendUnreachable } from '@/lib/utils';
-import { INDIAN_STATES, STATE_TO_CITIES, getStateFromCity, getCityAndStateFromPincode } from '@/lib/indiaGeo';
+import {
+  INDIAN_STATES,
+  getCitiesForState,
+  getStateFromCity,
+  getCityAndStateFromPincode,
+  getCityAndStateFromPincodeAsync,
+  normalizeIndianState,
+} from '@/lib/indiaGeo';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { trackInitiateCheckout, trackPurchase } from '@/lib/analytics';
@@ -48,6 +55,8 @@ export const CheckoutPage: React.FC = () => {
     pincode: '',
     paymentMethod: 'razorpay',
   });
+  const pincodeLookupVersion = useRef(0);
+  const addressEditVersion = useRef(0);
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -77,7 +86,7 @@ export const CheckoutPage: React.FC = () => {
         phone: defaultAddr?.phone || user.phone || prev.phone,
         address: defaultAddr?.addressLine || prev.address,
         city: defaultAddr?.city || prev.city,
-        state: defaultAddr?.state || prev.state,
+        state: defaultAddr?.state ? normalizeIndianState(defaultAddr.state) : prev.state,
         pincode: defaultAddr?.pincode || prev.pincode,
       }));
     } else {
@@ -91,6 +100,22 @@ export const CheckoutPage: React.FC = () => {
           city: prev.city || geo?.city || '',
           state: prev.state || geo?.state || '',
         }));
+        if (cleanPin.length === 6) {
+          const lookupVersion = ++pincodeLookupVersion.current;
+          const editVersion = addressEditVersion.current;
+          void getCityAndStateFromPincodeAsync(cleanPin).then((location) => {
+            if (
+              !location ||
+              lookupVersion !== pincodeLookupVersion.current ||
+              editVersion !== addressEditVersion.current
+            ) return;
+            setFormData((prev) =>
+              prev.pincode === cleanPin
+                ? { ...prev, city: location.city || prev.city, state: location.state || prev.state }
+                : prev
+            );
+          });
+        }
       }
     }
   }, [user]);
@@ -123,21 +148,34 @@ export const CheckoutPage: React.FC = () => {
     if (name === 'pincode') {
       const cleanPin = value.replace(/\D/g, '').slice(0, 6);
       const geo = getCityAndStateFromPincode(cleanPin);
-      if (geo) {
-        localStorage.setItem('footzi_shipping_pincode', cleanPin);
-        setFormData((prev) => ({
-          ...prev,
-          pincode: cleanPin,
-          city: geo.city || prev.city,
-          state: geo.state || prev.state,
-        }));
-        return;
+      const lookupVersion = ++pincodeLookupVersion.current;
+      const editVersion = addressEditVersion.current;
+      if (cleanPin.length === 6) localStorage.setItem('footzi_shipping_pincode', cleanPin);
+      setFormData((prev) => ({
+        ...prev,
+        pincode: cleanPin,
+        city: geo?.city || prev.city,
+        state: geo?.state || prev.state,
+      }));
+      if (cleanPin.length === 6) {
+        void getCityAndStateFromPincodeAsync(cleanPin).then((location) => {
+          if (
+            !location ||
+            lookupVersion !== pincodeLookupVersion.current ||
+            editVersion !== addressEditVersion.current
+          ) return;
+          setFormData((prev) =>
+            prev.pincode === cleanPin
+              ? { ...prev, city: location.city || prev.city, state: location.state || prev.state }
+              : prev
+          );
+        });
       }
-      setFormData((prev) => ({ ...prev, pincode: cleanPin }));
       return;
     }
 
     if (name === 'city') {
+      addressEditVersion.current += 1;
       const detectedState = getStateFromCity(value);
       setFormData((prev) => ({
         ...prev,
@@ -147,6 +185,7 @@ export const CheckoutPage: React.FC = () => {
       return;
     }
 
+    if (name === 'state') addressEditVersion.current += 1;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -562,7 +601,9 @@ export const CheckoutPage: React.FC = () => {
                         <button
                           key={addr._id || idx}
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            pincodeLookupVersion.current += 1;
+                            addressEditVersion.current += 1;
                             setFormData((prev) => ({
                               ...prev,
                               firstName: addr.name.split(' ')[0],
@@ -570,10 +611,10 @@ export const CheckoutPage: React.FC = () => {
                               phone: addr.phone,
                               address: addr.addressLine,
                               city: addr.city,
-                              state: addr.state,
+                              state: normalizeIndianState(addr.state),
                               pincode: addr.pincode,
                             }))
-                          }
+                          }}
                           className={`px-3 py-1.5 text-[11px] border rounded-xs text-left transition-all ${
                             isSelected
                               ? 'border-charcoal-900 bg-sand-50 text-charcoal-950 font-semibold'
@@ -680,7 +721,7 @@ export const CheckoutPage: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label htmlFor="checkout-city" className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
-                    City
+                    City / District
                   </label>
                   <input
                     id="checkout-city"
@@ -694,35 +735,30 @@ export const CheckoutPage: React.FC = () => {
                     className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
                   />
                   <datalist id="checkout-city-list">
-                    {(STATE_TO_CITIES[formData.state] || []).map((c) => (
+                    {getCitiesForState(formData.state).map((c) => (
                       <option key={c} value={c} />
                     ))}
                   </datalist>
-                  <span className="text-[9px] text-charcoal-400 block mt-0.5">Auto-detects state</span>
+                  <span className="text-[9px] text-charcoal-400 block mt-0.5">Suggestions update when you select a state; you can type your locality</span>
                 </div>
                 <div>
                   <label htmlFor="checkout-state" className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
                     State
                   </label>
-                  <input
+                  <select
                     id="checkout-state"
-                    type="text"
                     required
                     name="state"
-                    list="checkout-states-list"
-                    placeholder="Select State / UT"
                     value={formData.state}
                     onChange={handleChange}
                     className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
-                  />
-                  <datalist id="checkout-states-list">
+                  >
+                    <option value="">Select State / UT</option>
                     {INDIAN_STATES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
+                      <option key={s} value={s}>{s}</option>
                     ))}
-                  </datalist>
-                  <span className="text-[9px] text-charcoal-400 block mt-0.5">Dropdown options available</span>
+                  </select>
+                  <span className="text-[9px] text-charcoal-400 block mt-0.5">Select a state to see city and district suggestions</span>
                 </div>
                 <div>
                   <label htmlFor="checkout-pincode" className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
@@ -739,7 +775,7 @@ export const CheckoutPage: React.FC = () => {
                     onChange={handleChange}
                     className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
                   />
-                  <span className="text-[9px] text-charcoal-400 block mt-0.5">Auto-detects city & state</span>
+                  <span className="text-[9px] text-charcoal-400 block mt-0.5">Fills city / district and state from the PIN; review if needed</span>
                 </div>
               </div>
             </div>
