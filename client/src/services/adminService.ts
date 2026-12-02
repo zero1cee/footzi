@@ -160,6 +160,14 @@ export const adminService = {
     return parseApiJson(res, 'Failed to update the product');
   },
 
+  async deleteProduct(id: string, token: string) {
+    const res = await fetch(`/api/admin/products/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseApiJson(res, 'Failed to delete the product');
+  },
+
   async getSalesReport(days: number, token: string) {
     const res = await fetch(`/api/admin/reports/sales?days=${days}`, { headers: { Authorization: `Bearer ${token}` } });
     return parseApiJson(res, 'Failed to load the sales report');

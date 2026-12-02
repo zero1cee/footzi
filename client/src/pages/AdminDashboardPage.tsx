@@ -20,6 +20,7 @@ import {
   BarChart3,
   Users,
   Settings,
+  Trash2,
 } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
@@ -92,6 +93,10 @@ export const AdminDashboardPage: React.FC = () => {
   // Product Management State
   const [productsList, setProductsList] = useState<any[]>(MOCK_PRODUCTS);
   const [isCreatingProduct, setIsCreatingProduct] = useState(false);
+  const [confirmDeleteProductId, setConfirmDeleteProductId] = useState<string | null>(null);
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
+  const [confirmClearArchived, setConfirmClearArchived] = useState(false);
+  const [clearingArchived, setClearingArchived] = useState(false);
 
   // Stock edit state
   const [editingSku, setEditingSku] = useState<string | null>(null);
@@ -205,13 +210,65 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       await adminService.toggleProductActive(productId, activeToken);
       setProductsList((prev) =>
-        prev.map((p) => (p.id === productId ? { ...p, isActive: !p.isActive } : p))
+        prev.map((p) => ((p.id || p._id) === productId ? { ...p, isActive: !p.isActive } : p))
       );
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['product'] });
       flash('Product visibility toggled', 3000);
     } catch (err: any) {
       flash(err.message || 'Could not change product visibility', 3000);
+    }
+  };
+
+  const removeDeletedProductsFromState = (deletedIds: string[]) => {
+    const idSet = new Set(deletedIds);
+    setProductsList((prev) => prev.filter((p) => !idSet.has(p.id || p._id)));
+    setInventoryList((prev) => prev.filter((item) => !idSet.has(item.product?._id || item.product)));
+    void queryClient.invalidateQueries({ queryKey: ['products'] });
+    void queryClient.invalidateQueries({ queryKey: ['product'] });
+  };
+
+  const handleDeleteProduct = async (productId: string, productName: string) => {
+    setDeletingProductId(productId);
+    try {
+      await adminService.deleteProduct(productId, activeToken);
+      removeDeletedProductsFromState([productId]);
+      setConfirmDeleteProductId(null);
+      flash(`Deleted "${productName}" permanently`, 3000);
+    } catch (err: any) {
+      flash(err.message || 'Could not delete product', 4000);
+    } finally {
+      setDeletingProductId(null);
+    }
+  };
+
+  const handleDeleteArchivedProducts = async () => {
+    const archivedIds = productsList
+      .filter((p) => p.isActive === false)
+      .map((p) => p.id || p._id)
+      .filter(Boolean);
+    if (archivedIds.length === 0) return;
+
+    setClearingArchived(true);
+    const deleted: string[] = [];
+    let lastError: string | null = null;
+    for (const id of archivedIds) {
+      try {
+        await adminService.deleteProduct(id, activeToken);
+        deleted.push(id);
+      } catch (err: any) {
+        lastError = err.message || 'Could not delete one or more archived styles';
+      }
+    }
+    if (deleted.length > 0) {
+      removeDeletedProductsFromState(deleted);
+    }
+    setConfirmClearArchived(false);
+    setClearingArchived(false);
+    if (lastError && deleted.length < archivedIds.length) {
+      flash(`Deleted ${deleted.length} of ${archivedIds.length} archived styles. ${lastError}`, 5000);
+    } else {
+      flash(`Deleted ${deleted.length} archived style${deleted.length === 1 ? '' : 's'} permanently`, 3000);
     }
   };
 
@@ -698,14 +755,48 @@ export const AdminDashboardPage: React.FC = () => {
                 </p>
               </div>
 
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setIsCreatingProduct(true)}
-                className="flex items-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" /> Add New Footwear Style
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {productsList.some((p) => p.isActive === false) && (
+                  confirmClearArchived ? (
+                    <span className="inline-flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-1.5 rounded-xs">
+                      Delete all {productsList.filter((p) => p.isActive === false).length} archived styles?
+                      <button
+                        type="button"
+                        onClick={handleDeleteArchivedProducts}
+                        disabled={clearingArchived}
+                        className="font-semibold underline disabled:opacity-50"
+                      >
+                        {clearingArchived ? 'Deleting…' : 'Confirm'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearArchived(false)}
+                        className="text-charcoal-600 underline"
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isReadOnly}
+                      onClick={() => setConfirmClearArchived(true)}
+                      className="flex items-center gap-1.5 text-red-700 border-red-200 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Delete Archived ({productsList.filter((p) => p.isActive === false).length})
+                    </Button>
+                  )
+                )}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setIsCreatingProduct(true)}
+                  className="flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" /> Add New Footwear Style
+                </Button>
+              </div>
             </div>
 
             {/* Products Table */}
@@ -723,54 +814,103 @@ export const AdminDashboardPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ivory-200 text-charcoal-800">
-                  {productsList.map((product) => (
-                    <tr key={product.id || product._id} className="hover:bg-ivory-50/50">
-                      <td className="p-3 flex items-center gap-3">
-                        <img decoding="async" loading="lazy"
-                          src={product.images ? product.images[0] : ''}
-                          alt={product.name}
-                          className="w-10 h-10 object-cover rounded-xs border border-ivory-300"
-                        />
-                        <div>
-                          <p className="font-semibold text-charcoal-900">{product.name}</p>
-                          <p className="text-[10px] text-charcoal-500">{product.brand || 'Footzi Atelier'}</p>
-                        </div>
-                      </td>
-                      <td className="p-3">{product.category}</td>
-                      <td className="p-3 font-semibold text-charcoal-900">
-                        {formatINR(product.price)}
-                      </td>
-                      <td className="p-3">
-                        <Badge variant="sand">-{product.discountPercent}%</Badge>
-                      </td>
-                      <td className="p-3 text-[11px] text-charcoal-600">
-                        {Array.isArray(product.sizes) ? product.sizes.join(', ') : 'UK 6–11'}
-                      </td>
-                      <td className="p-3">
-                        <Badge variant={product.isActive !== false ? 'default' : 'outline'}>
-                          {product.isActive !== false ? 'Active' : 'Archived'}
-                        </Badge>
-                      </td>
-                      <td className="p-3 text-right whitespace-nowrap">
-                        <button
-                          onClick={() => setEditingProduct(product)}
-                          disabled={isReadOnly}
-                          className="p-1.5 hover:bg-ivory-200 text-charcoal-600 hover:text-charcoal-900 rounded-xs transition-colors disabled:opacity-40"
-                          title="Edit product"
-                          aria-label={`Edit ${product.name}`}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleToggleProductActive(product.id || product._id)}
-                          className="p-1.5 hover:bg-ivory-200 text-charcoal-600 hover:text-charcoal-900 rounded-xs transition-colors"
-                          title="Toggle Catalog Visibility"
-                        >
-                          {product.isActive !== false ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4 text-charcoal-400" />}
-                        </button>
+                  {productsList.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-6 text-center text-charcoal-500">
+                        No footwear styles in the catalog yet. Click &ldquo;Add New Footwear Style&rdquo; above to add one.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    productsList.map((product) => {
+                      const productId = product.id || product._id;
+                      const isConfirmingDelete = confirmDeleteProductId === productId;
+                      return (
+                        <tr key={productId} className="hover:bg-ivory-50/50">
+                          <td className="p-3 flex items-center gap-3">
+                            <img decoding="async" loading="lazy"
+                              src={product.images ? product.images[0] : ''}
+                              alt={product.name}
+                              className="w-10 h-10 object-cover rounded-xs border border-ivory-300"
+                            />
+                            <div>
+                              <p className="font-semibold text-charcoal-900">{product.name}</p>
+                              <p className="text-[10px] text-charcoal-500">{product.brand || 'Footzi Atelier'}</p>
+                            </div>
+                          </td>
+                          <td className="p-3">{product.category}</td>
+                          <td className="p-3 font-semibold text-charcoal-900">
+                            {formatINR(product.price)}
+                          </td>
+                          <td className="p-3">
+                            <Badge variant="sand">-{product.discountPercent}%</Badge>
+                          </td>
+                          <td className="p-3 text-[11px] text-charcoal-600">
+                            {Array.isArray(product.sizes) ? product.sizes.join(', ') : 'UK 6–11'}
+                          </td>
+                          <td className="p-3">
+                            <Badge variant={product.isActive !== false ? 'default' : 'outline'}>
+                              {product.isActive !== false ? 'Active' : 'Archived'}
+                            </Badge>
+                          </td>
+                          <td className="p-3 text-right whitespace-nowrap">
+                            {isConfirmingDelete ? (
+                              <span className="inline-flex items-center gap-2 text-[11px] text-red-700">
+                                Delete permanently?
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteProduct(productId, product.name)}
+                                  disabled={deletingProductId === productId}
+                                  className="font-semibold underline disabled:opacity-50"
+                                >
+                                  {deletingProductId === productId ? 'Deleting…' : 'Confirm'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteProductId(null)}
+                                  className="text-charcoal-600 underline"
+                                >
+                                  Cancel
+                                </button>
+                              </span>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingProduct(product)}
+                                  disabled={isReadOnly}
+                                  className="p-1.5 hover:bg-ivory-200 text-charcoal-600 hover:text-charcoal-900 rounded-xs transition-colors disabled:opacity-40"
+                                  title="Edit product"
+                                  aria-label={`Edit ${product.name}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleProductActive(productId)}
+                                  disabled={isReadOnly}
+                                  className="p-1.5 hover:bg-ivory-200 text-charcoal-600 hover:text-charcoal-900 rounded-xs transition-colors disabled:opacity-40"
+                                  title="Toggle Catalog Visibility"
+                                  aria-label={`Toggle visibility for ${product.name}`}
+                                >
+                                  {product.isActive !== false ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4 text-charcoal-400" />}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteProductId(productId)}
+                                  disabled={isReadOnly}
+                                  className="p-1.5 hover:bg-red-50 text-charcoal-500 hover:text-red-700 rounded-xs transition-colors disabled:opacity-40"
+                                  title="Delete product permanently"
+                                  aria-label={`Delete ${product.name}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

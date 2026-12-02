@@ -190,7 +190,7 @@ export const deleteProductAdmin = async (req: AuthRequest, res: Response): Promi
       res.status(404).json({ error: 'Product not found' });
       return;
     }
-    res.status(200).json({ message: 'Product archived successfully' });
+    res.status(200).json({ message: 'Product deleted permanently' });
   } catch (error: any) {
     res.status(400).json({ error: error.message });
   }

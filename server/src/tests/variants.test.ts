@@ -204,4 +204,29 @@ describe('Product variants: colours, sizes and their opening stock', () => {
       expect(tooMany.body.error).toMatch(/Features can have at most 25 lines/i);
     });
   });
+
+  describe('deleting an old style', () => {
+    it('permanently removes the product and its inventory, unless a checkout reservation is active', async () => {
+      const style = await made(base('ToDelete', { isActive: false, variants: [v('DEL1', 'Tan', 'UK 8', 4)] }));
+      expect(await stockOf(`${skuPrefix}-DEL1`)).toEqual({ available: 4, reserved: 0 });
+
+      // Simulate an unpaid checkout hold on its inventory
+      await Inventory.updateOne({ variantSku: `${skuPrefix}-DEL1` }, { $set: { reservedStock: 1 } });
+      const blocked = await request(app).delete(`/api/admin/products/${style._id}`).set(auth(adminToken));
+      expect(blocked.status).toBe(400);
+      expect(blocked.body.error).toMatch(/unpaid order in checkout/i);
+
+      // Once released, deletion removes both product and inventory permanently
+      await Inventory.updateOne({ variantSku: `${skuPrefix}-DEL1` }, { $set: { reservedStock: 0 } });
+      const deleted = await request(app).delete(`/api/admin/products/${style._id}`).set(auth(adminToken));
+      expect(deleted.status).toBe(200);
+      expect(deleted.body.message).toMatch(/deleted permanently/i);
+      expect(await Product.findById(style._id)).toBeNull();
+      expect(await stockOf(`${skuPrefix}-DEL1`)).toBeNull();
+
+      // Deleting again reports 404
+      const missing = await request(app).delete(`/api/admin/products/${style._id}`).set(auth(adminToken));
+      expect(missing.status).toBe(404);
+    });
+  });
 });

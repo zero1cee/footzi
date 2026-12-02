@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
 import { Product, IProduct } from '../models/Product.js';
 import { Order } from '../models/Order.js';
-import { IUser } from '../models/User.js';
+import { User, IUser } from '../models/User.js';
 import { Inventory } from '../models/Inventory.js';
+import { StockAlert } from '../models/StockAlert.js';
+import { Cart } from '../models/Cart.js';
 import { cacheService } from '../utils/cache.js';
 import type { CreateProductInput, UpdateProductInput } from '../validators/productValidators.js';
 
@@ -374,12 +376,33 @@ export class ProductService {
   }
 
   async deleteProduct(id: string): Promise<boolean> {
+    if (!mongoose.isValidObjectId(id)) return false;
     const product = await Product.findById(id);
     if (!product) return false;
 
-    // Soft delete product by deactivating it
-    product.isActive = false;
-    await product.save();
+    // Protect any active unpaid checkout holding stock for this style
+    const [hasPendingOrder, hasReservedInventory] = await Promise.all([
+      Order.exists({ 'items.product': product._id, orderStatus: 'pending_payment' }),
+      Inventory.exists({ product: product._id, reservedStock: { $gt: 0 } }),
+    ]);
+    if (hasPendingOrder || hasReservedInventory) {
+      throw new Error('This style has an unpaid order in checkout right now. Archive it or wait until checkout finishes before deleting.');
+    }
+
+    const carts = await Cart.find({ 'items.product': product._id });
+    for (const cart of carts) {
+      cart.items = cart.items.filter((item) => item.product.toString() !== product._id.toString());
+      cart.calculateSubtotal();
+      await cart.save();
+    }
+
+    await Promise.all([
+      Inventory.deleteMany({ product: product._id }),
+      StockAlert.deleteMany({ product: product._id }),
+      User.updateMany({ wishlist: product._id }, { $pull: { wishlist: product._id } }),
+      Product.deleteOne({ _id: product._id }),
+    ]);
+
     cacheService.invalidatePrefix('products:');
     return true;
   }

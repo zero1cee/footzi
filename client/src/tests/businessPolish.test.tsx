@@ -11,6 +11,7 @@ import { Footer } from '@/components/common/Footer';
 import { Navbar } from '@/components/common/Navbar';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { ProductListingPage } from '@/pages/ProductListingPage';
+import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
 import { useAuthStore } from '@/store/useAuthStore';
 import { MOCK_PRODUCTS } from '@/data/mockProducts';
 
@@ -199,5 +200,62 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     expect(await screen.findByText('2 Silhouettes')).toBeInTheDocument();
     expect(screen.getByText('1 Silhouette')).toBeInTheDocument();
     expect(screen.getAllByText(/0 Available • Restocking/i)).toHaveLength(2);
+  });
+
+  it('AdminDashboardPage lets admin confirm and permanently delete single or archived styles', async () => {
+    useAuthStore.setState({
+      user: { id: 'admin-1', name: 'Admin', email: 'admin@footzi.in', role: 'admin' } as any,
+      token: 'admin-jwt',
+      isAuthenticated: true,
+    });
+
+    const activeShoe = { ...MOCK_PRODUCTS[0], _id: 'p-active', id: 'p-active', name: 'Active Derby', isActive: true };
+    const oldShoe1 = { ...MOCK_PRODUCTS[0], _id: 'p-old-1', id: 'p-old-1', name: 'Old Archived Oxford', isActive: false };
+    const oldShoe2 = { ...MOCK_PRODUCTS[0], _id: 'p-old-2', id: 'p-old-2', name: 'Old Archived Loafer', isActive: false };
+    const deleteCalls: string[] = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method || 'GET';
+      const jsonRes = (body: unknown) =>
+        Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+      if (url.endsWith('/api/admin/analytics')) return jsonRes({ metrics: {}, lowStockVariants: [], recentOrders: [] });
+      if (url.endsWith('/api/admin/supplier-orders')) return jsonRes([]);
+      if (url.endsWith('/api/admin/inventory')) return jsonRes([]);
+      if (url.endsWith('/api/admin/returns')) return jsonRes([]);
+      if (url.endsWith('/api/admin/products') && method === 'GET') return jsonRes({ products: [activeShoe, oldShoe1, oldShoe2] });
+      if (url.includes('/api/admin/products/') && method === 'DELETE') {
+        deleteCalls.push(url);
+        return jsonRes({ message: 'Product deleted permanently' });
+      }
+      return jsonRes({});
+    });
+
+    renderWithProviders(<AdminDashboardPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Catalog \(3\)/i }));
+    expect(await screen.findByText('Old Archived Oxford')).toBeInTheDocument();
+
+    // Per-row delete asks for inline confirmation before calling DELETE
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Old Archived Oxford' }));
+    expect(deleteCalls).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await vi.waitFor(() => {
+      expect(deleteCalls).toContain('/api/admin/products/p-old-1');
+      expect(screen.queryByText('Old Archived Oxford')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Active Derby')).toBeInTheDocument();
+
+    // Bulk Delete Archived (1) clears remaining archived styles
+    fireEvent.click(screen.getByRole('button', { name: /Delete Archived \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await vi.waitFor(() => {
+      expect(deleteCalls).toContain('/api/admin/products/p-old-2');
+      expect(screen.queryByText('Old Archived Loafer')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Active Derby')).toBeInTheDocument();
   });
 });
