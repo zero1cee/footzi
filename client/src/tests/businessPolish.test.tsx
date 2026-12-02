@@ -150,8 +150,8 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     expect(await screen.findByText(/New silhouettes are being curated/i)).toBeInTheDocument();
     expect(screen.queryByText(MOCK_PRODUCTS[0].name)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Loafers' }));
-    expect(await screen.findByText(/No active loafers available right now/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sports' }));
+    expect(await screen.findByText(/No active sports available right now/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /View All Categories/i })).toBeInTheDocument();
   });
 
@@ -181,8 +181,8 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
 
   it('FeaturedCollections updates category counts dynamically from active products', async () => {
     const activeSet = [
-      { ...MOCK_PRODUCTS[0], id: 'l1', category: 'Loafers' },
-      { ...MOCK_PRODUCTS[0], id: 'l2', slug: 'loafer-2', name: 'Second Loafer', category: 'Loafers' },
+      { ...MOCK_PRODUCTS[0], id: 'l1', category: 'Sports' },
+      { ...MOCK_PRODUCTS[0], id: 'l2', slug: 'loafer-2', name: 'Second Loafer', category: 'Sports' },
       { ...MOCK_PRODUCTS[0], id: 'b1', slug: 'boot-1', name: 'Agra Boot', category: 'Boots' },
     ];
 

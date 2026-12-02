@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { wrongType } from './messages.js';
 
 const SIZES = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'] as const;
-const CATEGORIES = ['Loafers', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'] as const;
+const CATEGORIES = ['Sports', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'] as const;
 const BADGES = ['New Arrival', 'Best Seller', 'Artisan Heritage', 'Limited Run'] as const;
 
 // Images come from Cloudinary or the site itself; anything else could point shoppers anywhere

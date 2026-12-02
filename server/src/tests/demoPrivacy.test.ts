@@ -56,7 +56,7 @@ describe('Shared demo accounts never show customer details', () => {
     await connectDB();
     product = await Product.create({
       name: `Privacy Test Loafer ${stamp}`, slug: `privacy-test-loafer-${stamp}`, description: 'Test product for the demo privacy suite',
-      category: 'Loafers', price: 4000, originalPrice: 4500, images: ['https://images.unsplash.com/photo-1614252235316-8c857d38b5f4'],
+      category: 'Sports', price: 4000, originalPrice: 4500, images: ['https://images.unsplash.com/photo-1614252235316-8c857d38b5f4'],
       colors: [{ name: 'Tan', hex: '#8C4E28', imageIndex: 0 }], sizes: ['UK 8'],
       variants: [{ sku, size: 'UK 8', color: 'Tan', colorHex: '#8C4E28', stock: 40 }],
     });

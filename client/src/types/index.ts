@@ -29,7 +29,7 @@ export interface Product {
   slug: string;
   subtitle: string;
   description: string;
-  category: 'Loafers' | 'Sneakers' | 'Oxfords' | 'Boots' | 'Slip-ons';
+  category: 'Sports' | 'Sneakers' | 'Oxfords' | 'Boots' | 'Slip-ons';
   brand: string;
   price: number;
   originalPrice: number;

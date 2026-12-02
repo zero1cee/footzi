@@ -39,7 +39,7 @@ describe('Phase 2 Backend: Caching, ETags & Edge Optimizations', () => {
       name: `Artisanal Cache Test ${stamp}`,
       description: 'Handcrafted test loafer for caching test suite',
       price: 4999,
-      category: 'Loafers',
+      category: 'Sports',
       brand: 'Footzi Luxury',
       badge: 'Best Seller',
       images: ['https://images.unsplash.com/photo-1614252235316-8c857d38b5f4'],
@@ -131,8 +131,8 @@ describe('Phase 2 Backend: Caching, ETags & Edge Optimizations', () => {
 
     it('should generate deterministic cache keys regardless of parameter order', () => {
       const cache = new MemoryCache();
-      const keyA = cache.generateKey('products:list', { category: 'Loafers', page: 1, sort: 'price_asc' });
-      const keyB = cache.generateKey('products:list', { sort: 'price_asc', page: 1, category: 'Loafers' });
+      const keyA = cache.generateKey('products:list', { category: 'Sports', page: 1, sort: 'price_asc' });
+      const keyB = cache.generateKey('products:list', { sort: 'price_asc', page: 1, category: 'Sports' });
 
       expect(keyA).toBe(keyB);
     });

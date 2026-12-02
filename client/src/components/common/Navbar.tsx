@@ -50,7 +50,7 @@ export const Navbar: React.FC = () => {
 
   const navLinks = [
     { name: 'Collections', href: '/shop' },
-    { name: 'Loafers', href: '/shop?category=Loafers' },
+    { name: 'Sports', href: '/shop?category=Sports' },
     { name: 'Sneakers', href: '/shop?category=Sneakers' },
     { name: 'Oxfords', href: '/shop?category=Oxfords' },
     { name: 'Boots', href: '/shop?category=Boots' },

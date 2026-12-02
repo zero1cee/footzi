@@ -80,7 +80,7 @@ describe('Phase 2 - accounts, refunds and email', () => {
       name: `Phase Two Test Derby ${stamp}`,
       slug: `phase-two-test-derby-${stamp}`,
       description: 'Test product for the phase 2 suite',
-      category: 'Loafers',
+      category: 'Sports',
       price: 4000,
       originalPrice: 5000,
       images: ['https://images.unsplash.com/photo-1614252235316-8c857d38b5f4'],

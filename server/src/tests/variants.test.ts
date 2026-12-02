@@ -18,7 +18,7 @@ describe('Product variants: colours, sizes and their opening stock', () => {
 
   const base = (name: string, over: Record<string, unknown> = {}) => ({
     name: `Variant Test ${name} ${stamp}`,
-    category: 'Loafers',
+    category: 'Sports',
     description: 'A test style used by the variant suite',
     price: 3000,
     originalPrice: 3500,
@@ -183,7 +183,7 @@ describe('Product variants: colours, sizes and their opening stock', () => {
       // An older style listing a size no colour has (as the previous admin form used to create)
       const legacy = await Product.create({
         name: `Variant Test Legacy ${stamp}`, slug: `variant-test-legacy-${stamp}`, description: 'An older style with a size nobody can buy',
-        category: 'Loafers', price: 3000, originalPrice: 3500, images: [IMG], colors: [{ name: 'Tan', hex: '#8C4E28', imageIndex: 0 }],
+        category: 'Sports', price: 3000, originalPrice: 3500, images: [IMG], colors: [{ name: 'Tan', hex: '#8C4E28', imageIndex: 0 }],
         sizes: ['UK 8', 'UK 9'], variants: [{ sku: `${skuPrefix}-LG1`, size: 'UK 8', color: 'Tan', colorHex: '#8C4E28', stock: 5 }],
       });
       productIds.push(legacy.id);

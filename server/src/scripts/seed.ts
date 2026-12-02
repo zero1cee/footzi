@@ -15,7 +15,7 @@ const ALL_PRODUCTS = [
     subtitle: 'Full-Grain Burnished Calfskin with Blake Stitching',
     description:
       'Inspired by the symmetry of Mughal archways, the Belgravia Penny Loafer is handcrafted by master artisans in Agra. Crafted from hand-burnished vegetable-tanned leather with a memory foam footbed and natural leather outsole.',
-    category: 'Loafers',
+    category: 'Sports',
     brand: 'Footzi Atelier',
     price: 3899,
     originalPrice: 5999,
@@ -256,7 +256,7 @@ const ALL_PRODUCTS = [
     subtitle: 'Silky Suede with Segmented Pebble Rubber Sole',
     description:
       'The quintessential relaxed luxury shoe. Unstructured Italian calf suede that molds like a second skin to your foot, with precision hand-sewn apron stitching and split pebble rubber pods.',
-    category: 'Loafers',
+    category: 'Sports',
     brand: 'Footzi Atelier',
     price: 3499,
     originalPrice: 5199,
@@ -334,7 +334,7 @@ const ALL_PRODUCTS = [
     subtitle: 'Braided Leather Collar with Hand-Knotted Tassels',
     description:
       'Refined ease tailored for garden soirees and boardroom poise. Made with hand-knotted tassels, braided calf piping, and an ultra-supple reversed calf suede that requires zero break-in period.',
-    category: 'Loafers',
+    category: 'Sports',
     brand: 'Footzi Atelier',
     price: 3699,
     originalPrice: 5499,

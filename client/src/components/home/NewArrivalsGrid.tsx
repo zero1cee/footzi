@@ -5,7 +5,7 @@ import { useProducts } from '@/hooks/useProducts';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { Button } from '@/components/ui/Button';
 
-const CATEGORIES = ['All', 'Loafers', 'Sneakers', 'Oxfords', 'Boots'] as const;
+const CATEGORIES = ['All', 'Sports', 'Sneakers', 'Oxfords', 'Boots'] as const;
 
 export const NewArrivalsGrid: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');

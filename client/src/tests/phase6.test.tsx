@@ -103,7 +103,7 @@ describe('phase 6 - shopper experience', () => {
       return { onDone, input: screen.getByRole('combobox', { name: 'Search footwear' }) };
     };
     const suggestions = [
-      { id: 'a', name: 'The Belgravia Penny Loafer', slug: 'belgravia-penny-loafer', image: 'a.jpg', price: 3899, category: 'Loafers' },
+      { id: 'a', name: 'The Belgravia Penny Loafer', slug: 'belgravia-penny-loafer', image: 'a.jpg', price: 3899, category: 'Sports' },
       { id: 'b', name: 'Belgrave Chelsea Boot', slug: 'belgrave-chelsea-boot', image: 'b.jpg', price: 4999, category: 'Boots' },
     ];
 

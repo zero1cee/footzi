@@ -162,16 +162,16 @@ describe('Phase 2 UI Interaction & Micro-Interaction Fixes', () => {
       fireEvent.click(menuToggle);
     });
 
-    const loafersLinks = screen.getAllByRole('link', { name: /^loafers/i });
-    expect(loafersLinks.length).toBe(2); // 1 desktop nav, 1 mobile drawer
+    const sportsLinks = screen.getAllByRole('link', { name: /^sports/i });
+    expect(sportsLinks.length).toBe(2); // 1 desktop nav, 1 mobile drawer
 
     // Click mobile drawer link
     act(() => {
-      fireEvent.click(loafersLinks[1]);
+      fireEvent.click(sportsLinks[1]);
     });
 
     // Mobile menu drawer should now be closed, leaving only desktop nav link
-    expect(screen.getAllByRole('link', { name: /^loafers/i }).length).toBe(1);
+    expect(screen.getAllByRole('link', { name: /^sports/i }).length).toBe(1);
     expect(document.body.style.overflow).toBe('');
   });
 });

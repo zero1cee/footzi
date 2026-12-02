@@ -6,10 +6,10 @@ import { Product } from '@/types';
 
 const CATEGORIES = [
   {
-    name: 'Artisanal Loafers',
-    subtitle: 'Penny, Venetian & Tassel silhouettes in glove-soft calfskin',
-    category: 'Loafers',
-    image: 'https://images.unsplash.com/photo-1533867617858-e7b97e060509?auto=format&fit=crop&w=800&q=80',
+    name: 'Performance Sports',
+    subtitle: 'Lightweight runners, knit trainers & cushioned soles for daily motion',
+    category: 'Sports',
+    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80',
   },
   {
     name: 'Minimal Court Sneakers',

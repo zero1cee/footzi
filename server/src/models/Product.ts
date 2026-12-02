@@ -31,7 +31,7 @@ export interface IProduct extends Document {
   slug: string;
   subtitle: string;
   description: string;
-  category: 'Loafers' | 'Sneakers' | 'Oxfords' | 'Boots' | 'Slip-ons';
+  category: 'Sports' | 'Sneakers' | 'Oxfords' | 'Boots' | 'Slip-ons';
   brand: string;
   price: number;
   originalPrice: number;
@@ -98,7 +98,7 @@ const ProductSchema = new Schema<IProduct>(
     category: {
       type: String,
       required: true,
-      enum: ['Loafers', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'],
+      enum: ['Sports', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'],
     },
     brand: { type: String, required: true, default: 'Footzi Atelier' },
     price: { type: Number, required: true, min: 0 },

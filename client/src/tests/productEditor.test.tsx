@@ -11,7 +11,7 @@ const fail = (status: number, error: string) => ({ ok: false, status, json: asyn
 const existing = {
   id: 'p1',
   name: 'Test Loafer',
-  category: 'Loafers',
+  category: 'Sports',
   description: 'A fine loafer for testing',
   price: 3000,
   originalPrice: 4000,

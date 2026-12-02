@@ -210,7 +210,7 @@ describe('Returns, Exchanges & Admin Operations Suite', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         name: 'The Agra Sovereign Tassel Loafer',
-        category: 'Loafers',
+        category: 'Sports',
         description: 'Hand-burnished calfskin tassel loafer inspired by Mughal archway motifs.',
         price: 4499,
         originalPrice: 6499,

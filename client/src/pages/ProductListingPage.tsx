@@ -15,7 +15,7 @@ import { ShoeSize } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
-const CATEGORIES = ['All', 'Loafers', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'];
+const CATEGORIES = ['All', 'Sports', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'];
 const BRANDS = ['All', 'Footzi Atelier', 'Footzi Studio', 'Footzi Performance'];
 const SIZES: ShoeSize[] = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
 
@@ -47,7 +47,7 @@ export const ProductListingPage: React.FC = () => {
   useDocumentMeta({
     title: selectedCategory !== 'All' ? `${selectedCategory} — Handcrafted in Agra | Footzi` : 'Shop Handcrafted Leather Footwear — Footzi',
     description:
-      'Loafers, sneakers, oxfords, boots and slip-ons handcrafted in Agra from full-grain leather. Free delivery on larger orders and easy size exchange.',
+      'Sports, sneakers, oxfords, boots and slip-ons handcrafted in Agra from full-grain leather. Free delivery on larger orders and easy size exchange.',
     // Internal search results are not worth indexing
     noindex: Boolean(searchQuery),
   });

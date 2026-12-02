@@ -94,7 +94,7 @@ describe('Phase 1 - trust and correctness', () => {
       name: `Phase One Test Loafer ${stamp}`,
       slug: `phase-one-test-loafer-${stamp}`,
       description: 'Test product for the phase 1 suite',
-      category: 'Loafers',
+      category: 'Sports',
       price: 4000,
       originalPrice: 5000,
       images: ['https://images.unsplash.com/photo-1614252235316-8c857d38b5f4'],

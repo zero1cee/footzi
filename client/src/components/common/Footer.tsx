@@ -98,8 +98,8 @@ export const Footer: React.FC = () => {
             </h2>
             <ul className="space-y-2.5 text-xs text-charcoal-400">
               <li>
-                <Link to="/shop?category=Loafers" className="hover:text-ivory-100 transition-colors">
-                  Artisanal Penny Loafers
+                <Link to="/shop?category=Sports" className="hover:text-ivory-100 transition-colors">
+                  Performance Sports
                 </Link>
               </li>
               <li>

@@ -29,7 +29,7 @@ describe('Phase 6 - wishlist and search suggestions', () => {
       name,
       slug,
       description: 'A test style used by the phase six suite',
-      category: 'Loafers',
+      category: 'Sports',
       price: 3000,
       originalPrice: 3500,
       images: ['https://images.unsplash.com/photo-1614252235316-8c857d38b5f4'],

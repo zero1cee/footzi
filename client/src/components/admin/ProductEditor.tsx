@@ -4,7 +4,7 @@ import { adminService } from '@/services/adminService';
 import { Button } from '@/components/ui/Button';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 
-const CATEGORIES = ['Loafers', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'];
+const CATEGORIES = ['Sports', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'];
 const BADGES = ['', 'New Arrival', 'Best Seller', 'Artisan Heritage', 'Limited Run'];
 const ALL_SIZES = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
 const inputClass = 'w-full bg-white border border-ivory-300 px-3 py-2 rounded-xs text-xs focus:outline-none focus:border-charcoal-900';
@@ -58,7 +58,7 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
 
   const [form, setForm] = useState({
     name: product?.name ?? '',
-    category: product?.category ?? 'Loafers',
+    category: product?.category ?? 'Sports',
     description: product?.description ?? '',
     price: product ? String(product.price) : '',
     originalPrice: product ? String(product.originalPrice) : '',

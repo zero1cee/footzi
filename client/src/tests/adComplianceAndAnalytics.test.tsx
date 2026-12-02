@@ -93,7 +93,7 @@ describe('Ad Attribution & Conversion Tracking Engine (Meta Pixel & GA4)', () =>
         id: 'p1',
         name: 'The Agra Loafer',
         price: 4999,
-        category: 'Loafers',
+        category: 'Sports',
       })
     ).not.toThrow();
   });
