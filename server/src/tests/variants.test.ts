@@ -192,5 +192,16 @@ describe('Product variants: colours, sizes and their opening stock', () => {
       expect(res.status).toBe(200);
       expect(res.body.product.description).toBe('A better description for the older style');
     });
+
+    it('accepts up to 25 feature lines and rejects more with a clear message', async () => {
+      const fifteen = Array.from({ length: 15 }, (_, i) => `Artisan detail ${i + 1}`);
+      const created = await made(base('FeaturesOK', { features: fifteen, variants: [v('FT1', 'Tan', 'UK 8', 2)] }));
+      expect(created.features).toHaveLength(15);
+
+      const twentySix = Array.from({ length: 26 }, (_, i) => `Artisan detail ${i + 1}`);
+      const tooMany = await create(base('FeaturesTooMany', { features: twentySix, variants: [v('FT2', 'Tan', 'UK 8', 2)] }));
+      expect(tooMany.status).toBe(400);
+      expect(tooMany.body.error).toMatch(/Features can have at most 25 lines/i);
+    });
   });
 });

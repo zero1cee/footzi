@@ -195,9 +195,13 @@ export const ProductEditor: React.FC<Props> = ({ product, token, onClose, onSave
     if (form.description.trim().length < 10) return 'Describe the shoe in at least 10 characters.';
     if (imageCount === 0) return 'Add at least one image.';
     const cleanedImages = images.map((i) => i.trim()).filter(Boolean);
+    if (cleanedImages.length > 8) return 'Add at most 8 images.';
     if (cleanedImages.some((u) => !/^https:\/\/\S+$/.test(u) && !/^\/images\/\S+$/.test(u))) {
       return 'Each image must be an https:// link or uploaded file.';
     }
+    const featureLines = form.features.split('\n').map((f: string) => f.trim()).filter(Boolean);
+    if (featureLines.length > 25) return 'Features can have at most 25 lines.';
+    if (featureLines.some((f: string) => f.length > 200)) return 'Each feature line must be 200 characters or fewer.';
     if (named.length !== colours.length) return 'Give every colour a name, or remove the empty row.';
     if (new Set(named.map((c) => c.name.trim().toLowerCase())).size !== named.length) return 'Two colours have the same name.';
     if (sortedSizes.length === 0) return 'Choose at least one size.';

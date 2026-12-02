@@ -290,5 +290,21 @@ describe('product editor', () => {
       expect(sent.price).toBe(7500);
       expect(sent.originalPrice).toBe(7500);
     });
+
+    it('surfaces a clear error before submitting when more than 25 feature lines are entered', () => {
+      render(<ProductEditor product={null} token="t" onClose={vi.fn()} onSaved={vi.fn()} />);
+      fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Napa Derby' } });
+      fireEvent.change(screen.getByLabelText(/Selling price/i), { target: { value: '7500' } });
+      fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Handcrafted Italian leather derby shoe.' } });
+      fireEvent.change(screen.getByLabelText(/Features/i), {
+        target: { value: Array.from({ length: 26 }, (_, i) => `Line ${i + 1}`).join('\n') },
+      });
+      fireEvent.change(screen.getByLabelText('Image 1 link'), { target: { value: 'https://cdn.example.com/derby.jpg' } });
+      fireEvent.change(screen.getByLabelText(/Colour 1 name/), { target: { value: 'Espresso' } });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Publish style' }));
+      expect(screen.getByRole('alert')).toHaveTextContent(/at most 25 lines/i);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });
