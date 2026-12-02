@@ -285,3 +285,16 @@ export const refundCancelledOrderAdmin = async (req: AuthRequest, res: Response)
     res.status(400).json({ error: error.message });
   }
 };
+
+export const deleteOrderAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const deleted = await orderService.deleteOrderAdmin(req.params.id as string);
+    if (!deleted) {
+      res.status(404).json({ error: 'Order not found' });
+      return;
+    }
+    res.status(200).json({ message: 'Order deleted permanently' });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+};

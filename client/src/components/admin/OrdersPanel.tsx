@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, Search, Trash2 } from 'lucide-react';
 import { adminService } from '@/services/adminService';
 import { formatINR } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
@@ -27,6 +27,8 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }) =
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [refundingId, setRefundingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -51,6 +53,21 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }) =
       onMessage(err.message || 'The refund could not be issued');
     } finally {
       setRefundingId(null);
+    }
+  };
+
+  const removeOrder = async (order: any) => {
+    setDeletingId(order._id);
+    try {
+      const res = await adminService.deleteOrder(order._id, token);
+      setConfirmDeleteId(null);
+      if (openId === order._id) setOpenId(null);
+      onMessage(res.message || `Order #${order.orderNumber} deleted`);
+      await load();
+    } catch (err: any) {
+      onMessage(err.message || 'Could not delete order');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -107,19 +124,54 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }) =
           const open = openId === order._id;
           return (
             <div key={order._id}>
-              <button
-                onClick={() => setOpenId(open ? null : order._id)}
-                aria-expanded={open}
-                className="w-full flex items-center gap-3 py-3 text-left hover:bg-ivory-50/60 px-1"
-              >
-                {open ? <ChevronDown className="w-4 h-4 text-charcoal-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-charcoal-400 shrink-0" />}
-                <span className="font-mono text-xs font-bold text-charcoal-900 w-36 shrink-0">#{order.orderNumber}</span>
-                <span className="text-xs text-charcoal-600 flex-1 truncate">{order.customerName}</span>
-                <span className="text-[11px] text-charcoal-400 hidden md:block w-40">{when(order.createdAt)}</span>
-                <Badge variant="sand">{label(order.orderStatus)}</Badge>
-                <span className="text-xs font-semibold text-charcoal-900 w-20 text-right">{formatINR(order.total)}</span>
-                {needsRefund(order) && <Badge variant="outline">Refund due</Badge>}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setOpenId(open ? null : order._id)}
+                  aria-expanded={open}
+                  className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left hover:bg-ivory-50/60 px-1"
+                >
+                  {open ? <ChevronDown className="w-4 h-4 text-charcoal-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-charcoal-400 shrink-0" />}
+                  <span className="font-mono text-xs font-bold text-charcoal-900 w-36 shrink-0">#{order.orderNumber}</span>
+                  <span className="text-xs text-charcoal-600 flex-1 truncate">{order.customerName}</span>
+                  <span className="text-[11px] text-charcoal-400 hidden md:block w-40">{when(order.createdAt)}</span>
+                  <Badge variant="sand">{label(order.orderStatus)}</Badge>
+                  <span className="text-xs font-semibold text-charcoal-900 w-20 text-right">{formatINR(order.total)}</span>
+                  {needsRefund(order) && <Badge variant="outline">Refund due</Badge>}
+                </button>
+                <div className="shrink-0 pr-1">
+                  {confirmDeleteId === order._id ? (
+                    <span className="inline-flex items-center gap-2 text-[11px] text-red-700">
+                      Delete?
+                      <button
+                        type="button"
+                        onClick={() => void removeOrder(order)}
+                        disabled={deletingId === order._id}
+                        className="font-semibold underline disabled:opacity-50"
+                      >
+                        {deletingId === order._id ? 'Deleting…' : 'Confirm'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="text-charcoal-600 underline"
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(order._id)}
+                      disabled={isReadOnly}
+                      className="p-1.5 hover:bg-red-50 text-charcoal-400 hover:text-red-700 rounded-xs transition-colors disabled:opacity-40"
+                      title="Delete order"
+                      aria-label="Delete order"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
 
               {open && (
                 <div className="pb-5 pl-8 pr-2 grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">

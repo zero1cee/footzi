@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getDashboardAnalytics,
   getAllOrdersAdmin,
+  deleteOrderAdmin,
   getSupplierOrders,
   fulfillSupplierOrder,
   getInventoryOverview,
@@ -32,6 +33,7 @@ router.use(authenticate, requireAdmin);
 router.get('/analytics', getDashboardAnalytics);
 router.get('/orders', getAllOrdersAdmin);
 router.post('/orders/:id/refund', refundCancelledOrderAdmin);
+router.delete('/orders/:id', deleteOrderAdmin);
 
 // Shop settings (shipping rules, expiry, return window, announcement banner)
 router.get('/settings', getSettingsAdmin);

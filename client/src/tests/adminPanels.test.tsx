@@ -162,6 +162,24 @@ describe('admin panels', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /FTZ-AGR-2/ }));
       expect(screen.getByRole('button', { name: /retry refund/i })).toBeDisabled();
+      expect(screen.getAllByRole('button', { name: 'Delete order' })[0]).toBeDisabled();
+    });
+
+    it('confirms before deleting an order permanently and reloads the list', async () => {
+      fetchMock
+        .mockResolvedValueOnce(page([order()]))
+        .mockResolvedValueOnce(ok({ message: 'Order deleted permanently' }))
+        .mockResolvedValueOnce(page([]));
+      render(<OrdersPanel token="t" isReadOnly={false} onMessage={onMessage} />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete order' }));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      await waitFor(() => expect(onMessage).toHaveBeenCalledWith('Order deleted permanently'));
+      expect(fetchMock.mock.calls[1][0]).toBe('/api/admin/orders/o1');
+      expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe('DELETE');
+      expect(await screen.findByText(/no orders match/i)).toBeInTheDocument();
     });
   });
 });

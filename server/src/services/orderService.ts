@@ -4,6 +4,8 @@ import { Product } from '../models/Product.js';
 import { Inventory, IInventory } from '../models/Inventory.js';
 import { Cart } from '../models/Cart.js';
 import { SupplierOrder } from '../models/SupplierOrder.js';
+import { Payment } from '../models/Payment.js';
+import { ReturnRequest } from '../models/ReturnRequest.js';
 import { escapeRegex } from './productService.js';
 import { refundService } from './refundService.js';
 import { couponService } from './couponService.js';
@@ -429,6 +431,30 @@ export class OrderService {
       page,
       totalPages: Math.ceil(total / limit) || 1,
     };
+  }
+
+  /**
+   * Permanently removes an order and its linked payment, workshop, and return records.
+   * Any stock still held for an unpaid order is released back to inventory first.
+   */
+  async deleteOrderAdmin(orderId: string): Promise<boolean> {
+    if (!mongoose.isValidObjectId(orderId)) return false;
+    const order = await Order.findById(orderId);
+    if (!order) return false;
+
+    if (order.orderStatus === 'pending_payment') {
+      await this.cancelUnpaidOrder(order._id, 'Order deleted by administrator');
+    }
+
+    await Promise.all([
+      Payment.deleteMany({ order: order._id }),
+      SupplierOrder.deleteMany({ customerOrder: order._id }),
+      ReturnRequest.deleteMany({ order: order._id }),
+      Order.deleteOne({ _id: order._id }),
+    ]);
+
+    cacheService.invalidatePrefix('products:');
+    return true;
   }
 }
 

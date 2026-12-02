@@ -460,4 +460,40 @@ describe('Phase 2 - accounts, refunds and email', () => {
       expect(lastEmailTo('phase2@example.com', `Order ${order.orderNumber} delivered`)).toBeDefined();
     });
   });
+
+  describe('deleting orders in admin', () => {
+    it('deletes an unpaid or completed order permanently, cleans up linked records, and blocks demo admin', async () => {
+      const user = await register('delord');
+      const unpaid = await placeOrder(user.token);
+      const stockBefore = await Inventory.findOne({ variantSku: skuA }).lean();
+      expect(stockBefore!.reservedStock).toBeGreaterThanOrEqual(1);
+
+      // Demo admin cannot delete orders
+      const demoAttempt = await request(app).delete(`/api/admin/orders/${unpaid._id}`).set(auth(demoToken));
+      expect(demoAttempt.status).toBe(403);
+
+      // Full admin deletes unpaid order -> releases reserved stock and removes order
+      const delUnpaid = await request(app).delete(`/api/admin/orders/${unpaid._id}`).set(auth(adminToken));
+      expect(delUnpaid.status).toBe(200);
+      expect(delUnpaid.body.message).toMatch(/deleted permanently/i);
+      expect(await Order.findById(unpaid._id)).toBeNull();
+      const stockAfter = await Inventory.findOne({ variantSku: skuA }).lean();
+      expect(stockAfter!.reservedStock).toBe(stockBefore!.reservedStock - 1);
+
+      // Full admin deletes a paid order -> removes Order, Payment, and SupplierOrder
+      const paidOrder = await placeOrder(user.token);
+      await payOrder(user.token, paidOrder);
+      expect(await SupplierOrder.findOne({ customerOrder: paidOrder._id })).not.toBeNull();
+      expect(await Payment.findOne({ order: paidOrder._id })).not.toBeNull();
+
+      const delPaid = await request(app).delete(`/api/admin/orders/${paidOrder._id}`).set(auth(adminToken));
+      expect(delPaid.status).toBe(200);
+      expect(await Order.findById(paidOrder._id)).toBeNull();
+      expect(await Payment.findOne({ order: paidOrder._id })).toBeNull();
+      expect(await SupplierOrder.findOne({ customerOrder: paidOrder._id })).toBeNull();
+
+      // Deleting again reports 404
+      expect((await request(app).delete(`/api/admin/orders/${paidOrder._id}`).set(auth(adminToken))).status).toBe(404);
+    });
+  });
 });

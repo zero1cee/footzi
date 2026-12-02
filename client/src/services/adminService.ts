@@ -122,6 +122,14 @@ export const adminService = {
     return parseApiJson(res, 'Failed to refund the order');
   },
 
+  async deleteOrder(id: string, token: string) {
+    const res = await fetch(`/api/admin/orders/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseApiJson(res, 'Failed to delete the order');
+  },
+
   async getCoupons(token: string) {
     const res = await fetch('/api/admin/coupons', { headers: { Authorization: `Bearer ${token}` } });
     return parseApiJson(res, 'Failed to retrieve coupons');
