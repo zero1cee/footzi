@@ -248,7 +248,7 @@ export const Footer: React.FC = () => {
             <div>
               <p>© {new Date().getFullYear()} FOOTZI LUXURY FOOTWEAR PRIVATE LIMITED. All rights reserved.</p>
               <p className="text-[11px] text-charcoal-600 mt-0.5">
-                GSTIN: 09AAECF1234A1Z5 • HSN 6403 • Architecturally Conceived in Agra, Uttar Pradesh.
+                GSTIN: 09PRIPS9174K1ZF • HSN 6403 • Architecturally Conceived in Agra, Uttar Pradesh.
               </p>
             </div>
 
