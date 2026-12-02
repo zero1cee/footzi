@@ -81,13 +81,13 @@ export const HeroSection: React.FC = () => {
           <div className="lg:col-span-6 relative">
             <div className="relative mx-auto max-w-md lg:max-w-none">
               {/* Primary Main Image with architectural framing */}
-              <div className="aspect-[4/5] rounded-sm overflow-hidden bg-ivory-300 shadow-elevated border border-ivory-200 relative group">
+              <div className="aspect-square lg:aspect-[5/4] max-h-[min(66vh,520px)] w-full rounded-sm overflow-hidden bg-white shadow-elevated border border-ivory-200 relative group flex items-center justify-center p-6 pb-24">
                 <img
                   decoding="async"
                   ref={(el) => el?.setAttribute('fetchpriority', 'high')}
                   src={heroImage}
                   alt={featuredShoe?.name || 'Footzi Handcrafted Agra Footwear'}
-                  className="w-full h-full object-cover object-center group-hover:scale-102 transition-transform duration-700"
+                  className="w-full h-full object-contain object-center group-hover:scale-102 transition-transform duration-700"
                 />
 
                 {/* Subtle Floating Product Badge (only shown when active shoes exist) */}
@@ -126,7 +126,7 @@ export const HeroSection: React.FC = () => {
                     loading="lazy"
                     src={secondaryShoe.images?.[0] || 'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=500&q=80'}
                     alt={secondaryShoe.name}
-                    className="w-full aspect-square object-cover rounded-xs"
+                    className="w-full aspect-square object-contain bg-white p-1.5 rounded-xs"
                   />
                   <div className="p-1.5 text-center">
                     <p className="font-serif text-xs font-semibold text-charcoal-900 truncate">{secondaryShoe.name}</p>

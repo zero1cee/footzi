@@ -105,7 +105,7 @@ export const QuickViewModal: React.FC = () => {
           {/* Product Gallery */}
           <div className="bg-ivory-200/60 p-6 flex flex-col justify-between">
             <div
-              className="aspect-[4/5] w-full rounded-xs overflow-hidden bg-white shadow-inner relative group cursor-pointer"
+              className="aspect-square max-h-[55vh] w-full rounded-xs overflow-hidden bg-white shadow-inner relative group cursor-pointer flex items-center justify-center p-4"
               onClick={() => setLightboxOpen(true)}
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
@@ -115,7 +115,7 @@ export const QuickViewModal: React.FC = () => {
                 loading="lazy"
                 src={quickViewProduct.images[selectedImageIndex] || quickViewProduct.images[0]}
                 alt={quickViewProduct.name}
-                className="w-full h-full object-cover object-center transition-all duration-300 group-hover:scale-105"
+                className="w-full h-full object-contain object-center transition-all duration-300 group-hover:scale-105"
               />
               <button
                 type="button"

@@ -29,12 +29,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       onMouseLeave={() => setIsHovered(false)}
     >
       {/* Image container */}
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-ivory-200/50">
-        <Link to={`/product/${product.slug}`} className="block w-full h-full">
+      <div className="relative aspect-square w-full overflow-hidden bg-white">
+        <Link to={`/product/${product.slug}`} className="flex items-center justify-center w-full h-full p-3 sm:p-4">
           <img
             src={displayImage}
             alt={product.name}
-            className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+            className="w-full h-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-105"
             loading="lazy"
             onError={(e) => {
               const target = e.currentTarget;

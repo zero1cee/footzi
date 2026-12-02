@@ -263,7 +263,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-charcoal-400 mb-8">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-charcoal-400 mb-6">
           <Link to="/" className="hover:text-charcoal-900 transition-colors">Home</Link>
           <span>/</span>
           <Link to={`/shop?category=${product.category}`} className="hover:text-charcoal-900 transition-colors">
@@ -274,13 +274,13 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
         </div>
 
         {/* Product Core Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           
           {/* Left Column: Gallery */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
             {/* Primary High-Res Display */}
             <div
-              className="aspect-[4/5] rounded-xs overflow-hidden bg-ivory-200 border border-ivory-300 shadow-sm relative group cursor-pointer"
+              className="w-full h-[320px] sm:h-[420px] lg:h-[min(64vh,520px)] rounded-xs overflow-hidden bg-white border border-ivory-200 shadow-sm relative group cursor-pointer flex items-center justify-center"
               onClick={() => setLightboxOpen(true)}
               onMouseEnter={() => setIsHoverZooming(true)}
               onMouseLeave={() => setIsHoverZooming(false)}
@@ -296,8 +296,8 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 style={{
                   transformOrigin: isHoverZooming ? `${zoomOrigin.x}% ${zoomOrigin.y}%` : 'center center',
                 }}
-                className={`w-full h-full object-cover object-center transition-transform duration-300 select-none ${
-                  isHoverZooming ? 'scale-[1.8]' : 'scale-100 group-hover:scale-105'
+                className={`w-full h-full object-contain object-center p-4 sm:p-6 transition-transform duration-300 select-none ${
+                  isHoverZooming ? 'scale-[1.75]' : 'scale-100'
                 }`}
                 onError={(e) => {
                   const target = e.currentTarget;
@@ -347,13 +347,13 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                     type="button"
                     onClick={() => setActiveImageIndex(idx)}
                     aria-label={`View angle ${idx + 1}`}
-                    className={`w-20 h-24 rounded-xs overflow-hidden border-2 transition-all shrink-0 cursor-pointer ${
+                    className={`w-16 h-16 sm:w-20 sm:h-20 rounded-xs overflow-hidden border-2 bg-white p-1 transition-all shrink-0 cursor-pointer flex items-center justify-center ${
                       activeImageIndex === idx
                         ? 'border-charcoal-900 shadow-sm'
                         : 'border-ivory-300 opacity-70 hover:opacity-100'
                     }`}
                   >
-                    <img decoding="async" loading="lazy" src={img} alt={`${product.name}, view ${idx + 1}`} className="w-full h-full object-cover" onError={(e) => {
+                    <img decoding="async" loading="lazy" src={img} alt={`${product.name}, view ${idx + 1}`} className="w-full h-full object-contain" onError={(e) => {
                       const target = e.currentTarget;
                       if (!target.src.includes('placeholder-shoe.svg')) {
                         target.src = '/images/placeholder-shoe.svg';
@@ -366,7 +366,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
           </div>
 
           {/* Right Column: Buying Options & Details */}
-          <div className="lg:col-span-5 flex flex-col justify-start space-y-6">
+          <div className="lg:col-span-6 flex flex-col justify-start space-y-6">
             <div>
               {/* Origin badge */}
               <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-sand-600 font-semibold mb-2">
