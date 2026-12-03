@@ -34,6 +34,12 @@
 
 Built as a portfolio demonstration for **Software Development Engineer (SDE)** interviews, Footzi showcases clean separation of concerns, atomic concurrency control, server-authoritative calculations, and zero tolerance for client-side price tampering.
 
+## What I built
+
+I built Footzi as a full-stack footwear store using **React, TypeScript, Node.js, Express, and MongoDB**. The customer app supports browsing products, managing a guest or signed-in cart, checkout, order tracking, and returns; the admin area supports catalog, inventory, coupon, and order management.
+
+On the backend, I implemented REST APIs for the main store flows, server-side price and coupon calculations, and atomic stock reservations to reduce overselling during concurrent orders. Razorpay checkout is integrated, with simulated payments and refunds in demo mode; real Razorpay refunds have not been verified against the live gateway.
+
 ---
 
 ## 1. Core Platform Features
