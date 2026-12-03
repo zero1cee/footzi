@@ -8,6 +8,7 @@ import { Inventory } from '../models/Inventory.js';
 import { User } from '../models/User.js';
 import { productService } from '../services/productService.js';
 import { MemoryCache, cacheService } from '../utils/cache.js';
+import { getJwtSecret } from '../config/env.js';
 import jwt from 'jsonwebtoken';
 
 describe('Phase 2 Backend: Caching, ETags & Edge Optimizations', () => {
@@ -23,14 +24,15 @@ describe('Phase 2 Backend: Caching, ETags & Edge Optimizations', () => {
     }
     app = createApp();
 
-    // Create or find admin user for auth
+    // Create or find admin user for auth using the same JWT secret the server verifies with
     const adminUser = await User.findOne({ role: 'admin' });
-    const jwtSecret = process.env.JWT_SECRET || 'test_jwt_secret_footzi_production_key_mock_12345';
-    adminToken = jwt.sign(
-      { id: adminUser?._id?.toString() || '000000000000000000000001', role: 'admin', email: adminUser?.email || 'admin@footzi.in' },
-      jwtSecret,
-      { expiresIn: '1h' }
-    );
+    adminToken = adminUser
+      ? adminUser.generateAuthToken()
+      : jwt.sign(
+          { id: '000000000000000000000001', role: 'admin', email: 'admin@footzi.in' },
+          getJwtSecret(),
+          { expiresIn: '1h' }
+        );
 
     // Create a dedicated isolated test product with guaranteed inventory
     const stamp = Date.now();
