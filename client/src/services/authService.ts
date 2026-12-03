@@ -24,9 +24,24 @@ export interface AuthResponse {
   message: string;
   token: string;
   user: AuthUser;
+  isNewUser?: boolean;
 }
 
 export const authService = {
+  async getAuthConfig(): Promise<{ googleClientId: string | null }> {
+    const res = await fetch('/api/auth/config');
+    return parseApiJson<{ googleClientId: string | null }>(res, 'Could not load auth configuration');
+  },
+
+  async googleAuth(credential: string): Promise<AuthResponse> {
+    const res = await fetch('/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential }),
+    });
+    return parseApiJson<AuthResponse>(res, 'Google sign-in failed');
+  },
+
   async register(data: { name: string; email: string; password: string; phone?: string }): Promise<AuthResponse> {
     const res = await fetch('/api/auth/register', {
       method: 'POST',

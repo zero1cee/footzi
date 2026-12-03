@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Lock, Mail, User, Phone, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Button } from '@/components/ui/Button';
+import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
 export const RegisterPage: React.FC = () => {
@@ -16,13 +17,17 @@ export const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
 
+  const redirectTarget = () => {
+    const fromState = (location.state as any)?.from;
+    return fromState?.pathname ? `${fromState.pathname}${fromState.search || ''}${fromState.hash || ''}` : '/account';
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
     const success = await register(name, email, password, phone);
     if (success) {
-      const fromState = (location.state as any)?.from;
-      navigate(fromState?.pathname ? `${fromState.pathname}${fromState.search || ''}${fromState.hash || ''}` : '/account');
+      navigate(redirectTarget());
     }
   };
 
@@ -59,6 +64,22 @@ export const RegisterPage: React.FC = () => {
               {error}
             </div>
           )}
+
+          {/* One-click Google Sign-Up for First-Time Patrons */}
+          <div className="mb-5">
+            <GoogleAuthButton
+              mode="signup"
+              onSuccess={() => navigate(redirectTarget(), { replace: true })}
+            />
+          </div>
+
+          <div className="relative flex items-center justify-center my-5">
+            <div className="border-t border-ivory-200 w-full" />
+            <span className="bg-white px-3 text-[10px] uppercase tracking-widest text-charcoal-400 shrink-0">
+              or sign up with email
+            </span>
+            <div className="border-t border-ivory-200 w-full" />
+          </div>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">

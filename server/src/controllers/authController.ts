@@ -3,6 +3,7 @@ import { authService } from '../services/authService.js';
 import {
   registerSchema,
   loginSchema,
+  googleAuthSchema,
   addressSchema,
   changePasswordSchema,
   forgotPasswordSchema,
@@ -47,6 +48,32 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
     res.status(401).json({ error: error.message });
+  }
+};
+
+export const getAuthConfig = (_req: Request, res: Response): void => {
+  res.status(200).json({
+    googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || null,
+  });
+};
+
+export const googleAuth = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { credential } = googleAuthSchema.parse(req.body);
+    const { user, token, isNewUser } = await authService.authenticateWithGoogle(credential);
+
+    res.status(isNewUser ? 201 : 200).json({
+      message: isNewUser ? 'Account registered with Google successfully' : 'Signed in with Google',
+      token,
+      user,
+      isNewUser,
+    });
+  } catch (error: any) {
+    if (error.name === 'ZodError') {
+      res.status(400).json({ error: error.issues[0]?.message || 'Validation failed', details: error.issues });
+      return;
+    }
+    res.status(401).json({ error: error.message || 'Google sign-in failed' });
   }
 };
 

@@ -11,6 +11,7 @@ interface AuthState {
   error: string | null;
 
   login: (email: string, password: string) => Promise<boolean>;
+  loginWithGoogle: (credential: string) => Promise<boolean>;
   loginAsDemo: (role?: 'patron' | 'admin') => Promise<boolean>;
   register: (name: string, email: string, password: string, phone?: string) => Promise<boolean>;
   addAddress: (address: SavedAddress) => Promise<boolean>;
@@ -89,6 +90,23 @@ export const useAuthStore = create<AuthState>()(
         // The public Admin Demo is a read-only account; the full admin account keeps a private password
         const email = role === 'admin' ? 'demo-admin@footzi.in' : 'patron@footzi.in';
         return get().login(email, 'Footzi@2026');
+      },
+
+      loginWithGoogle: async (credential) => {
+        set({ isLoading: true, error: null });
+        try {
+          const res = await authService.googleAuth(credential);
+          set({
+            user: res.user,
+            token: res.token,
+            isAuthenticated: true,
+            isLoading: false,
+          });
+          return true;
+        } catch (err: any) {
+          set({ error: err.message || 'Google sign-in failed', isLoading: false });
+          return false;
+        }
       },
 
       register: async (name, email, password, phone) => {

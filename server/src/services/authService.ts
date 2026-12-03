@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { User, IUser, IUserAddress } from '../models/User.js';
 import { emailService } from './emailService.js';
+import { verifyGoogleIdToken } from './googleAuthService.js';
 
 // Shared public demo logins: anyone may use them, so nobody may change their credentials
 import { DEMO_ACCOUNT_EMAILS } from '../config/demo.js';
@@ -50,6 +51,9 @@ export class AuthService {
     if (!user) {
       throw new Error('Invalid email or password.');
     }
+    if (!user.passwordHash) {
+      throw new Error('This account uses Google Sign-In. Please continue with Google.');
+    }
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
@@ -59,6 +63,48 @@ export class AuthService {
     const token = user.generateAuthToken();
 
     return { user, token };
+  }
+
+  /**
+   * Signs up a first-time patron or signs in an existing customer using a verified Google ID token.
+   */
+  async authenticateWithGoogle(credential: string): Promise<{ user: IUser; token: string; isNewUser: boolean }> {
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!clientId) {
+      throw new AuthError('Google sign-in is not configured on this server.');
+    }
+
+    const profile = await verifyGoogleIdToken(credential, clientId);
+    const email = profile.email.toLowerCase().trim();
+    if (DEMO_ACCOUNT_EMAILS.has(email)) {
+      throw new AuthError('Shared demo accounts cannot be accessed with Google Sign-In.');
+    }
+
+    const existing = await User.findOne({ $or: [{ googleId: profile.sub }, { email }] }).select('+googleId');
+    if (existing) {
+      if (!existing.googleId) {
+        existing.googleId = profile.sub;
+        await existing.save();
+      }
+      return { user: existing, token: existing.generateAuthToken(), isNewUser: false };
+    }
+
+    const rawName = (profile.name || email.split('@')[0] || 'Footzi Patron').trim();
+    const safeName = (rawName.length >= 2 ? rawName : 'Footzi Patron').slice(0, 60);
+
+    const user = await User.create({
+      name: safeName,
+      email,
+      googleId: profile.sub,
+      authProvider: 'google',
+      role: 'customer',
+      addresses: [],
+    });
+
+    const token = user.generateAuthToken();
+    void emailService.welcome(user);
+
+    return { user, token, isNewUser: true };
   }
 
   async getCurrentUser(userId: string): Promise<IUser | null> {
@@ -135,6 +181,9 @@ export class AuthService {
     if (!user) throw new AuthError('Account not found.');
     if (DEMO_ACCOUNT_EMAILS.has(user.email)) {
       throw new AuthError('Demo accounts are shared, so their password cannot be changed. Create your own account instead.');
+    }
+    if (!user.passwordHash) {
+      throw new AuthError('This account uses Google Sign-In and does not have a password.');
     }
     if (!(await user.comparePassword(currentPassword))) {
       throw new AuthError('Your current password is incorrect.');

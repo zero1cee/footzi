@@ -2,6 +2,8 @@ import { Router } from 'express';
 import {
   register,
   login,
+  googleAuth,
+  getAuthConfig,
   logout,
   getMe,
   addAddress,
@@ -17,8 +19,10 @@ import { authenticate } from '../middleware/auth.js';
 const router = Router();
 
 // Public auth endpoints
+router.get('/config', getAuthConfig);
 router.post('/register', register);
 router.post('/login', login);
+router.post('/google', googleAuth);
 router.post('/logout', logout);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);

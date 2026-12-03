@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Button } from '@/components/ui/Button';
+import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
 export const LoginPage: React.FC = () => {
@@ -270,6 +271,22 @@ export const LoginPage: React.FC = () => {
                 Enter Footzi Privé <ArrowRight className="w-4 h-4" />
               </Button>
             </form>
+
+            <div className="relative flex items-center justify-center my-5">
+              <div className="border-t border-ivory-200 w-full" />
+              <span className="bg-white px-3 text-[10px] uppercase tracking-widest text-charcoal-400 shrink-0">
+                or
+              </span>
+              <div className="border-t border-ivory-200 w-full" />
+            </div>
+
+            <GoogleAuthButton
+              mode="signin"
+              onSuccess={() => {
+                const currentRole = useAuthStore.getState().user?.role;
+                navigate(currentRole === 'admin' ? '/admin' : from, { replace: true });
+              }}
+            />
 
             {/* Guest Order Bridge */}
             <div className="mt-6 pt-5 border-t border-ivory-200">

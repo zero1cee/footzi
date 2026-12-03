@@ -1,8 +1,9 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { LoginPage } from '@/pages/LoginPage';
+import { RegisterPage } from '@/pages/RegisterPage';
 import { useAuthStore } from '@/store/useAuthStore';
 
 // Mock navigation
@@ -26,6 +27,11 @@ describe('LoginPage Editorial Luxury Experience', () => {
       isLoading: false,
       error: null,
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (window as any).google;
   });
 
   it('renders editorial branding, patron privileges, and core login fields', () => {
@@ -116,5 +122,71 @@ describe('LoginPage Editorial Luxury Experience', () => {
 
     expect(loginSpy).toHaveBeenCalledWith('patron@footzi.in', 'Footzi@2026');
     expect(mockNavigate).toHaveBeenCalledWith('/account', { replace: true });
+  });
+
+  it('offers Google Sign-Up on RegisterPage and signs in first-time patrons cleanly via /api/auth/google', async () => {
+    let gsiCallback: ((res: { credential: string }) => Promise<void>) | null = null;
+    (window as any).google = {
+      accounts: {
+        id: {
+          initialize: vi.fn((opts: any) => {
+            gsiCallback = opts.callback;
+          }),
+          renderButton: vi.fn((host: HTMLElement) => {
+            host.innerHTML = '<button type="button">Google Sign-Up Rendered</button>';
+          }),
+          prompt: vi.fn(),
+        },
+      },
+    };
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/auth/config') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ googleClientId: 'footzi-client.apps.googleusercontent.com' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        );
+      }
+      if (url === '/api/auth/google') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              message: 'Account registered with Google successfully',
+              token: 'jwt-google-123',
+              user: { _id: 'u-google-1', name: 'Aarav Mehta', email: 'aarav@gmail.com', role: 'customer' },
+              isNewUser: true,
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.reject(new Error('unexpected fetch'));
+    });
+
+    render(
+      <BrowserRouter>
+        <RegisterPage />
+      </BrowserRouter>
+    );
+
+    expect(await screen.findByText('Google Sign-Up Rendered')).toBeInTheDocument();
+    expect(gsiCallback).not.toBeNull();
+
+    await act(async () => {
+      await gsiCallback!({ credential: 'header.payload.signature-token-value' });
+    });
+
+    await waitFor(() => {
+      expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    });
+    expect(useAuthStore.getState().user?.email).toBe('aarav@gmail.com');
+    expect(mockNavigate).toHaveBeenCalledWith('/account', { replace: true });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/auth/google',
+      expect.objectContaining({ method: 'POST' })
+    );
   });
 });

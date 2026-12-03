@@ -19,7 +19,9 @@ export interface IUser extends Document {
   id: string;
   name: string;
   email: string;
-  passwordHash: string;
+  passwordHash?: string;
+  googleId?: string;
+  authProvider?: 'local' | 'google';
   role: 'customer' | 'admin' | 'demo_admin';
   phone?: string;
   addresses: IUserAddress[];
@@ -65,8 +67,24 @@ const UserSchema = new Schema<IUser>(
     },
     passwordHash: {
       type: String,
-      required: [true, 'Password is required'],
+      required: [
+        function (this: IUser) {
+          return !this.googleId;
+        },
+        'Password is required',
+      ],
       select: false, // Do not return password by default in queries
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      select: false,
+    },
+    authProvider: {
+      type: String,
+      enum: ['local', 'google'],
+      default: 'local',
     },
     role: {
       type: String,
@@ -91,6 +109,7 @@ const UserSchema = new Schema<IUser>(
     toJSON: {
       transform(_doc, ret: Record<string, any>) {
         delete ret.passwordHash;
+        delete ret.googleId;
         delete ret.resetTokenHash;
         delete ret.resetTokenExpires;
         delete ret.__v;
@@ -102,6 +121,7 @@ const UserSchema = new Schema<IUser>(
 
 // Password comparison method
 UserSchema.methods.comparePassword = async function (candidatePassword: string): Promise<boolean> {
+  if (!this.passwordHash) return false;
   return bcrypt.compare(candidatePassword, this.passwordHash);
 };
 

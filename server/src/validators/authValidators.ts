@@ -28,6 +28,12 @@ export const loginSchema = z.object({
     .min(1, 'Password cannot be empty'),
 });
 
+export const googleAuthSchema = z.object({
+  credential: z
+    .string(required('Google sign-in token is required'))
+    .min(20, 'Invalid Google sign-in token'),
+});
+
 export const addressSchema = z.object({
   name: z.string().min(2, 'Recipient name is required'),
   phone: z.string().min(10, 'Valid 10-digit mobile number required'),
