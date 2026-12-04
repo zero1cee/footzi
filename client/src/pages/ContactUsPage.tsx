@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Mail, Phone, MapPin, Clock, Send, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Button } from '@/components/ui/Button';
-import { SUPPORT_EMAIL } from '@/lib/utils';
+import { SUPPORT_EMAIL, GRIEVANCE_EMAIL } from '@/lib/utils';
 
 export const ContactUsPage: React.FC = () => {
   useDocumentMeta({
@@ -91,7 +91,7 @@ export const ContactUsPage: React.FC = () => {
               </div>
               <p className="text-charcoal-700">
                 <strong>Officer:</strong> Anshul Singh<br />
-                <strong>Direct Email:</strong> <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sand-700 underline">{SUPPORT_EMAIL}</a><br />
+                <strong>Direct Email:</strong> <a href={`mailto:${GRIEVANCE_EMAIL}`} className="text-sand-700 underline">{GRIEVANCE_EMAIL}</a><br />
                 <strong>Response Turnaround:</strong> Acknowledged within 48 hours; resolution completed within 30 days per Consumer Protection (E-Commerce) Rules, 2020.
               </p>
             </div>

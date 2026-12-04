@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 export const SUPPORT_EMAIL = 'customer@support.footzi.in';
+export const GRIEVANCE_EMAIL = 'admin@support.footzi.in';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

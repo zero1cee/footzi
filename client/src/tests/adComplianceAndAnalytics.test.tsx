@@ -22,6 +22,7 @@ describe('Ad Compliance & Legal Policies (Meta / Google Ad Readiness)', () => {
     expect(screen.getByRole('heading', { name: /privacy policy/i })).toBeInTheDocument();
     expect(screen.getAllByText(/Information Technology Act, 2000/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Zero Card Storage Guarantee/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /admin@support\.footzi\.in/i })).toHaveAttribute('href', 'mailto:admin@support.footzi.in');
     expect(screen.getByRole('link', { name: /customer@support\.footzi\.in/i })).toHaveAttribute('href', 'mailto:customer@support.footzi.in');
   });
 
@@ -51,9 +52,8 @@ describe('Ad Compliance & Legal Policies (Meta / Google Ad Readiness)', () => {
     expect(screen.getByRole('heading', { name: /contact & grievance desk/i })).toBeInTheDocument();
     expect(screen.getByText(/Taj Nagari Phase II/i)).toBeInTheDocument();
     expect(screen.getByText(/Statutory E-Commerce Grievance Officer/i)).toBeInTheDocument();
-    const supportLinks = screen.getAllByRole('link', { name: /customer@support\.footzi\.in/i });
-    expect(supportLinks.length).toBe(2);
-    supportLinks.forEach((link) => expect(link).toHaveAttribute('href', 'mailto:customer@support.footzi.in'));
+    expect(screen.getByRole('link', { name: /customer@support\.footzi\.in/i })).toHaveAttribute('href', 'mailto:customer@support.footzi.in');
+    expect(screen.getByRole('link', { name: /admin@support\.footzi\.in/i })).toHaveAttribute('href', 'mailto:admin@support.footzi.in');
   });
 
   it('Footer renders prominent links to all 5 statutory ad compliance pages', () => {

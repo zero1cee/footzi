@@ -1,7 +1,7 @@
 import React from 'react';
 import { ShieldCheck, Lock, Eye, FileText, Mail, Phone, MapPin } from 'lucide-react';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { SUPPORT_EMAIL } from '@/lib/utils';
+import { SUPPORT_EMAIL, GRIEVANCE_EMAIL } from '@/lib/utils';
 
 export const PrivacyPolicyPage: React.FC = () => {
   useDocumentMeta({
@@ -93,7 +93,14 @@ export const PrivacyPolicyPage: React.FC = () => {
               <p><strong>Grievance Officer:</strong> Anshul Singh</p>
               <p><strong>Entity:</strong> FOOTZI LUXURY FOOTWEAR PRIVATE LIMITED</p>
               <p className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-sand-600" /> Taj Nagari Phase II, Agra, Uttar Pradesh 282001, India</p>
-              <p className="flex items-center gap-1.5"><Mail className="w-3.5 h-3.5 text-sand-600" /> <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sand-700 underline">{SUPPORT_EMAIL}</a></p>
+              <p className="flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-sand-600" />
+                <span>
+                  <a href={`mailto:${GRIEVANCE_EMAIL}`} className="text-sand-700 underline">{GRIEVANCE_EMAIL}</a>
+                  {' / '}
+                  <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sand-700 underline">{SUPPORT_EMAIL}</a>
+                </span>
+              </p>
               <p className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-sand-600" /> +91 562 284 9000 (Mon–Sat, 10:00 AM – 7:00 PM IST)</p>
             </div>
           </section>
