@@ -13,6 +13,7 @@ import {
   deleteProductAdmin,
   toggleProductActiveAdmin,
   uploadProductImageAdmin,
+  populateProductReviewsAdmin,
   refundCancelledOrderAdmin,
 } from '../controllers/adminController.js';
 import {
@@ -60,6 +61,7 @@ router.put('/products/:id', updateProductAdmin);
 router.delete('/products/:id', deleteProductAdmin);
 router.patch('/products/:id/toggle-active', toggleProductActiveAdmin);
 router.post('/products/upload-image', uploadProductImageAdmin);
+router.post('/products/populate-reviews', populateProductReviewsAdmin);
 
 // Coupons
 router.get('/coupons', listCouponsAdmin);

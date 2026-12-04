@@ -4,6 +4,7 @@ dotenv.config({ quiet: true }); // dotenv 17 prints a tip on every start unless 
 import mongoose from 'mongoose';
 import { Product } from '../models/Product.js';
 import { User } from '../models/User.js';
+import { populateMissingProductReviews } from '../services/reviewSeedService.js';
 import { Inventory } from '../models/Inventory.js';
 import { connectDB } from '../config/db.js';
 import bcrypt from 'bcryptjs';
@@ -682,6 +683,7 @@ const seed = async () => {
 
   console.log('[Seed] Seeding Footzi products...');
   const insertedProducts = await Product.insertMany(ALL_PRODUCTS);
+  await populateMissingProductReviews();
 
   console.log(`[Seed] Seeded ${insertedProducts.length} silhouettes into MongoDB.`);
 

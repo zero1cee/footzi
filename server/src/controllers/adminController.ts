@@ -12,6 +12,7 @@ import { stockAlertService } from '../services/stockAlertService.js';
 import { refundService } from '../services/refundService.js';
 import { createProductSchema, updateProductSchema } from '../validators/productValidators.js';
 import { cloudinaryService, UploadError } from '../services/cloudinaryService.js';
+import { populateMissingProductReviews } from '../services/reviewSeedService.js';
 
 export const getDashboardAnalytics = async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
@@ -296,5 +297,23 @@ export const deleteOrderAdmin = async (req: AuthRequest, res: Response): Promise
     res.status(200).json({ message: 'Order deleted permanently' });
   } catch (error: any) {
     res.status(400).json({ error: error.message });
+  }
+};
+
+export const populateProductReviewsAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const productIds = Array.isArray(req.body?.productIds)
+      ? req.body.productIds.filter((id: unknown): id is string => typeof id === 'string')
+      : undefined;
+    const { updatedCount } = await populateMissingProductReviews(productIds);
+    res.status(200).json({
+      updatedCount,
+      message:
+        updatedCount > 0
+          ? `Added relevant reviews to ${updatedCount} shoe${updatedCount === 1 ? '' : 's'}.`
+          : 'All shoes already have reviews.',
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Could not populate reviews' });
   }
 };

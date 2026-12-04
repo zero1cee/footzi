@@ -7,6 +7,7 @@ import { connectDB } from './config/db.js';
 import { validateEnv } from './config/env.js';
 import { orderService } from './services/orderService.js';
 import { Product } from './models/Product.js';
+import { populateMissingProductReviews } from './services/reviewSeedService.js';
 import { logEvent } from './middleware/errorHandler.js';
 import { stockAlertService } from './services/stockAlertService.js';
 import { workerRegistry } from './utils/workerRunner.js';
@@ -21,6 +22,8 @@ const startServer = async () => {
 
   // Migrate any existing products from the legacy Loafers category to Sports
   await Product.updateMany({ category: 'Loafers' } as any, { $set: { category: 'Sports' } }).catch(() => {});
+  // Ensure any existing catalog styles without reviews get category-relevant patron reviews
+  await populateMissingProductReviews().catch(() => {});
 
   const app = createApp();
 

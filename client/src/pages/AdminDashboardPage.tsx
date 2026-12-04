@@ -97,6 +97,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const [confirmClearArchived, setConfirmClearArchived] = useState(false);
   const [clearingArchived, setClearingArchived] = useState(false);
+  const [populatingReviews, setPopulatingReviews] = useState(false);
 
   // Stock edit state
   const [editingSku, setEditingSku] = useState<string | null>(null);
@@ -269,6 +270,21 @@ export const AdminDashboardPage: React.FC = () => {
       flash(`Deleted ${deleted.length} of ${archivedIds.length} archived styles. ${lastError}`, 5000);
     } else {
       flash(`Deleted ${deleted.length} archived style${deleted.length === 1 ? '' : 's'} permanently`, 3000);
+    }
+  };
+
+  const handlePopulateReviews = async () => {
+    setPopulatingReviews(true);
+    try {
+      const res = await adminService.populateProductReviews(activeToken);
+      await fetchAdminData();
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['product'] });
+      flash(res.message, 3500);
+    } catch (err: any) {
+      flash(err.message || 'Could not populate reviews', 3500);
+    } finally {
+      setPopulatingReviews(false);
     }
   };
 
@@ -756,6 +772,18 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {productsList.some((p) => (!p.reviews || p.reviews.length === 0) && (p.reviewCount || 0) === 0) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    isLoading={populatingReviews}
+                    disabled={isReadOnly}
+                    onClick={handlePopulateReviews}
+                    className="flex items-center gap-1.5"
+                  >
+                    Populate Reviews ({productsList.filter((p) => (!p.reviews || p.reviews.length === 0) && (p.reviewCount || 0) === 0).length})
+                  </Button>
+                )}
                 {productsList.some((p) => p.isActive === false) && (
                   confirmClearArchived ? (
                     <span className="inline-flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-1.5 rounded-xs">

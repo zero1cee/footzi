@@ -229,4 +229,34 @@ describe('Product variants: colours, sizes and their opening stock', () => {
       expect(missing.status).toBe(404);
     });
   });
+
+  describe('populating sample reviews for catalog styles', () => {
+    it('adds relevant reviews for products with none and leaves reviewed styles untouched', async () => {
+      const style = await made(base('NeedsReviews', { variants: [v('REV1', 'Tan', 'UK 8', 3)] }));
+      expect(style.reviews).toHaveLength(0);
+
+      const res = await request(app)
+        .post('/api/admin/products/populate-reviews')
+        .set(auth(adminToken))
+        .send({ productIds: [style._id] });
+      expect(res.status).toBe(200);
+      expect(res.body.updatedCount).toBe(1);
+
+      const updated = await Product.findById(style._id).lean();
+      expect(updated!.reviews.length).toBe(5);
+      expect(updated!.reviewCount).toBe(5);
+      expect(updated!.rating).toBeGreaterThanOrEqual(4);
+      expect(updated!.reviews.every((r) => r.sizePurchased === 'UK 8')).toBe(true);
+
+      // Repeating immediately is a no-op for the already-reviewed style
+      const second = await request(app)
+        .post('/api/admin/products/populate-reviews')
+        .set(auth(adminToken))
+        .send({ productIds: [style._id] });
+      expect(second.status).toBe(200);
+      expect(second.body.updatedCount).toBe(0);
+      const afterSecond = await Product.findById(style._id).lean();
+      expect(afterSecond!.reviews).toHaveLength(5);
+    });
+  });
 });

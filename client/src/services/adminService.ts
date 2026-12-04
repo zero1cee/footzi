@@ -176,6 +176,14 @@ export const adminService = {
     return parseApiJson(res, 'Failed to delete the product');
   },
 
+  async populateProductReviews(token: string) {
+    const res = await fetch('/api/admin/products/populate-reviews', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseApiJson<{ updatedCount: number; message: string }>(res, 'Failed to populate reviews');
+  },
+
   async getSalesReport(days: number, token: string) {
     const res = await fetch(`/api/admin/reports/sales?days=${days}`, { headers: { Authorization: `Bearer ${token}` } });
     return parseApiJson(res, 'Failed to load the sales report');
