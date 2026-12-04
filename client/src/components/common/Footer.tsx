@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2, Shield, Truck, RefreshCw, Award } from 'lucid
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToastStore';
+import { SUPPORT_EMAIL } from '@/lib/utils';
 
 export const Footer: React.FC = () => {
   const { returnWindowDays, announcement } = useSettingsStore((s) => s.settings);
@@ -87,7 +88,7 @@ export const Footer: React.FC = () => {
             </p>
             <div className="pt-2 text-xs text-charcoal-400 space-y-1">
               <p><strong className="text-ivory-200">Atelier:</strong> Taj Nagari Phase II, Agra, Uttar Pradesh 282001</p>
-              <p><strong className="text-ivory-200">Customer Care:</strong> concierge@footzi.in | +91 562 284 9000</p>
+              <p><strong className="text-ivory-200">Customer Care:</strong> <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-ivory-100 transition-colors underline decoration-charcoal-700">{SUPPORT_EMAIL}</a> | +91 562 284 9000</p>
             </div>
           </div>
 

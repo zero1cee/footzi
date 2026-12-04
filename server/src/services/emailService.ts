@@ -42,6 +42,8 @@ function appUrlSafe(): string {
 export const appUrl = (): string =>
   (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || getCorsOrigins()[0] || 'http://localhost:5173').replace(/\/$/, '');
 
+export const supportEmail = (): string => process.env.SUPPORT_EMAIL || 'customer@support.footzi.in';
+
 const layout = (title: string, bodyHtml: string): string => `<!doctype html>
 <html><body style="margin:0;padding:24px;background:#f7f3ec;font-family:Georgia,'Times New Roman',serif;color:#1f1d1a">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e8e0d2;padding:32px">
@@ -49,7 +51,7 @@ const layout = (title: string, bodyHtml: string): string => `<!doctype html>
     <h1 style="font-size:22px;font-weight:500;margin:0 0 16px">${esc(title)}</h1>
     ${bodyHtml}
     <p style="font-size:12px;color:#8a8478;margin-top:32px;border-top:1px solid #e8e0d2;padding-top:16px">
-      Footzi Atelier, Agra. If you didn't expect this email you can safely ignore it.
+      Footzi Atelier, Agra · Need help? Write to <a href="mailto:${esc(supportEmail())}" style="color:#a07f45">${esc(supportEmail())}</a>. If you didn't expect this email you can safely ignore it.
     </p>
   </div>
 </body></html>`;
@@ -79,7 +81,7 @@ export const deliver = async (message: OutgoingEmail): Promise<boolean> => {
   }
 
   if (provider === 'brevo' && !process.env.EMAIL_FROM) {
-    console.error('[Footzi Email] EMAIL_FROM is not set. With Brevo it must be a sender you verified there, e.g. Footzi <you@gmail.com>.');
+    console.error('[Footzi Email] EMAIL_FROM is not set. With Brevo it must be a sender you verified there, e.g. Footzi <customer@support.footzi.in>.');
     return false;
   }
 
@@ -93,6 +95,7 @@ export const deliver = async (message: OutgoingEmail): Promise<boolean> => {
             headers: { 'api-key': process.env.BREVO_API_KEY!, 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({
               sender: parseSender(process.env.EMAIL_FROM!),
+              replyTo: { email: supportEmail() },
               to: [{ email: message.to }],
               subject: message.subject,
               htmlContent: message.html,
@@ -105,6 +108,7 @@ export const deliver = async (message: OutgoingEmail): Promise<boolean> => {
             headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
               from: process.env.EMAIL_FROM || 'Footzi <onboarding@resend.dev>',
+              reply_to: supportEmail(),
               to: [message.to],
               subject: message.subject,
               html: message.html,

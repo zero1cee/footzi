@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer, ShieldCheck } from 'lucide-react';
 import { useOrderAccess } from '@/hooks/useOrderAccess';
 import { orderService } from '@/services/orderService';
-import { formatINR, numberToIndianWords, getIndianStateCode } from '@/lib/utils';
+import { formatINR, numberToIndianWords, getIndianStateCode, SUPPORT_EMAIL } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
@@ -22,7 +22,7 @@ const ATELIER_SUPPLIER = {
   stateCode: '09',
   pan: 'PRIPS9174K',
   cin: 'U19201UP2026PTC184920',
-  email: 'patron@footzi.in',
+  email: SUPPORT_EMAIL,
   phone: '+91 562 284 1122',
 };
 
@@ -255,6 +255,9 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
                   </p>
                   <p className="text-[10px] text-charcoal-500">
                     <strong>CIN:</strong> {ATELIER_SUPPLIER.cin}
+                  </p>
+                  <p className="text-[10px] text-charcoal-500 font-sans">
+                    <strong>Support:</strong> {ATELIER_SUPPLIER.email}
                   </p>
                 </div>
               </div>

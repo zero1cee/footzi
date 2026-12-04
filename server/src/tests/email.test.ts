@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { deliver, parseSender, activeProvider } from '../services/emailService.js';
 
 const message = { to: 'customer@example.com', subject: 'Hello', html: '<p>Hi</p>', text: 'Hi' };
-const KEYS = ['BREVO_API_KEY', 'RESEND_API_KEY', 'EMAIL_FROM'] as const;
+const KEYS = ['BREVO_API_KEY', 'RESEND_API_KEY', 'EMAIL_FROM', 'SUPPORT_EMAIL'] as const;
 
 describe('email providers', () => {
   const fetchMock = vi.fn();
@@ -53,6 +53,7 @@ describe('email providers', () => {
     expect(init.headers.Authorization).toBeUndefined();
     expect(JSON.parse(init.body)).toEqual({
       sender: { name: 'Footzi', email: 'me@gmail.com' },
+      replyTo: { email: 'customer@support.footzi.in' },
       to: [{ email: 'customer@example.com' }],
       subject: 'Hello',
       htmlContent: '<p>Hi</p>',
@@ -75,6 +76,7 @@ describe('email providers', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.resend.com/emails');
     expect(init.headers.Authorization).toBe('Bearer re_test');
+    expect(JSON.parse(init.body).reply_to).toBe('customer@support.footzi.in');
   });
 
   it('prefers Brevo when both keys are set', async () => {

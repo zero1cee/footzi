@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Sparkles, Droplets, Shield, Wind, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { SUPPORT_EMAIL } from '@/lib/utils';
 
 export const LeatherCarePage: React.FC = () => {
   useDocumentMeta({
@@ -111,7 +112,7 @@ export const LeatherCarePage: React.FC = () => {
               Need Resoling or Atelier Conditioning?
             </h3>
             <p className="text-xs text-charcoal-300 mt-1">
-              Reach our Agra Concierge at <strong>concierge@footzi.in</strong> for workshop refurbishments.
+              Reach our Agra Concierge at <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-sand-300 underline hover:text-sand-200">{SUPPORT_EMAIL}</a> for workshop refurbishments.
             </p>
           </div>
           <Link to="/shop" className="shrink-0">
