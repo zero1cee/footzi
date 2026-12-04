@@ -273,10 +273,10 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const handlePopulateReviews = async () => {
+  const handlePopulateReviews = async (refreshSeeded = false) => {
     setPopulatingReviews(true);
     try {
-      const res = await adminService.populateProductReviews(activeToken);
+      const res = await adminService.populateProductReviews(activeToken, refreshSeeded);
       await fetchAdminData();
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['product'] });
@@ -772,16 +772,22 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {productsList.some((p) => (!p.reviews || p.reviews.length === 0) && (p.reviewCount || 0) === 0) && (
+                {productsList.length > 0 && (
                   <Button
                     variant="outline"
                     size="sm"
                     isLoading={populatingReviews}
                     disabled={isReadOnly}
-                    onClick={handlePopulateReviews}
+                    onClick={() =>
+                      handlePopulateReviews(
+                        !productsList.some((p) => (!p.reviews || p.reviews.length === 0) && (p.reviewCount || 0) === 0)
+                      )
+                    }
                     className="flex items-center gap-1.5"
                   >
-                    Populate Reviews ({productsList.filter((p) => (!p.reviews || p.reviews.length === 0) && (p.reviewCount || 0) === 0).length})
+                    {productsList.some((p) => (!p.reviews || p.reviews.length === 0) && (p.reviewCount || 0) === 0)
+                      ? `Populate Reviews (${productsList.filter((p) => (!p.reviews || p.reviews.length === 0) && (p.reviewCount || 0) === 0).length})`
+                      : 'Shuffle Reviews (5–9)'}
                   </Button>
                 )}
                 {productsList.some((p) => p.isActive === false) && (

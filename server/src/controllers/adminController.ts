@@ -305,12 +305,13 @@ export const populateProductReviewsAdmin = async (req: AuthRequest, res: Respons
     const productIds = Array.isArray(req.body?.productIds)
       ? req.body.productIds.filter((id: unknown): id is string => typeof id === 'string')
       : undefined;
-    const { updatedCount } = await populateMissingProductReviews(productIds);
+    const refreshSeeded = Boolean(req.body?.refreshSeeded);
+    const { updatedCount } = await populateMissingProductReviews({ productIds, refreshSeeded });
     res.status(200).json({
       updatedCount,
       message:
         updatedCount > 0
-          ? `Added relevant reviews to ${updatedCount} shoe${updatedCount === 1 ? '' : 's'}.`
+          ? `Added 5–9 relevant reviews to ${updatedCount} shoe${updatedCount === 1 ? '' : 's'}.`
           : 'All shoes already have reviews.',
     });
   } catch (error: any) {

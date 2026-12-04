@@ -176,10 +176,14 @@ export const adminService = {
     return parseApiJson(res, 'Failed to delete the product');
   },
 
-  async populateProductReviews(token: string) {
+  async populateProductReviews(token: string, refreshSeeded = false) {
     const res = await fetch('/api/admin/products/populate-reviews', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ refreshSeeded }),
     });
     return parseApiJson<{ updatedCount: number; message: string }>(res, 'Failed to populate reviews');
   },
