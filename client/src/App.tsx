@@ -62,13 +62,27 @@ const RouteTracker: React.FC = () => {
 
 export const App: React.FC = () => {
   useEffect(() => {
-    initMetaPixel();
-    initGA4();
     void useSettingsStore.getState().load();
     useAuthStore.getState().checkAuth().then(() => {
       useCartStore.getState().syncWithBackend();
       void useCartStore.getState().syncWishlist();
     });
+
+    // Defer third-party analytics pixels until initial paint & catalog data settle
+    const startAnalytics = () => {
+      initMetaPixel();
+      initGA4();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const idleId = w.requestIdleCallback(startAnalytics, { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(idleId);
+    }
+    const timerId = window.setTimeout(startAnalytics, 1200);
+    return () => window.clearTimeout(timerId);
   }, []);
 
   return (

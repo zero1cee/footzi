@@ -22,7 +22,7 @@ import { useProducts, useProductBySlug, useSubmitReview } from '@/hooks/useProdu
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { useCartStore } from '@/store/useCartStore';
 import { useAuthStore } from '@/store/useAuthStore';
-import { formatINR } from '@/lib/utils';
+import { formatINR, optimizeImageUrl } from '@/lib/utils';
 import { Product, ShoeSize, ProductReview } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -291,7 +291,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
               <img
                 decoding="async"
                 ref={(el) => el?.setAttribute("fetchpriority", "high")}
-                src={product.images[activeImageIndex] || product.images[0]}
+                src={optimizeImageUrl(product.images[activeImageIndex] || product.images[0], 1200)}
                 alt={product.name}
                 style={{
                   transformOrigin: isHoverZooming ? `${zoomOrigin.x}% ${zoomOrigin.y}%` : 'center center',
@@ -353,7 +353,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                         : 'border-ivory-300 opacity-70 hover:opacity-100'
                     }`}
                   >
-                    <img decoding="async" loading="lazy" src={img} alt={`${product.name}, view ${idx + 1}`} className="w-full h-full object-contain" onError={(e) => {
+                    <img decoding="async" loading="lazy" src={optimizeImageUrl(img, 240)} alt={`${product.name}, view ${idx + 1}`} className="w-full h-full object-contain" onError={(e) => {
                       const target = e.currentTarget;
                       if (!target.src.includes('placeholder-shoe.svg')) {
                         target.src = '/images/placeholder-shoe.svg';

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Eye, Star } from 'lucide-react';
 import { Product } from '@/types';
-import { formatINR } from '@/lib/utils';
+import { formatINR, optimizeImageUrl } from '@/lib/utils';
 import { useCartStore } from '@/store/useCartStore';
 import { Badge } from './Badge';
 
@@ -32,8 +32,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <div className="relative aspect-square w-full overflow-hidden bg-white">
         <Link to={`/product/${product.slug}`} className="flex items-center justify-center w-full h-full p-3 sm:p-4">
           <img
-            src={displayImage}
+            src={optimizeImageUrl(displayImage, 600)}
             alt={product.name}
+            decoding="async"
             className="w-full h-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-105"
             loading="lazy"
             onError={(e) => {

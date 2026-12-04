@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { X, Trash2, Plus, Minus, ArrowRight, ShieldCheck, Tag, ShoppingBag, CheckCircle2 } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
-import { formatINR } from '@/lib/utils';
+import { formatINR, optimizeImageUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { toast } from '@/store/useToastStore';
@@ -148,7 +148,7 @@ export const CartDrawer: React.FC = () => {
                 >
                   {/* Thumbnail */}
                   <img decoding="async" loading="lazy"
-                    src={item.image}
+                    src={optimizeImageUrl(item.image, 240)}
                     alt={item.productName}
                     className="w-20 h-24 object-cover object-center rounded-xs bg-ivory-200"
                   />

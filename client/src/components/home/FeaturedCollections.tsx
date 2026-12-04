@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
 import { Product } from '@/types';
+import { optimizeImageUrl } from '@/lib/utils';
 
 const CATEGORIES = [
   {
@@ -93,7 +94,7 @@ export const FeaturedCollections: React.FC = () => {
                 <img
                   decoding="async"
                   loading="lazy"
-                  src={cardImage}
+                  src={optimizeImageUrl(cardImage, 700)}
                   alt={cat.name}
                   className={`w-full h-full object-cover object-center transition-all duration-700 ease-out ${
                     isUnavailable

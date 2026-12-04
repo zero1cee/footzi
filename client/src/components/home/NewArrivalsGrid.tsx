@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Loader2, Sparkles } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
@@ -10,14 +10,16 @@ const CATEGORIES = ['All', 'Sports', 'Sneakers', 'Oxfords', 'Boots'] as const;
 export const NewArrivalsGrid: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
 
-  const { data, isLoading } = useProducts({
-    category: selectedCategory === 'All' ? undefined : selectedCategory,
-    limit: 12,
-  });
+  // Share the homepage catalog query with HeroSection & FeaturedCollections so
+  // initial load sends 1 product request instead of 2 and tab switches are instant.
+  const { data, isLoading } = useProducts({ limit: 100 });
 
-  // productService.getProducts already provides offline fallback if the server cannot be reached.
   // When the server responds with an empty list (e.g. all items archived), honour it faithfully.
-  const displayedProducts = data ? data.products ?? [] : [];
+  const displayedProducts = useMemo(() => {
+    const all = data ? data.products ?? [] : [];
+    const filtered = selectedCategory === 'All' ? all : all.filter((p) => p.category === selectedCategory);
+    return filtered.slice(0, 12);
+  }, [data, selectedCategory]);
 
   return (
     <section className="py-16 md:py-24 bg-ivory-100 border-b border-ivory-200">

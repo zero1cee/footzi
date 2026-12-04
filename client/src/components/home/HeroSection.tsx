@@ -4,7 +4,7 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useProducts } from '@/hooks/useProducts';
-import { formatINR } from '@/lib/utils';
+import { formatINR, optimizeImageUrl } from '@/lib/utils';
 
 export const HeroSection: React.FC = () => {
   const { freeShippingThreshold, returnWindowDays } = useSettingsStore((s) => s.settings);
@@ -85,7 +85,7 @@ export const HeroSection: React.FC = () => {
                 <img
                   decoding="async"
                   ref={(el) => el?.setAttribute('fetchpriority', 'high')}
-                  src={heroImage}
+                  src={optimizeImageUrl(heroImage, 960)}
                   alt={featuredShoe?.name || 'Footzi Handcrafted Agra Footwear'}
                   className="w-full h-full object-contain object-center group-hover:scale-102 transition-transform duration-700"
                 />
@@ -124,7 +124,10 @@ export const HeroSection: React.FC = () => {
                   <img
                     decoding="async"
                     loading="lazy"
-                    src={secondaryShoe.images?.[0] || 'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=500&q=80'}
+                    src={optimizeImageUrl(
+                      secondaryShoe.images?.[0] || 'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=500&q=80',
+                      400
+                    )}
                     alt={secondaryShoe.name}
                     className="w-full aspect-square object-contain bg-white p-1.5 rounded-xs"
                   />

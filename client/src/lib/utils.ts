@@ -5,6 +5,23 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Adds on-the-fly WebP/AVIF format, quality, and width resizing parameters to
+ * Cloudinary URLs so cards and thumbnails download tens of KB instead of megabytes.
+ */
+export function optimizeImageUrl(url: string | undefined, width = 800): string {
+  if (!url) return '';
+  if (url.startsWith('https://res.cloudinary.com/') && url.includes('/image/upload/')) {
+    const marker = '/image/upload/';
+    const idx = url.indexOf(marker);
+    const rest = url.slice(idx + marker.length);
+    if (!rest.startsWith('f_auto') && !rest.startsWith('w_')) {
+      return `${url.slice(0, idx + marker.length)}f_auto,q_auto,w_${width},c_limit/${rest}`;
+    }
+  }
+  return url;
+}
+
 export function formatINR(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',

@@ -1,15 +1,23 @@
-import React, { Suspense, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AnnouncementBar } from '@/components/common/AnnouncementBar';
 import { Navbar } from '@/components/common/Navbar';
 import { Footer } from '@/components/common/Footer';
-import { CartDrawer } from '@/components/common/CartDrawer';
-import { QuickViewModal } from '@/components/common/QuickViewModal';
 import { Toast } from '@/components/common/Toast';
 import { RouteErrorBoundary } from '@/components/common/RouteErrorBoundary';
+import { useCartStore } from '@/store/useCartStore';
+
+const CartDrawer = lazy(() =>
+  import('@/components/common/CartDrawer').then((m) => ({ default: m.CartDrawer }))
+);
+const QuickViewModal = lazy(() =>
+  import('@/components/common/QuickViewModal').then((m) => ({ default: m.QuickViewModal }))
+);
 
 export const MainLayout: React.FC = () => {
   const { pathname } = useLocation();
+  const isCartOpen = useCartStore((s) => s.isOpen);
+  const hasQuickView = useCartStore((s) => Boolean(s.quickViewProduct));
 
   // Scroll to top on route change
   const mainRef = useRef<HTMLElement>(null);
@@ -59,8 +67,10 @@ export const MainLayout: React.FC = () => {
 
       {/* Global Modals, Drawers & Toast Notifications */}
       <div className="print:hidden">
-        <CartDrawer />
-        <QuickViewModal />
+        <Suspense fallback={null}>
+          {isCartOpen && <CartDrawer />}
+          {hasQuickView && <QuickViewModal />}
+        </Suspense>
         <Toast />
       </div>
     </div>

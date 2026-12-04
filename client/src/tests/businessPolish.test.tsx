@@ -14,6 +14,7 @@ import { ProductListingPage } from '@/pages/ProductListingPage';
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
 import { useAuthStore } from '@/store/useAuthStore';
 import { MOCK_PRODUCTS } from '@/data/mockProducts';
+import { optimizeImageUrl } from '@/lib/utils';
 
 const renderWithProviders = (ui: React.ReactElement, initialEntries = ['/']) => {
   const client = new QueryClient({
@@ -257,5 +258,16 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
       expect(screen.queryByText('Old Archived Loafer')).not.toBeInTheDocument();
     });
     expect(screen.getByText('Active Derby')).toBeInTheDocument();
+  });
+
+  it('optimizeImageUrl adds responsive Cloudinary format/quality/width transforms cleanly', () => {
+    const raw = 'https://res.cloudinary.com/demo/image/upload/v1234/footzi/products/shoe.png';
+    expect(optimizeImageUrl(raw, 600)).toBe(
+      'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_600,c_limit/v1234/footzi/products/shoe.png'
+    );
+
+    const alreadyOptimized = 'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/v1234/shoe.png';
+    expect(optimizeImageUrl(alreadyOptimized, 600)).toBe(alreadyOptimized);
+    expect(optimizeImageUrl('/images/placeholder-shoe.svg', 600)).toBe('/images/placeholder-shoe.svg');
   });
 });

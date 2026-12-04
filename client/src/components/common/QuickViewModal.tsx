@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Star, Check, ShoppingBag, ArrowRight, Maximize2 } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
-import { formatINR } from '@/lib/utils';
+import { formatINR, optimizeImageUrl } from '@/lib/utils';
 import { ShoeSize } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -113,7 +113,7 @@ export const QuickViewModal: React.FC = () => {
               <img
                 decoding="async"
                 loading="lazy"
-                src={quickViewProduct.images[selectedImageIndex] || quickViewProduct.images[0]}
+                src={optimizeImageUrl(quickViewProduct.images[selectedImageIndex] || quickViewProduct.images[0], 800)}
                 alt={quickViewProduct.name}
                 className="w-full h-full object-contain object-center transition-all duration-300 group-hover:scale-105"
               />
