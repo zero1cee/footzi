@@ -670,7 +670,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                       •{' '}
                       {codEnabled
                         ? 'Cash on Delivery (COD) & Prepaid (UPI, Cards, NetBanking) available across India.'
-                        : 'Prepaid payments accepted via Razorpay (UPI, Cards, NetBanking, RuPay). COD is currently disabled.'}
+                        : 'Prepaid payments accepted via Razorpay (UPI, Cards, NetBanking, RuPay). Cash on Delivery is paused due to high demand.'}
                     </p>
                   </div>
                 )}

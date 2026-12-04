@@ -212,6 +212,7 @@ describe('shop settings on the storefront and in the admin', () => {
       const codRadio = await screen.findByRole('radio', { name: /cash on delivery/i });
       expect(codRadio).toBeDisabled();
       expect(screen.getByText(/currently unavailable/i)).toBeInTheDocument();
+      expect(screen.getByText(/paused due to high demand/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /pay .* via razorpay/i })).toBeInTheDocument();
 
       // Enable COD and complete a COD checkout

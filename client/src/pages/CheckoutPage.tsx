@@ -923,7 +923,7 @@ export const CheckoutPage: React.FC = () => {
                     <p className="text-[11px] text-charcoal-500 mt-1 leading-relaxed">
                       {codEnabled
                         ? 'Pay in cash or via Delhivery UPI QR when your handcrafted pair arrives at your doorstep. No advance payment needed.'
-                        : 'Cash on Delivery is currently paused. Complete your order seamlessly via UPI, Cards, or NetBanking above.'}
+                        : 'Cash on Delivery is paused due to high demand. Complete your order seamlessly via UPI, Cards, or NetBanking above.'}
                     </p>
                   </div>
                 </label>
