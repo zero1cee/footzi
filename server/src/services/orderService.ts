@@ -34,13 +34,21 @@ export interface CreateOrderDTO {
   }[];
   shippingAddress: IShippingAddressSnapshot;
   couponCode?: string;
+  paymentMethod?: 'razorpay' | 'cod';
 }
 
 export class OrderService {
   async createOrder(data: CreateOrderDTO): Promise<IOrder> {
+    if (data.paymentMethod === 'cod') {
+      const settings = await settingsService.get();
+      if (!settings.codEnabled) {
+        throw new Error('Cash on Delivery is currently disabled. Please pay online via Razorpay.');
+      }
+    }
+
     // Placing an order holds stock for 30 minutes without paying. A guest needs no account, so the number of
     // unpaid orders one email can hold at a time is capped, or someone could lock up the shelves for free.
-    if (data.isGuest) {
+    if (data.isGuest && data.paymentMethod !== 'cod') {
       const waiting = await Order.countDocuments({
         isGuest: true,
         customerEmail: data.customerEmail.trim().toLowerCase(),
@@ -53,8 +61,9 @@ export class OrderService {
 
     const reservations: { inventory: IInventory; quantity: number }[] = [];
 
+    let order: IOrder;
     try {
-      return await runInTransaction(async (session) => {
+      order = await runInTransaction(async (session) => {
         return this.reserveAndCreateOrder(data, reservations, session);
       });
     } catch (error) {
@@ -64,6 +73,45 @@ export class OrderService {
       }
       throw error;
     }
+
+    if (data.paymentMethod === 'cod') {
+      return this.confirmCodFulfillment(order);
+    }
+
+    return order;
+  }
+
+  /** Moves a newly created COD order into workshop fulfillment and sends confirmation email. */
+  private async confirmCodFulfillment(order: IOrder): Promise<IOrder> {
+    for (const item of order.items) {
+      const inv = await Inventory.findOne({ variantSku: item.sku });
+      if (inv) {
+        await inv.confirmFulfillment(item.quantity);
+      }
+      await Product.updateOne(
+        { _id: item.product, variants: { $elemMatch: { sku: item.sku, stock: { $gte: item.quantity } } } },
+        { $inc: { 'variants.$.stock': -item.quantity } }
+      );
+    }
+    cacheService.invalidatePrefix('products:');
+
+    const { supplierFulfillmentService } = await import('./supplierFulfillmentService.js');
+    const supplierOrder = await supplierFulfillmentService.createSupplierOrder(order);
+    if (supplierOrder) {
+      order.supplierOrderId = supplierOrder._id as any;
+      order.trackingNumber = supplierOrder.trackingNumber;
+      order.carrier = supplierOrder.carrier;
+      order.orderStatus = 'processing';
+      order.statusHistory.push({
+        status: 'processing',
+        timestamp: new Date(),
+        note: `Supplier fulfillment order queued in Agra workshop. Tracking: ${supplierOrder.trackingNumber}`,
+      });
+      await order.save();
+    }
+
+    void emailService.orderConfirmed(order);
+    return order;
   }
 
   private async reserveAndCreateOrder(
@@ -171,6 +219,8 @@ export class OrderService {
     const total = Math.max(0, subtotal - discount + shippingFee);
 
     // 4. Create Order document
+    const isCod = data.paymentMethod === 'cod';
+    const initialStatus = isCod ? 'confirmed' : 'pending_payment';
     const order = new Order({
       orderNumber,
       user: userId,
@@ -186,12 +236,15 @@ export class OrderService {
       shippingFee,
       total,
       paymentStatus: 'pending',
-      orderStatus: 'pending_payment',
+      paymentDetails: isCod ? { method: 'cod' } : undefined,
+      orderStatus: initialStatus,
       statusHistory: [
         {
-          status: 'pending_payment',
+          status: initialStatus,
           timestamp: new Date(),
-          note: 'Order initiated. Awaiting Razorpay payment gateway confirmation.',
+          note: isCod
+            ? 'Order confirmed with Cash on Delivery. Payment to be collected at delivery.'
+            : 'Order initiated. Awaiting Razorpay payment gateway confirmation.',
         },
       ],
     });
@@ -294,8 +347,9 @@ export class OrderService {
       throw new Error('Order not found.');
     }
 
-    // Paid orders can be cancelled until they ship, with a full refund
-    if (order.paymentStatus === 'paid') {
+    // Paid orders and confirmed COD orders can be cancelled until they ship
+    const isCodConfirmed = order.paymentDetails?.method === 'cod' && ['confirmed', 'processing'].includes(order.orderStatus);
+    if (order.paymentStatus === 'paid' || isCodConfirmed) {
       return this.cancelPaidOrder(order._id, { actor, reason });
     }
 
@@ -321,7 +375,10 @@ export class OrderService {
     const note = opts.reason || (opts.byWorkshop ? 'Cancelled by the workshop before dispatch.' : 'Customer cancelled before dispatch.');
     const filter: Record<string, unknown> = {
       _id: orderId,
-      paymentStatus: 'paid',
+      $or: [
+        { paymentStatus: 'paid' },
+        { paymentStatus: 'pending', 'paymentDetails.method': 'cod' },
+      ],
       orderStatus: { $in: ['confirmed', 'processing'] },
     };
     if (opts.actor) Object.assign(filter, ownerFilter(opts.actor));
@@ -349,26 +406,28 @@ export class OrderService {
       }
     );
 
-    let refund = { amount: 0, pending: false };
-    try {
-      const result = await refundService.refundOrder({
-        orderId: order._id,
-        reference: `cancel:${order._id}`,
-        reason: `Cancelled order ${order.orderNumber}`,
-        notify: false,
-      });
-      refund = { amount: result.amount, pending: false };
-    } catch (error: any) {
-      refund = { amount: 0, pending: true };
-      await Order.updateOne(
-        { _id: order._id },
-        { $push: { statusHistory: { status: 'cancelled', timestamp: new Date(), note: `Refund could not be issued automatically (${error.message}). Awaiting manual retry.` } } }
-      );
+    let refund: { amount: number; pending: boolean } | undefined;
+    if (order.paymentStatus === 'paid') {
+      try {
+        const result = await refundService.refundOrder({
+          orderId: order._id,
+          reference: `cancel:${order._id}`,
+          reason: `Cancelled order ${order.orderNumber}`,
+          notify: false,
+        });
+        refund = { amount: result.amount, pending: false };
+      } catch (error: any) {
+        refund = { amount: 0, pending: true };
+        await Order.updateOne(
+          { _id: order._id },
+          { $push: { statusHistory: { status: 'cancelled', timestamp: new Date(), note: `Refund could not be issued automatically (${error.message}). Awaiting manual retry.` } } }
+        );
+      }
     }
 
     const fresh = (await Order.findById(order._id))!;
-    void emailService.orderCancelled(fresh, refund.amount);
-    return Object.assign(fresh, { refund });
+    void emailService.orderCancelled(fresh, refund?.amount ?? 0);
+    return refund ? Object.assign(fresh, { refund }) : fresh;
   }
 
   /**

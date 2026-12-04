@@ -160,6 +160,10 @@ export class SupplierFulfillmentService {
     if (customerOrder && customerStatus) {
       customerOrder.orderStatus = customerStatus as any;
       if (customerStatus === 'shipped') customerOrder.trackingNumber = moved.trackingNumber;
+      if (nextStatus === 'delivered' && customerOrder.paymentDetails?.method === 'cod' && customerOrder.paymentStatus === 'pending') {
+        customerOrder.paymentStatus = 'paid';
+        customerOrder.paymentDetails = { ...customerOrder.paymentDetails, method: 'cod', paidAt: new Date() };
+      }
       customerOrder.statusHistory.push({
         status: customerOrder.orderStatus,
         timestamp: new Date(),

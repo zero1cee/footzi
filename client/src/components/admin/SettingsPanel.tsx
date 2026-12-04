@@ -11,6 +11,7 @@ interface Form {
   shippingFee: string;
   orderExpiryMinutes: string;
   returnWindowDays: string;
+  codEnabled: boolean;
   enabled: boolean;
   label: string;
   message: string;
@@ -22,6 +23,7 @@ const toForm = (s: ShopSettings): Form => ({
   shippingFee: String(s.shippingFee),
   orderExpiryMinutes: String(s.orderExpiryMinutes),
   returnWindowDays: String(s.returnWindowDays),
+  codEnabled: s.codEnabled ?? true,
   enabled: s.announcement.enabled,
   label: s.announcement.label,
   message: s.announcement.message,
@@ -72,6 +74,7 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
           shippingFee: Number(form.shippingFee),
           orderExpiryMinutes: Number(form.orderExpiryMinutes),
           returnWindowDays: Number(form.returnWindowDays),
+          codEnabled: form.codEnabled,
           announcement: { enabled: form.enabled, label: form.label.trim(), message: form.message.trim(), code: form.code.trim() },
         },
         token
@@ -122,6 +125,44 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           {field('set-expiry', 'Hold unpaid orders for (minutes)', 'orderExpiryMinutes', 'Between 5 and 1440. After this the pairs go back on sale.', { required: true, min: 5, max: 1440 })}
           {field('set-window', 'Return window (days)', 'returnWindowDays', 'Days after delivery that a return or exchange can be requested (1 to 60).', { required: true, min: 1, max: 60 })}
+        </div>
+      </section>
+
+      <section aria-labelledby="settings-payments" className="space-y-3">
+        <h4 id="settings-payments" className="text-[11px] uppercase tracking-widest font-bold text-charcoal-700">Payments & Checkout</h4>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-ivory-50 border border-ivory-300 rounded-xs">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <label htmlFor="set-cod" className="text-xs font-semibold text-charcoal-900 cursor-pointer">
+                Cash on Delivery (COD)
+              </label>
+              <span
+                className={`text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-xs border ${
+                  form.codEnabled
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}
+              >
+                {form.codEnabled ? 'On — Available to Customers' : 'Off — Prepaid Only'}
+              </span>
+            </div>
+            <p className="text-[11px] text-charcoal-500 leading-relaxed">
+              When turned on, customers can place Cash on Delivery orders and see COD availability on product pages. Turning this off restricts checkout to online payments (Razorpay).
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-charcoal-800 shrink-0 cursor-pointer">
+            <input
+              id="set-cod"
+              type="checkbox"
+              role="switch"
+              aria-checked={form.codEnabled}
+              checked={form.codEnabled}
+              disabled={isReadOnly}
+              onChange={(e) => set('codEnabled', e.target.checked)}
+              className="h-4 w-4 accent-charcoal-900 cursor-pointer disabled:cursor-not-allowed"
+            />
+            <span>{form.codEnabled ? 'Enabled' : 'Disabled'}</span>
+          </label>
         </div>
       </section>
 

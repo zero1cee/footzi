@@ -67,6 +67,7 @@ export const ProductDetailPage: React.FC = () => {
 
 const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   const returnWindowDays = useSettingsStore((s) => s.settings.returnWindowDays);
+  const codEnabled = useSettingsStore((s) => s.settings.codEnabled);
   const navigate = useNavigate();
   const { addItem, toggleWishlist, isInWishlist } = useCartStore();
 
@@ -615,6 +616,13 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
               </div>
             </div>
 
+            <div className="flex items-center justify-between px-3 py-2 bg-ivory-50 border border-ivory-200 rounded-xs text-[11px] text-charcoal-700">
+              <span className="font-medium">Accepted Payments</span>
+              <span className="font-semibold text-charcoal-900">
+                {codEnabled ? 'Cash on Delivery & Prepaid (UPI / Cards)' : 'Prepaid Only (UPI / Cards / NetBanking)'}
+              </span>
+            </div>
+
             {/* Accordion Sections: Specs, Delivery, Return */}
             <div className="space-y-2 pt-2 border-t border-ivory-200">
               {/* Product Specifications */}
@@ -658,6 +666,12 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                     <p>• Dispatched within 24–48 hours directly from our partner artisan workshop in Agra.</p>
                     <p>• Delivery across Delhi NCR, Mumbai, Bengaluru, Hyderabad, Chennai, and tier-1 cities within 2–4 business days.</p>
                     <p>• Live Delhivery Express AWB tracking updates sent straight to your email and account.</p>
+                    <p>
+                      •{' '}
+                      {codEnabled
+                        ? 'Cash on Delivery (COD) & Prepaid (UPI, Cards, NetBanking) available across India.'
+                        : 'Prepaid payments accepted via Razorpay (UPI, Cards, NetBanking, RuPay). COD is currently disabled.'}
+                    </p>
                   </div>
                 )}
               </div>

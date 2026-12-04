@@ -9,6 +9,7 @@ export const updateSettingsSchema = z
     shippingFee: rupees('The shipping fee'),
     orderExpiryMinutes: z.number({ error: 'Order expiry must be a number' }).int('Use whole minutes').min(5, 'Hold stock for at least 5 minutes').max(1440, 'Hold stock for at most 24 hours'),
     returnWindowDays: z.number({ error: 'The return window must be a number' }).int('Use whole days').min(1, 'The return window must be at least 1 day').max(60, 'The return window can be at most 60 days'),
+    codEnabled: z.boolean({ error: 'Cash on Delivery setting must be true or false' }),
     announcement: z
       .object({
         enabled: z.boolean(),

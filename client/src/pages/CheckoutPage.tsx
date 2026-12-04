@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { rememberGuestOrder } from '@/lib/guestOrders';
-import { Lock, CheckCircle2, ArrowRight, Truck, CreditCard, Sparkles, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Lock, CheckCircle2, ArrowRight, Truck, CreditCard, Banknote, Sparkles, AlertCircle, ShieldCheck } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { couponService } from '@/services/couponService';
 import { orderService, OrderAuth } from '@/services/orderService';
 import { formatINR, isBackendUnreachable } from '@/lib/utils';
@@ -42,6 +43,8 @@ export const CheckoutPage: React.FC = () => {
   useDocumentMeta({ title: 'Checkout — Footzi', noindex: true });
   const { items, getSubtotal, getDiscountAmount, getShippingFee, getTotal, clearCart, couponCode, removeCoupon } = useCartStore();
   const { user, token } = useAuthStore();
+  const codEnabled = useSettingsStore((s) => s.settings.codEnabled);
+  const returnWindowDays = useSettingsStore((s) => s.settings.returnWindowDays);
 
   const [formData, setFormData] = useState({
     // A guest starts with an empty form; a signed-in customer's details are filled from their account below
@@ -64,6 +67,7 @@ export const CheckoutPage: React.FC = () => {
     orderNumber: string;
     trackingNumber: string;
     total: number;
+    paymentMethod: 'razorpay' | 'cod';
     /** Where this customer reopens the order: their account, or for a guest the private link. */
     orderLink: string | null;
     isGuest: boolean;
@@ -121,6 +125,7 @@ export const CheckoutPage: React.FC = () => {
   }, [user]);
 
   useEffect(() => {
+    void useSettingsStore.getState().load();
     if (items.length > 0) {
       trackInitiateCheckout({
         items: items.map((i) => ({ id: i.id, name: i.productName, price: i.price, quantity: i.quantity })),
@@ -128,6 +133,12 @@ export const CheckoutPage: React.FC = () => {
       });
     }
   }, []);
+
+  useEffect(() => {
+    if (!codEnabled && formData.paymentMethod === 'cod') {
+      setFormData((prev) => ({ ...prev, paymentMethod: 'razorpay' }));
+    }
+  }, [codEnabled, formData.paymentMethod]);
 
   const subtotal = getSubtotal();
   const discount = getDiscountAmount();
@@ -212,6 +223,8 @@ export const CheckoutPage: React.FC = () => {
       // secret (below) that proves it is theirs for paying, viewing and cancelling.
       let auth: OrderAuth = token;
 
+      const selectedMethod: 'razorpay' | 'cod' = codEnabled && formData.paymentMethod === 'cod' ? 'cod' : 'razorpay';
+
       // 1. Create order on backend with server-computed prices and stock reservation
       const orderPayload = {
         customerName: `${formData.firstName} ${formData.lastName}`.trim(),
@@ -233,6 +246,7 @@ export const CheckoutPage: React.FC = () => {
           pincode: formData.pincode,
         },
         couponCode: couponCode || undefined,
+        paymentMethod: selectedMethod,
       };
 
       let createdOrder: any = null;
@@ -264,6 +278,41 @@ export const CheckoutPage: React.FC = () => {
           total,
           simulated: true,
         };
+      }
+
+      if (selectedMethod === 'cod') {
+        const assignedTracking =
+          createdOrder.trackingNumber ||
+          `DLV-AGR-${Math.floor(10000000 + Math.random() * 90000000)}IN`;
+
+        setCompletedOrderData({
+          orderNumber: createdOrder.orderNumber,
+          trackingNumber: assignedTracking,
+          total: createdOrder.total || total,
+          paymentMethod: 'cod',
+          isGuest: !!(auth && typeof auth === 'object' && auth.orderToken),
+          orderLink: createdOrder.simulated
+            ? null
+            : auth && typeof auth === 'object' && auth.orderToken
+              ? `/order/${createdOrder._id}#t=${auth.orderToken}`
+              : `/account/orders/${createdOrder._id}`,
+          email: formData.email.trim(),
+        });
+
+        trackPurchase({
+          orderNumber: createdOrder.orderNumber,
+          total: createdOrder.total || total,
+          items: (createdOrder.items || items).map((i: any) => ({
+            id: i.id || i.product || i.sku,
+            sku: i.sku,
+            name: i.name || i.productName,
+            unitPrice: i.unitPrice || i.price,
+            quantity: i.quantity,
+          })),
+        });
+
+        clearCart();
+        return;
       }
 
       // 2. Initiate Razorpay Gateway Order
@@ -386,6 +435,7 @@ export const CheckoutPage: React.FC = () => {
         orderNumber: createdOrder.orderNumber,
         trackingNumber: assignedTracking,
         total: createdOrder.total || total,
+        paymentMethod: 'razorpay',
         isGuest: !!(auth && typeof auth === 'object' && auth.orderToken),
         orderLink: createdOrder.simulated
           ? null
@@ -448,7 +498,9 @@ export const CheckoutPage: React.FC = () => {
 
           <div className="space-y-2">
             <span className="text-[10px] uppercase tracking-ultra text-sand-600 font-semibold block">
-              Payment Confirmed • Atelier Crafting Initiated
+              {completedOrderData.paymentMethod === 'cod'
+                ? 'Cash on Delivery • Atelier Crafting Initiated'
+                : 'Payment Confirmed • Atelier Crafting Initiated'}
             </span>
             <h1 className="font-serif text-3xl sm:text-4xl font-medium text-charcoal-950">
               Your Footzi Silhouette is Confirmed
@@ -459,6 +511,11 @@ export const CheckoutPage: React.FC = () => {
                 {completedOrderData.orderNumber}
               </strong>
             </p>
+            {completedOrderData.paymentMethod === 'cod' && (
+              <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xs px-3 py-2 inline-block mt-1">
+                Pay <strong>{formatINR(completedOrderData.total)}</strong> via cash or UPI QR when Delhivery delivers your pair.
+              </p>
+            )}
           </div>
 
           {/* Atelier Direct Fulfillment Card */}
@@ -782,33 +839,94 @@ export const CheckoutPage: React.FC = () => {
 
             {/* Payment Method Selector */}
             <div className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-4">
-              <h2 className="font-serif text-base font-semibold uppercase tracking-wider text-charcoal-900 border-b border-ivory-200 pb-3 flex items-center justify-between">
+              <h2 className="font-serif text-base font-semibold uppercase tracking-wider text-charcoal-900 border-b border-ivory-200 pb-3 flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-sand-600" />
                   <span>2. Payment Method</span>
                 </div>
                 <span className="text-[10px] text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-xs font-sans font-medium flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-emerald-700" /> 100% Encrypted
+                  <ShieldCheck className="w-3 h-3 text-emerald-700" />
+                  {codEnabled ? 'COD & 100% Encrypted Pay' : 'Prepaid Only • 100% Encrypted'}
                 </span>
               </h2>
 
-              <div className="p-4 bg-ivory-50 rounded-xs border border-ivory-300 flex items-start gap-3">
-                <input
-                  type="radio"
-                  id="razorpay"
-                  name="paymentMethod"
-                  checked
-                  readOnly
-                  className="mt-1"
-                />
-                <div>
-                  <label htmlFor="razorpay" className="text-xs font-semibold text-charcoal-900 block cursor-pointer">
-                    Razorpay Gateway (UPI, Google Pay, PhonePe, Cards, NetBanking, RuPay)
-                  </label>
-                  <p className="text-[11px] text-charcoal-500 mt-1 leading-relaxed">
-                    Zero card details captured or stored on our servers. Processed through a PCI-DSS Level 1 certified TLS vault with RBI two-factor verification.
-                  </p>
-                </div>
+              <div className="space-y-3">
+                <label
+                  htmlFor="razorpay"
+                  className={`p-4 rounded-xs border flex items-start gap-3 cursor-pointer transition-colors ${
+                    formData.paymentMethod === 'razorpay'
+                      ? 'bg-ivory-50 border-charcoal-900 shadow-xs'
+                      : 'bg-white border-ivory-300 hover:border-charcoal-400'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    id="razorpay"
+                    name="paymentMethod"
+                    value="razorpay"
+                    checked={formData.paymentMethod === 'razorpay'}
+                    onChange={handleChange}
+                    className="mt-1 accent-charcoal-900"
+                  />
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-semibold text-charcoal-900">
+                        Razorpay Gateway (UPI, Google Pay, PhonePe, Cards, NetBanking, RuPay)
+                      </span>
+                      <span className="text-[10px] uppercase tracking-wider font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-xs">
+                        Instant Confirmation
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-charcoal-500 mt-1 leading-relaxed">
+                      Zero card details captured or stored on our servers. Processed through a PCI-DSS Level 1 certified TLS vault with RBI two-factor verification.
+                    </p>
+                  </div>
+                </label>
+
+                <label
+                  htmlFor="cod"
+                  aria-disabled={!codEnabled}
+                  className={`p-4 rounded-xs border flex items-start gap-3 transition-colors ${
+                    !codEnabled
+                      ? 'bg-ivory-100/70 border-ivory-200 opacity-75 cursor-not-allowed'
+                      : formData.paymentMethod === 'cod'
+                        ? 'bg-ivory-50 border-charcoal-900 shadow-xs cursor-pointer'
+                        : 'bg-white border-ivory-300 hover:border-charcoal-400 cursor-pointer'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    id="cod"
+                    name="paymentMethod"
+                    value="cod"
+                    disabled={!codEnabled}
+                    checked={codEnabled && formData.paymentMethod === 'cod'}
+                    onChange={handleChange}
+                    className="mt-1 accent-charcoal-900 disabled:cursor-not-allowed"
+                  />
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-semibold text-charcoal-900 flex items-center gap-1.5">
+                        <Banknote className="w-3.5 h-3.5 text-sand-700" />
+                        Cash on Delivery (COD)
+                      </span>
+                      {codEnabled ? (
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-sand-800 bg-sand-50 border border-sand-200 px-1.5 py-0.5 rounded-xs">
+                          Pay at Doorstep
+                        </span>
+                      ) : (
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-xs">
+                          Currently Unavailable
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-charcoal-500 mt-1 leading-relaxed">
+                      {codEnabled
+                        ? 'Pay in cash or via Delhivery UPI QR when your handcrafted pair arrives at your doorstep. No advance payment needed.'
+                        : 'Cash on Delivery is currently paused. Complete your order seamlessly via UPI, Cards, or NetBanking above.'}
+                    </p>
+                  </div>
+                </label>
               </div>
             </div>
           </div>
@@ -873,12 +991,19 @@ export const CheckoutPage: React.FC = () => {
                 isLoading={isProcessing}
                 className="w-full flex items-center justify-center gap-2 tracking-widest text-xs"
               >
-                Pay {formatINR(total)} via Razorpay <ArrowRight className="w-4 h-4" />
+                {codEnabled && formData.paymentMethod === 'cod'
+                  ? `Place COD Order · ${formatINR(total)}`
+                  : `Pay ${formatINR(total)} via Razorpay`}{' '}
+                <ArrowRight className="w-4 h-4" />
               </Button>
 
               <div className="flex items-center justify-center gap-1.5 text-[10px] text-charcoal-500 pt-1">
                 <Lock className="w-3.5 h-3.5 text-sand-500" />
-                <span>256-Bit SSL Encrypted • Secured by Razorpay</span>
+                <span>
+                  {codEnabled && formData.paymentMethod === 'cod'
+                    ? `Pay at doorstep via Cash or UPI • ${returnWindowDays}-day size exchange`
+                    : '256-Bit SSL Encrypted • Secured by Razorpay'}
+                </span>
               </div>
             </div>
           </div>

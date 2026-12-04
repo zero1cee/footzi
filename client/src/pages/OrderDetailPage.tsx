@@ -197,7 +197,9 @@ export const OrderDetailPage: React.FC<Props> = ({ mode = 'account' }) => {
                       ? 'Paid'
                       : order.paymentStatus === 'failed'
                         ? 'Payment failed'
-                        : 'Unpaid'}
+                        : order.paymentDetails?.method === 'cod'
+                          ? 'Cash on Delivery'
+                          : 'Unpaid'}
               </Badge>
             </div>
           </div>
@@ -330,6 +332,11 @@ export const OrderDetailPage: React.FC<Props> = ({ mode = 'account' }) => {
                   <FileText className="w-3.5 h-3.5 text-sand-600" />
                   View or print your receipt & GST tax invoice
                 </Link>
+              </p>
+            )}
+            {order.paymentDetails?.method === 'cod' && order.paymentStatus === 'pending' && order.orderStatus !== 'cancelled' && (
+              <p className="text-xs text-charcoal-600 mb-3">
+                Cash on Delivery: {formatINR(order.total)} payable via cash or UPI when Delhivery delivers your order. Your GST tax invoice becomes available once delivered.
               </p>
             )}
             {order.orderStatus === 'pending_payment' && (

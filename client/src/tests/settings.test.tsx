@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
+import { MemoryRouter } from 'react-router-dom';
 import { AnnouncementBar } from '../components/common/AnnouncementBar';
 import { SettingsPanel } from '../components/admin/SettingsPanel';
+import { PincodeEstimator } from '../components/ui/PincodeEstimator';
+import { CheckoutPage } from '../pages/CheckoutPage';
 import { DEFAULT_SETTINGS, useSettingsStore } from '../store/useSettingsStore';
 import { useCartStore } from '../store/useCartStore';
 import { MOCK_PRODUCTS } from '../data/mockProducts';
@@ -95,6 +98,7 @@ describe('shop settings on the storefront and in the admin', () => {
       expect(await screen.findByLabelText('Free shipping from (₹)')).toHaveValue(1999);
       expect(screen.getByLabelText('Shipping fee (₹)')).toHaveValue(149);
       expect(screen.getByLabelText('Return window (days)')).toHaveValue(7);
+      expect(screen.getByLabelText(/cash on delivery/i)).toBeChecked();
       expect(screen.getByText(/free shipping on orders of ₹1,999 or more, otherwise ₹149/i)).toBeInTheDocument();
       expect(await axe(container)).toHaveNoViolations();
     });
@@ -150,10 +154,104 @@ describe('shop settings on the storefront and in the admin', () => {
       expect(screen.getByRole('button', { name: /save settings/i })).toBeDisabled();
     });
 
+    it('toggles Cash on Delivery off and saves codEnabled=false to the server', async () => {
+      const onMessage = vi.fn();
+      const saved = { ...stored, codEnabled: false };
+      fetchMock
+        .mockResolvedValueOnce(ok(stored))
+        .mockResolvedValueOnce(ok({ message: 'Settings saved. They apply to new orders straight away.', settings: saved }));
+      render(<SettingsPanel token="secret" isReadOnly={false} onMessage={onMessage} />);
+
+      const toggle = await screen.findByLabelText(/cash on delivery/i);
+      expect(toggle).toBeChecked();
+      fireEvent.click(toggle);
+      expect(toggle).not.toBeChecked();
+      expect(screen.getByText(/off — prepaid only/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
+      await waitFor(() => expect(onMessage).toHaveBeenCalled());
+      const [, init] = fetchMock.mock.calls[1];
+      expect(JSON.parse(init.body).codEnabled).toBe(false);
+      expect(useSettingsStore.getState().settings.codEnabled).toBe(false);
+    });
+
     it('says so when the settings cannot be loaded', async () => {
       fetchMock.mockResolvedValue(fail(500, 'Failed'));
       render(<SettingsPanel token="t" isReadOnly={false} onMessage={vi.fn()} />);
       expect(await screen.findByRole('alert')).toBeInTheDocument();
+    });
+  });
+
+  describe('Cash on Delivery across storefront & checkout', () => {
+    it('reflects COD availability dynamically in the PincodeEstimator', () => {
+      localStorage.setItem('footzi_shipping_pincode', '282001');
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, codEnabled: true } });
+      const { rerender } = render(<PincodeEstimator />);
+      expect(screen.getByText(/cash on delivery & prepaid/i)).toBeInTheDocument();
+
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, codEnabled: false } });
+      rerender(<PincodeEstimator />);
+      expect(screen.getByText(/prepaid only \(upi \/ cards\)/i)).toBeInTheDocument();
+      localStorage.clear();
+    });
+
+    it('lets customers place a COD order when enabled, and disables COD professionally when turned off', async () => {
+      useCartStore.getState().addItem(MOCK_PRODUCTS[0], 'UK 8', 'Vintage Tan', '#8C4E28', 1);
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, codEnabled: false } });
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url === '/api/settings') return ok({ ...DEFAULT_SETTINGS, codEnabled: false });
+        return ok({});
+      });
+
+      const { rerender } = render(
+        <MemoryRouter>
+          <CheckoutPage />
+        </MemoryRouter>
+      );
+
+      const codRadio = await screen.findByRole('radio', { name: /cash on delivery/i });
+      expect(codRadio).toBeDisabled();
+      expect(screen.getByText(/currently unavailable/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /pay .* via razorpay/i })).toBeInTheDocument();
+
+      // Enable COD and complete a COD checkout
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url === '/api/settings') return ok({ ...DEFAULT_SETTINGS, codEnabled: true });
+        if (url === '/api/orders/guest') {
+          return ok({
+            order: { _id: 'cod1', orderNumber: 'FTZ-AGR-909090', total: 3899, trackingNumber: 'DLV-AGR-88888888IN' },
+            accessToken: 'a1'.repeat(32),
+          });
+        }
+        return fail(404, 'unexpected ' + url);
+      });
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, codEnabled: true } });
+      rerender(
+        <MemoryRouter>
+          <CheckoutPage />
+        </MemoryRouter>
+      );
+
+      fireEvent.click(screen.getByRole('radio', { name: /cash on delivery/i }));
+      expect(screen.getByRole('button', { name: /place cod order/i })).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: 'Asha' } });
+      fireEvent.change(screen.getByLabelText(/last name/i), { target: { value: 'Rao' } });
+      fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'asha@example.com' } });
+      fireEvent.change(screen.getByLabelText(/mobile number/i), { target: { value: '9876543210' } });
+      fireEvent.change(screen.getByLabelText(/street address/i), { target: { value: '1 Heritage Road' } });
+      fireEvent.change(screen.getByLabelText(/^city/i), { target: { value: 'Agra' } });
+      fireEvent.change(screen.getByLabelText(/^state/i), { target: { value: 'Uttar Pradesh' } });
+      fireEvent.change(screen.getByLabelText(/pin/i), { target: { value: '282001' } });
+
+      fireEvent.click(screen.getByRole('button', { name: /place cod order/i }));
+
+      await waitFor(() => expect(screen.getByText('FTZ-AGR-909090')).toBeInTheDocument(), { timeout: 3000 });
+      expect(screen.getByText(/cash on delivery • atelier crafting initiated/i)).toBeInTheDocument();
+      const orderCall = fetchMock.mock.calls.find(([url]) => url === '/api/orders/guest');
+      expect(orderCall).toBeTruthy();
+      expect(JSON.parse(orderCall![1].body).paymentMethod).toBe('cod');
+      expect(fetchMock.mock.calls.some(([url]) => url === '/api/payments/create-order')).toBe(false);
     });
   });
 });

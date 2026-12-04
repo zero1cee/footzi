@@ -185,6 +185,7 @@ export const emailService = {
   },
 
   orderConfirmed(order: any) {
+    const isCod = order.paymentDetails?.method === 'cod';
     const lines = order.items
       .map((i: any) => `<tr><td style="padding:6px 0">${esc(i.name)} <span style="color:#8a8478">${esc(i.size)} · ${esc(i.color)} × ${i.quantity}</span></td><td style="text-align:right">${inr(i.lineTotal)}</td></tr>`)
       .join('');
@@ -193,14 +194,14 @@ export const emailService = {
       subject: `Order ${order.orderNumber} confirmed`,
       html: layout(
         'Thank you, your order is confirmed',
-        `<p>Order <strong>${esc(order.orderNumber)}</strong> is paid and our Agra workshop has it queued.</p>
+        `<p>Order <strong>${esc(order.orderNumber)}</strong> ${isCod ? `is confirmed for Cash on Delivery (${inr(order.total)} payable at delivery)` : 'is paid'} and our Agra workshop has it queued.</p>
          <table style="width:100%;border-collapse:collapse;font-size:14px">${lines}
-           <tr><td style="padding-top:10px;border-top:1px solid #e8e0d2"><strong>Total</strong></td><td style="text-align:right;padding-top:10px;border-top:1px solid #e8e0d2"><strong>${inr(order.total)}</strong></td></tr>
+           <tr><td style="padding-top:10px;border-top:1px solid #e8e0d2"><strong>${isCod ? 'Amount Due on Delivery' : 'Total'}</strong></td><td style="text-align:right;padding-top:10px;border-top:1px solid #e8e0d2"><strong>${inr(order.total)}</strong></td></tr>
          </table>
          <p style="font-size:13px;color:#5a554b">Shipping to ${esc(order.shippingAddress.name)}, ${esc(order.shippingAddress.addressLine)}, ${esc(order.shippingAddress.city)} ${esc(order.shippingAddress.pincode)}</p>
          ${button(`${orderUrl(order)}`, 'View your order')}`
       ),
-      text: `Order ${order.orderNumber} is confirmed. Total ${inr(order.total)}. Track it: ${orderUrl(order)}`,
+      text: `Order ${order.orderNumber} is confirmed${isCod ? ' (Cash on Delivery)' : ''}. Total ${inr(order.total)}. Track it: ${orderUrl(order)}`,
     });
   },
 

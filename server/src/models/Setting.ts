@@ -18,6 +18,8 @@ export interface IShopSettings {
   orderExpiryMinutes: number;
   /** Days after delivery during which a return or exchange can be requested. */
   returnWindowDays: number;
+  /** Whether Cash on Delivery is available at checkout. */
+  codEnabled: boolean;
   announcement: IAnnouncement;
 }
 
@@ -35,6 +37,7 @@ const SettingSchema = new Schema<ISetting>(
     shippingFee: { type: Number, min: 0 },
     orderExpiryMinutes: { type: Number, min: 5, max: 1440 },
     returnWindowDays: { type: Number, min: 1, max: 60 },
+    codEnabled: { type: Boolean },
     announcement: {
       enabled: { type: Boolean },
       label: { type: String, maxlength: 40 },

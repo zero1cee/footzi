@@ -86,6 +86,7 @@ describe('Shop settings', () => {
         shippingFee: expect.any(Number),
         orderExpiryMinutes: expect.any(Number),
         returnWindowDays: expect.any(Number),
+        codEnabled: expect.any(Boolean),
         announcement: { enabled: expect.any(Boolean), message: expect.any(String) },
       });
     });
@@ -120,6 +121,7 @@ describe('Shop settings', () => {
         [{ orderExpiryMinutes: 10.5 }, /whole minutes/i],
         [{ returnWindowDays: 0 }, /at least 1 day/i],
         [{ returnWindowDays: 400 }, /at most 60 days/i],
+        [{ codEnabled: 'yes' }, /expected boolean|true or false/i],
         [{ announcement: { message: '' } }, /needs a message/i],
         [{ announcement: { message: 'x'.repeat(161) } }, /under 160/i],
         [{ announcement: { code: 'bad code!' } }, /letters, numbers/i],
@@ -201,6 +203,59 @@ describe('Shop settings', () => {
       vi.restoreAllMocks();
       withSettings({ returnWindowDays: 7 });
       expect((await ask()).status).toBe(201);
+    });
+
+    it('lets admins turn Cash on Delivery off and on, enforcing it on new COD orders', async () => {
+      const before = (await request(app).get('/api/admin/settings').set(auth(adminToken))).body;
+      try {
+        // Turn COD off via admin settings endpoint
+        const offRes = await request(app).put('/api/admin/settings').set(auth(adminToken)).send({ codEnabled: false });
+        expect(offRes.status).toBe(200);
+        expect(offRes.body.settings.codEnabled).toBe(false);
+
+        const v = product.variants[0];
+        const blocked = await request(app).post('/api/orders').set(auth(customer.token)).send({
+          customerName: 'Settings Tester',
+          customerEmail: `settings-cust-${stamp}@example.com`,
+          customerPhone: '9876543210',
+          items: [{ productId: product.id, variantSku: sku, size: v.size, color: v.color, quantity: 1 }],
+          shippingAddress: address,
+          paymentMethod: 'cod',
+        });
+        expect(blocked.status).toBe(400);
+        expect(blocked.body.error).toMatch(/cash on delivery is currently disabled/i);
+
+        // Turn COD back on
+        const onRes = await request(app).put('/api/admin/settings').set(auth(adminToken)).send({ codEnabled: true });
+        expect(onRes.status).toBe(200);
+        expect(onRes.body.settings.codEnabled).toBe(true);
+
+        const codRes = await request(app).post('/api/orders').set(auth(customer.token)).send({
+          customerName: 'Settings Tester',
+          customerEmail: `settings-cust-${stamp}@example.com`,
+          customerPhone: '9876543210',
+          items: [{ productId: product.id, variantSku: sku, size: v.size, color: v.color, quantity: 1 }],
+          shippingAddress: address,
+          paymentMethod: 'cod',
+        });
+        expect(codRes.status).toBe(201);
+        orderIds.push(codRes.body.order._id);
+        expect(codRes.body.order.paymentDetails?.method).toBe('cod');
+        expect(codRes.body.order.paymentStatus).toBe('pending');
+        expect(codRes.body.order.orderStatus).toBe('processing');
+        expect(codRes.body.order.trackingNumber).toBeTruthy();
+
+        // Can cancel a confirmed COD order before dispatch without refund failure
+        const cancelRes = await request(app)
+          .post(`/api/orders/${codRes.body.order._id}/cancel`)
+          .set(auth(customer.token))
+          .send({ reason: 'Changed mind' });
+        expect(cancelRes.status).toBe(200);
+        expect(cancelRes.body.order.orderStatus).toBe('cancelled');
+        expect(cancelRes.body.refund).toBeNull();
+      } finally {
+        await request(app).put('/api/admin/settings').set(auth(adminToken)).send({ codEnabled: before.codEnabled });
+      }
     });
   });
 });

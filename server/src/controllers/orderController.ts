@@ -27,6 +27,7 @@ const createOrderSchema = z.object({
     pincode: z.string().min(1, 'Please complete the delivery address'),
   }),
   couponCode: z.string().optional(),
+  paymentMethod: z.enum(['razorpay', 'cod']).optional().default('razorpay'),
 });
 
 export const createOrder = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -43,7 +44,7 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
     });
 
     res.status(201).json({
-      message: 'Order created successfully. Ready for payment.',
+      message: order.paymentDetails?.method === 'cod' ? 'Order confirmed with Cash on Delivery.' : 'Order created successfully. Ready for payment.',
       order,
     });
   } catch (error: any) {
@@ -61,7 +62,7 @@ export const createGuestOrder = async (req: AuthRequest, res: Response): Promise
     const validated = createOrderSchema.parse(req.body);
     const order = await orderService.createOrder({ ...validated, isGuest: true });
     res.status(201).json({
-      message: 'Order created successfully. Ready for payment.',
+      message: order.paymentDetails?.method === 'cod' ? 'Order confirmed with Cash on Delivery.' : 'Order created successfully. Ready for payment.',
       order,
       accessToken: orderAccessToken(order._id),
     });

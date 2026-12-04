@@ -115,6 +115,7 @@ export const PincodeEstimator: React.FC = () => {
   const [estimate, setEstimate] = useState<PincodeEstimate | null>(null);
   const [error, setError] = useState<string | null>(null);
   const freeThreshold = useSettingsStore((s) => s.settings.freeShippingThreshold);
+  const codEnabled = useSettingsStore((s) => s.settings.codEnabled);
 
   useEffect(() => {
     const saved = localStorage.getItem('footzi_shipping_pincode');
@@ -251,8 +252,14 @@ export const PincodeEstimator: React.FC = () => {
               <span>{freeThreshold > 0 ? `Free shipping over ${formatINR(freeThreshold)}` : 'Complimentary shipping'}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 ml-1" />
-              <span className="text-emerald-700 font-medium">Cash on Delivery & Prepaid</span>
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ml-1 ${
+                  codEnabled ? 'bg-emerald-500' : 'bg-sand-500'
+                }`}
+              />
+              <span className={codEnabled ? 'text-emerald-700 font-medium' : 'text-charcoal-700 font-medium'}>
+                {codEnabled ? 'Cash on Delivery & Prepaid' : 'Prepaid Only (UPI / Cards)'}
+              </span>
             </div>
           </div>
         </div>

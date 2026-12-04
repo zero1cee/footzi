@@ -5,6 +5,7 @@ export interface ShopSettings {
   shippingFee: number;
   orderExpiryMinutes: number;
   returnWindowDays: number;
+  codEnabled: boolean;
   announcement: { enabled: boolean; label: string; message: string; code: string };
 }
 
@@ -14,6 +15,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   shippingFee: 149,
   orderExpiryMinutes: 30,
   returnWindowDays: 7,
+  codEnabled: true,
   announcement: { enabled: true, label: 'Festive Privilege:', message: 'Use code {code} for 15% off first order', code: 'AGRAFIRST' },
 };
 
@@ -29,6 +31,7 @@ const valid = (s: any): s is ShopSettings =>
   typeof s.shippingFee === 'number' &&
   typeof s.returnWindowDays === 'number' &&
   typeof s.orderExpiryMinutes === 'number' &&
+  typeof s.codEnabled === 'boolean' &&
   s.announcement &&
   typeof s.announcement.message === 'string';
 

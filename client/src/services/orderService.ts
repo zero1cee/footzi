@@ -20,6 +20,7 @@ export interface CreateOrderPayload {
     pincode: string;
   };
   couponCode?: string;
+  paymentMethod?: 'razorpay' | 'cod';
 }
 
 /** How a request proves it may use an order: an account's sign-in token, or a guest's order secret. */

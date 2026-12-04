@@ -609,9 +609,16 @@ export const AdminDashboardPage: React.FC = () => {
                             {formatINR(ord.total)}
                           </td>
                           <td className="py-3 px-3">
-                            <Badge variant={ord.paymentStatus === 'paid' ? 'default' : 'outline'}>
-                              {ord.paymentStatus}
-                            </Badge>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <Badge variant={ord.paymentStatus === 'paid' ? 'default' : 'outline'}>
+                                {ord.paymentStatus}
+                              </Badge>
+                              {ord.paymentDetails?.method === 'cod' && (
+                                <span className="text-[10px] font-mono uppercase text-sand-800 bg-sand-50 border border-sand-200 px-1.5 py-0.5 rounded-xs">
+                                  COD
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-3 px-3">
                             <Badge variant="sand">{ord.orderStatus}</Badge>
