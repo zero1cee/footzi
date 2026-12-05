@@ -75,6 +75,14 @@
   clip-path: ellipse(100% 90% at 50% 0%);
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
   /* Respect the visitor's system setting: no sliding, fading or smooth scrolling when they ask for less motion */
 @media (prefers-reduced-motion: reduce) {
   *,

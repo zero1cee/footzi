@@ -61,26 +61,27 @@ export const Navbar: React.FC = () => {
   ];
 
   return (
+    <>
     <header
       className={`sticky top-0 z-40 w-full transition-all duration-300 ${
         isV62
-          ? `bg-[#ECEEEB]/90 backdrop-blur-md ${isScrolled ? 'py-2.5' : 'py-3.5'}`
+          ? `bg-[#ECEEEB]/90 ${mobileMenuOpen ? '' : 'backdrop-blur-md'} ${isScrolled ? 'py-2.5' : 'py-3 sm:py-3.5'}`
           : isScrolled
             ? 'bg-ivory-100/95 backdrop-blur-md shadow-subtle border-b border-ivory-300/80 py-3.5'
             : 'bg-ivory-100/90 backdrop-blur-sm border-b border-ivory-200 py-4'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 relative">
         <div
-          className={`flex items-center justify-between ${
-            isV62 ? 'bg-white rounded-full px-4 sm:px-6 py-2 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#E5E8E3]' : ''
+          className={`flex items-center justify-between gap-1 sm:gap-2 ${
+            isV62 ? 'bg-white rounded-full px-2.5 sm:px-5 lg:px-6 py-2 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#E5E8E3]' : ''
           }`}
         >
           {/* Mobile hamburger menu toggle */}
-          <div className="flex items-center lg:hidden">
+          <div className="flex items-center lg:hidden shrink-0">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 text-charcoal-800 hover:text-charcoal-950 focus:outline-none"
+              className="p-2 sm:p-2.5 text-charcoal-800 hover:text-charcoal-950 focus:outline-none"
               aria-label="Open mobile menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -88,10 +89,10 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Brand Logo */}
-          <div className="flex items-center">
-            <Link to="/" className="flex items-center gap-2.5 group">
+          <div className="flex items-center shrink-0">
+            <Link to="/" className="flex items-center gap-1.5 sm:gap-2.5 group">
               {isV62 && (
-                <svg viewBox="0 0 40 40" className="w-7 h-7 shrink-0" aria-hidden="true">
+                <svg viewBox="0 0 40 40" className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" aria-hidden="true">
                   {Array.from({ length: 18 }, (_, i) => (
                     <line
                       key={i}
@@ -110,7 +111,9 @@ export const Navbar: React.FC = () => {
               <div className="flex flex-col items-start">
                 <span
                   className={`${
-                    isV62 ? 'text-xl sm:text-2xl tracking-[0.22em] text-[#181A18]' : 'font-serif text-2xl sm:text-3xl tracking-widest text-charcoal-900'
+                    isV62
+                      ? 'text-lg sm:text-2xl tracking-[0.14em] sm:tracking-[0.22em] text-[#181A18]'
+                      : 'font-serif text-xl sm:text-3xl tracking-widest text-charcoal-900'
                   } font-semibold group-hover:text-[#3B664A] transition-colors uppercase`}
                 >
                   FOOTZI
@@ -156,14 +159,14 @@ export const Navbar: React.FC = () => {
           </nav>
 
           {/* Action Icons */}
-          <div className="flex items-center space-x-0 sm:space-x-2">
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
             {/* Inline Capsule Search Pill with Live Type-Ahead on Desktop for v62 */}
             {isV62 && <SearchSuggest variant="capsule" onDone={() => setSearchOpen(false)} />}
 
             {/* Search Toggle */}
             <button
               onClick={() => setSearchOpen(!searchOpen)}
-              className={`${isV62 ? 'md:hidden ' : ''}p-3 sm:p-2.5 text-charcoal-700 hover:text-charcoal-950 transition-colors`}
+              className={`${isV62 ? 'md:hidden ' : ''}p-2 sm:p-2.5 text-charcoal-700 hover:text-charcoal-950 transition-colors`}
               aria-label="Search footwear"
             >
               <Search className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -172,7 +175,7 @@ export const Navbar: React.FC = () => {
             {/* Wishlist Icon */}
             <Link
               to="/wishlist"
-              className="p-3 sm:p-2.5 text-charcoal-700 hover:text-charcoal-950 transition-colors relative flex items-center"
+              className="p-2 sm:p-2.5 text-charcoal-700 hover:text-charcoal-950 transition-colors relative flex items-center"
               aria-label="View Wishlist"
             >
               <div className="relative">
@@ -194,7 +197,7 @@ export const Navbar: React.FC = () => {
               <div className="relative">
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-1.5 p-1.5 text-charcoal-700 hover:text-charcoal-950 focus:outline-none"
+                  className="flex items-center gap-1.5 p-1 sm:p-1.5 text-charcoal-700 hover:text-charcoal-950 focus:outline-none"
                   aria-label="User profile menu"
                 >
                   <div
@@ -272,7 +275,7 @@ export const Navbar: React.FC = () => {
             ) : (
               <Link
                 to="/login"
-                className="p-3 sm:p-2.5 text-charcoal-700 hover:text-charcoal-950 transition-colors"
+                className="p-2 sm:p-2.5 text-charcoal-700 hover:text-charcoal-950 transition-colors"
                 aria-label="Sign In"
               >
                 <User className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -284,8 +287,8 @@ export const Navbar: React.FC = () => {
               onClick={toggleCart}
               className={
                 isV62
-                  ? 'ml-1 px-3 sm:px-3.5 py-1.5 rounded-full bg-[#111311] hover:bg-[#3B664A] text-white transition-colors relative flex items-center gap-1.5 group'
-                  : 'p-3 sm:p-2.5 text-charcoal-900 hover:text-sand-600 transition-colors relative flex items-center gap-2 group'
+                  ? 'ml-0.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#111311] hover:bg-[#3B664A] text-white transition-colors relative flex items-center gap-1 sm:gap-1.5 group shrink-0'
+                  : 'p-2 sm:p-2.5 text-charcoal-900 hover:text-sand-600 transition-colors relative flex items-center gap-2 group shrink-0'
               }
               aria-label="Shopping Bag"
             >
@@ -297,31 +300,34 @@ export const Navbar: React.FC = () => {
                   </span>
                 )}
               </div>
-              <span className={isV62 ? 'text-xs font-medium text-white' : 'hidden sm:inline-block text-xs uppercase tracking-widest font-medium text-charcoal-700'}>
-                {isV62 ? `Bag${totalCartCount > 0 ? ` (${totalCartCount})` : ''}` : 'Bag'}
-              </span>
+              {isV62 ? (
+                <>
+                  <span className="hidden sm:inline text-xs font-medium text-white">
+                    {`Bag${totalCartCount > 0 ? ` (${totalCartCount})` : ''}`}
+                  </span>
+                  {totalCartCount > 0 && (
+                    <span className="sm:hidden text-[11px] font-semibold text-white">{totalCartCount}</span>
+                  )}
+                </>
+              ) : (
+                <span className="hidden sm:inline-block text-xs uppercase tracking-widest font-medium text-charcoal-700">
+                  Bag
+                </span>
+              )}
             </button>
           </div>
         </div>
 
         {/* Quick Search Slide-Down Bar */}
         {searchOpen && <SearchSuggest onDone={() => setSearchOpen(false)} />}
-      </div>
 
-      {/* Mobile Menu Backdrop & Drawer Overlay */}
-      {mobileMenuOpen && (
-        <>
-          {/* Outside touch dismiss backdrop */}
-          <div
-            className="lg:hidden fixed inset-0 top-[60px] bg-charcoal-950/50 backdrop-blur-xs z-30"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-hidden="true"
-          />
+        {/* Mobile Menu Drawer */}
+        {mobileMenuOpen && (
           <div
             className={
               isV62
-                ? 'lg:hidden fixed inset-x-4 top-[calc(100%+8px)] bg-white border border-[#E5E8E3] rounded-[24px] px-5 py-5 shadow-xl animate-fade-in z-40 max-h-[calc(100vh-100px)] overflow-y-auto'
-                : 'lg:hidden fixed inset-x-0 top-full bg-ivory-100 border-b border-ivory-300 px-6 py-6 shadow-xl animate-fade-in z-40 max-h-[calc(100vh-80px)] overflow-y-auto'
+                ? 'lg:hidden absolute inset-x-3 top-[calc(100%+8px)] bg-white border border-[#E5E8E3] rounded-[24px] px-5 py-5 shadow-2xl animate-fade-in z-50 max-h-[calc(100vh-110px)] overflow-y-auto'
+                : 'lg:hidden absolute inset-x-0 top-full bg-ivory-100 border-b border-ivory-300 px-6 py-6 shadow-2xl animate-fade-in z-50 max-h-[calc(100vh-90px)] overflow-y-auto'
             }
           >
             <div className="flex flex-col space-y-2.5">
@@ -379,8 +385,16 @@ export const Navbar: React.FC = () => {
               </div>
             </div>
           </div>
-        </>
-      )}
+        )}
+      </div>
     </header>
+    {mobileMenuOpen && (
+      <div
+        className="lg:hidden fixed inset-0 bg-charcoal-950/45 backdrop-blur-xs z-30"
+        onClick={() => setMobileMenuOpen(false)}
+        aria-hidden="true"
+      />
+    )}
+    </>
   );
 };

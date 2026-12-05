@@ -117,7 +117,7 @@ export const FeaturedCollections: React.FC = () => {
                       loading="lazy"
                       src={optimizeImageUrl(cardImage, 600)}
                       alt={cat.name}
-                      className={`w-full h-full object-contain object-center transition-transform duration-500 ${
+                      className={`w-full h-full object-contain object-center mix-blend-multiply transition-transform duration-500 ${
                         isUnavailable ? 'opacity-45 grayscale' : 'group-hover:scale-105'
                       }`}
                     />

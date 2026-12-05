@@ -23,8 +23,8 @@ export const AnnouncementBar: React.FC = () => {
     <div
       className={`${
         isV62
-          ? 'bg-[#141714] text-[#F1F3EF] text-[11px] py-2 px-4'
-          : 'bg-charcoal-950 text-ivory-100 text-[11px] py-2 px-4 border-b border-charcoal-800'
+          ? 'bg-[#141714] text-[#F1F3EF] text-[11px] py-1.5 sm:py-2 px-3 sm:px-4'
+          : 'bg-charcoal-950 text-ivory-100 text-[11px] py-1.5 sm:py-2 px-3 sm:px-4 border-b border-charcoal-800'
       }${!announcement.enabled ? ' hidden md:block' : ''}`}
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between">

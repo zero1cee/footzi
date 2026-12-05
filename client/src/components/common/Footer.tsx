@@ -104,7 +104,7 @@ export const Footer: React.FC = () => {
             </p>
             <div className="pt-2 text-xs text-charcoal-400 space-y-1">
               <p><strong className="text-ivory-200">Atelier:</strong> Taj Nagari Phase II, Agra, Uttar Pradesh 282001</p>
-              <p><strong className="text-ivory-200">Customer Care:</strong> <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-ivory-100 transition-colors underline decoration-charcoal-700">{SUPPORT_EMAIL}</a> | +91 562 284 9000</p>
+              <p><strong className="text-ivory-200">Customer Care:</strong> <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-ivory-100 transition-colors underline decoration-charcoal-700">{SUPPORT_EMAIL}</a> | <span className="whitespace-nowrap">+91 562 284 9000</span></p>
             </div>
           </div>
 
@@ -287,15 +287,15 @@ export const Footer: React.FC = () => {
             </div>
 
             {/* Payment & Security Badges */}
-            <div className="flex items-center gap-3">
-              <span className="text-[10px] tracking-wider uppercase text-charcoal-400">
+            <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center">
+              <span className="text-[10px] tracking-wider uppercase text-charcoal-400 whitespace-nowrap">
                 Secured with Razorpay
               </span>
               <div
                 className={
                   isV62
-                    ? 'flex items-center gap-2 text-[10px] bg-[#1E231E] px-3 py-1 rounded-full border border-[#2F352F] text-[#D8DDD6]'
-                    : 'flex items-center gap-2 text-[10px] bg-charcoal-900 px-2.5 py-1 rounded-xs border border-charcoal-800 text-charcoal-300'
+                    ? 'flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[10px] bg-[#1E231E] px-3 py-1 rounded-full border border-[#2F352F] text-[#D8DDD6]'
+                    : 'flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[10px] bg-charcoal-900 px-2.5 py-1 rounded-xs border border-charcoal-800 text-charcoal-300'
                 }
               >
                 <span>UPI</span>

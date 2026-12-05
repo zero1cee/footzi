@@ -42,7 +42,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             src={optimizeImageUrl(displayImage, 600)}
             alt={product.name}
             decoding="async"
-            className="w-full h-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-105"
+            className={`w-full h-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-105 ${
+              isV62 ? 'mix-blend-multiply' : ''
+            }`}
             loading="lazy"
             onError={(e) => {
               const target = e.currentTarget;

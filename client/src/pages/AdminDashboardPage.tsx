@@ -384,7 +384,7 @@ export const AdminDashboardPage: React.FC = () => {
 
           <nav
             aria-label="Admin sections"
-            className="bg-white rounded-full px-2 py-1.5 md:py-3 md:px-1.5 shadow-[0_4px_20px_rgba(0,0,0,0.04)] flex flex-row md:flex-col items-center gap-1 overflow-x-auto max-w-full md:flex-1 md:justify-between"
+            className="bg-white rounded-full px-2 py-1.5 md:py-3 md:px-1.5 shadow-[0_4px_20px_rgba(0,0,0,0.04)] flex flex-row md:flex-col items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1 max-w-full md:justify-between"
           >
             <div className="flex flex-row md:flex-col items-center gap-1">
               {navItems
@@ -485,7 +485,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="flex items-center gap-2.5 flex-wrap">
               <form
                 onSubmit={handleHeaderSearch}
-                className="flex items-center bg-white rounded-full pl-4 pr-1.5 py-1.5 shadow-[0_2px_14px_rgba(0,0,0,0.03)] border border-[#E5E8E3]/70 flex-1 sm:flex-initial min-w-[230px] sm:w-72"
+                className="flex items-center bg-white rounded-full pl-4 pr-1.5 py-1.5 shadow-[0_2px_14px_rgba(0,0,0,0.03)] border border-[#E5E8E3]/70 flex-1 sm:flex-initial min-w-0 w-full sm:w-72"
               >
                 <input
                   type="search"

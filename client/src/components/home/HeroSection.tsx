@@ -26,16 +26,16 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
     <div
       className={
         dark
-          ? 'bg-[#1D221D] border border-[#2C332C] rounded-[24px] p-5 space-y-4'
-          : 'bg-white rounded-[28px] p-5 sm:p-6 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] lg:rotate-[0.6deg] hover:rotate-0 transition-transform duration-300 flex flex-col justify-between gap-4 relative h-full'
+          ? 'bg-[#1D221D] border border-[#2C332C] rounded-[24px] p-4 sm:p-5 space-y-3 sm:space-y-4'
+          : 'bg-white rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] lg:rotate-[0.6deg] hover:rotate-0 transition-transform duration-300 flex flex-col justify-between gap-3 sm:gap-4 relative h-full'
       }
     >
       <div className="flex items-center justify-between gap-2">
         <span
           className={
             dark
-              ? 'px-3 py-1 rounded-full bg-[#24392C] text-[#98C19F] text-[11px] font-semibold'
-              : 'px-3 py-1 rounded-full bg-[#F6EFE2] text-[#8E6F3E] text-[11px] font-semibold'
+              ? 'px-2.5 sm:px-3 py-1 rounded-full bg-[#24392C] text-[#98C19F] text-[10px] sm:text-[11px] font-semibold truncate'
+              : 'px-2.5 sm:px-3 py-1 rounded-full bg-[#F6EFE2] text-[#8E6F3E] text-[10px] sm:text-[11px] font-semibold truncate'
           }
         >
           Agra Origin • Mughal Atelier
@@ -44,8 +44,8 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
           <span
             className={
               dark
-                ? 'px-3 py-1 rounded-full bg-[#141714] border border-[#2C332C] text-[#98C19F] text-xs font-semibold'
-                : 'px-3 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-xs font-semibold'
+                ? 'px-2.5 sm:px-3 py-1 rounded-full bg-[#141714] border border-[#2C332C] text-[#98C19F] text-xs font-semibold shrink-0'
+                : 'px-2.5 sm:px-3 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-xs font-semibold shrink-0'
             }
           >
             {formatINR(activeShoe.price)}
@@ -55,18 +55,20 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
 
       <div
         className={`${
-          dark ? 'aspect-[5/4] max-h-[360px] rounded-[18px]' : 'aspect-[4/3] rounded-[20px]'
-        } w-full bg-[radial-gradient(circle_at_center,#FFFFFF_0%,#EEF1EC_100%)] flex items-center justify-center p-5 overflow-hidden group shadow-inner relative`}
+          dark
+            ? 'aspect-[16/9] max-h-[180px] sm:max-h-[240px] md:aspect-[5/4] md:max-h-[360px] rounded-[18px]'
+            : 'aspect-[16/9] max-h-[180px] sm:max-h-[240px] md:aspect-[4/3] md:max-h-none rounded-[20px]'
+        } w-full bg-[radial-gradient(circle_at_center,#FFFFFF_0%,#EEF1EC_100%)] flex items-center justify-center p-3 sm:p-5 overflow-hidden group shadow-inner relative`}
       >
         <img
           decoding="async"
           ref={(el) => el?.setAttribute('fetchpriority', 'high')}
           src={optimizeImageUrl(heroImage, 960)}
           alt={activeShoe?.name || 'Footzi Handcrafted Agra Footwear'}
-          className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-700"
+          className="w-full h-full object-contain object-center mix-blend-multiply group-hover:scale-105 transition-transform duration-700"
         />
         {shoes.length > 1 && (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-white/85 backdrop-blur-xs px-2.5 py-1 rounded-full border border-[#DFE3DC]">
+          <div className="absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-white/85 backdrop-blur-xs px-2.5 py-1 rounded-full border border-[#DFE3DC]">
             {shoes.map((shoe, idx) => (
               <button
                 key={shoe.id}
@@ -84,7 +86,7 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
       </div>
 
       {activeShoe && (
-        <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="flex items-center justify-between gap-3 pt-0.5 sm:pt-1">
           <div className="min-w-0">
             <span
               className={`text-[10px] uppercase tracking-wider font-semibold block ${
@@ -93,10 +95,10 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
             >
               Featured Masterpiece
             </span>
-            <p className={`text-base font-semibold truncate ${dark ? 'text-white' : 'text-[#181A18]'}`}>
+            <p className={`text-sm sm:text-base font-semibold truncate ${dark ? 'text-white' : 'text-[#181A18]'}`}>
               {activeShoe.name}
             </p>
-            <p className={`text-xs truncate ${dark ? 'text-[#A9AEA8]' : 'text-[#6E736D]'}`}>
+            <p className={`hidden sm:block text-xs truncate ${dark ? 'text-[#A9AEA8]' : 'text-[#6E736D]'}`}>
               {activeShoe.material}
               {dark ? ` • ${formatINR(activeShoe.price)}` : ''}
             </p>
@@ -105,8 +107,8 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
             to={`/product/${activeShoe.slug}`}
             className={
               dark
-                ? 'w-10 h-10 rounded-full bg-[#98C19F] text-[#0E1A12] hover:bg-white flex items-center justify-center transition-colors shrink-0'
-                : 'w-10 h-10 rounded-full bg-[#111311] text-white hover:bg-[#3B664A] flex items-center justify-center transition-colors shrink-0'
+                ? 'w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#98C19F] text-[#0E1A12] hover:bg-white flex items-center justify-center transition-colors shrink-0'
+                : 'w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#111311] text-white hover:bg-[#3B664A] flex items-center justify-center transition-colors shrink-0'
             }
             aria-label={`View ${activeShoe.name}`}
           >
@@ -121,8 +123,8 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
           onClick={() => setActiveIdx((activeIdx + 1) % shoes.length)}
           className={
             dark
-              ? 'w-full flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#141714] border border-[#2C332C] hover:border-[#98C19F]/60 transition-colors text-xs text-left cursor-pointer'
-              : 'w-full mt-1 flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-[#F6F7F5] hover:bg-[#ECEEEB] transition-colors border border-[#E5E8E3] text-left cursor-pointer'
+              ? 'hidden sm:flex w-full items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#141714] border border-[#2C332C] hover:border-[#98C19F]/60 transition-colors text-xs text-left cursor-pointer'
+              : 'hidden sm:flex w-full mt-1 items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-[#F6F7F5] hover:bg-[#ECEEEB] transition-colors border border-[#E5E8E3] text-left cursor-pointer'
           }
           aria-label={`Switch hero spotlight to ${altShoe.name}`}
         >
@@ -136,7 +138,7 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
                 240
               )}
               alt={altShoe.name}
-              className={`w-9 h-9 rounded-xl object-contain p-1 shrink-0 ${dark ? 'bg-[#F4F6F3]' : 'bg-white'}`}
+              className={`w-9 h-9 rounded-xl object-contain mix-blend-multiply p-1 shrink-0 ${dark ? 'bg-[#F4F6F3]' : 'bg-white'}`}
             />
             <span className={`text-xs font-medium truncate ${dark ? 'text-[#E4E7E3]' : 'text-[#181A18]'}`}>
               {altShoe.name}
@@ -169,59 +171,59 @@ export const HeroSection: React.FC = () => {
   // Design 1: Bento Atelier (Storefront Twin of v62)
   if (storefrontTheme === 'bento') {
     return (
-      <section className="bg-[#ECEEEB] pt-4 pb-10 md:pb-14">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <section className="bg-[#ECEEEB] pt-2 sm:pt-4 pb-8 md:pb-14">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-stretch">
             {/* Left Bento Editorial Card */}
-            <div className="lg:col-span-7 bg-white rounded-[28px] p-7 sm:p-10 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-7">
-              <div className="space-y-4">
-                <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-xs font-semibold">
-                  <Sparkles className="w-3.5 h-3.5" />
+            <div className="md:col-span-7 bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-8 lg:p-10 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-5 sm:gap-7">
+              <div className="space-y-3 sm:space-y-4">
+                <span className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-[11px] sm:text-xs font-semibold">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   Agra Leathercraft • Contemporary Design
                 </span>
-                <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#181A18] leading-[1.08]">
+                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-[#181A18] leading-[1.1]">
                   The Architectural Shoe. Handcrafted in Agra, Designed for Now.
                 </h1>
-                <p className="text-sm sm:text-base text-[#5E635D] max-w-xl leading-relaxed">
+                <p className="text-xs sm:text-sm lg:text-base text-[#5E635D] max-w-xl leading-relaxed">
                   Full-grain leathers, anatomic memory footbeds, and geometric poise built for discerning modern India.
                 </p>
               </div>
 
-              <div className="space-y-6">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="space-y-5 sm:space-y-6">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <Link
                     to="/shop"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#111311] text-white text-xs sm:text-sm font-medium hover:bg-[#2A2D2A] transition-colors shadow-sm"
+                    className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-[#111311] text-white text-xs sm:text-sm font-medium hover:bg-[#2A2D2A] transition-colors shadow-sm"
                   >
                     Explore Footwear <ArrowRight className="w-4 h-4" />
                   </Link>
                   <Link
                     to="/shop?badge=Artisan+Heritage"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-[#D4D9D2] bg-white text-[#181A18] text-xs sm:text-sm font-medium hover:bg-[#F5F7F4] transition-colors"
+                    className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full border border-[#D4D9D2] bg-white text-[#181A18] text-xs sm:text-sm font-medium hover:bg-[#F5F7F4] transition-colors"
                   >
                     The Agra Heritage Series
                   </Link>
                 </div>
 
-                <div className="pt-5 border-t border-[#ECEEEB] grid grid-cols-3 gap-4">
+                <div className="pt-4 sm:pt-5 border-t border-[#ECEEEB] grid grid-cols-3 gap-2.5 sm:gap-4">
                   <div>
-                    <p className="text-xl sm:text-2xl font-semibold text-[#181A18]">100%</p>
-                    <p className="text-[11px] text-[#6E736D] mt-0.5">Full-Grain Leather</p>
+                    <p className="text-base sm:text-xl lg:text-2xl font-semibold text-[#181A18]">100%</p>
+                    <p className="text-[10px] sm:text-[11px] text-[#6E736D] mt-0.5 leading-tight">Full-Grain Leather</p>
                   </div>
                   <div>
-                    <p className="text-xl sm:text-2xl font-semibold text-[#3B664A]">{formatINR(freeShippingThreshold)}+</p>
-                    <p className="text-[11px] text-[#6E736D] mt-0.5">Free Express Shipping</p>
+                    <p className="text-base sm:text-xl lg:text-2xl font-semibold text-[#3B664A]">{formatINR(freeShippingThreshold)}+</p>
+                    <p className="text-[10px] sm:text-[11px] text-[#6E736D] mt-0.5 leading-tight">Free Express Shipping</p>
                   </div>
                   <div>
-                    <p className="text-xl sm:text-2xl font-semibold text-[#181A18]">{returnWindowDays} Days</p>
-                    <p className="text-[11px] text-[#6E736D] mt-0.5">Doorstep Exchange</p>
+                    <p className="text-base sm:text-xl lg:text-2xl font-semibold text-[#181A18]">{returnWindowDays} Days</p>
+                    <p className="text-[10px] sm:text-[11px] text-[#6E736D] mt-0.5 leading-tight">Doorstep Exchange</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Right Bento Showcase Card with subtle v62 tilt (shown first on mobile) */}
-            <div className="order-first lg:order-none lg:col-span-5">
+            {/* Right Bento Showcase Card with subtle v62 tilt (shown compact first on mobile, side-by-side on md+) */}
+            <div className="order-first md:order-none md:col-span-5">
               <V62HeroShowcaseCard variant="bento" shoes={spotlightShoes} />
             </div>
           </div>
@@ -233,49 +235,49 @@ export const HeroSection: React.FC = () => {
   // Design 3: Dark Hero Drop (Obsidian Spotlight inside v62 Shell)
   if (storefrontTheme === 'dark_drop') {
     return (
-      <section className="bg-[#ECEEEB] pt-4 pb-10 md:pb-14">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+      <section className="bg-[#ECEEEB] pt-2 sm:pt-4 pb-8 md:pb-14">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-4 sm:space-y-5">
           {/* Obsidian Hero Card */}
-          <div className="bg-[#141714] text-white rounded-[30px] p-7 sm:p-10 lg:p-12 shadow-[0_12px_40px_rgba(0,0,0,0.12)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#24392C] text-[#98C19F] text-xs font-semibold">
-                <Sparkles className="w-3.5 h-3.5" />
+          <div className="bg-[#141714] text-white rounded-[26px] sm:rounded-[30px] p-5 sm:p-8 lg:p-12 shadow-[0_12px_40px_rgba(0,0,0,0.12)] grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-8 items-center">
+            <div className="md:col-span-6 space-y-4 sm:space-y-6 text-center md:text-left">
+              <span className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-[#24392C] text-[#98C19F] text-[11px] sm:text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 Agra Craft • Limited Atelier Release
               </span>
 
-              <div className="space-y-3">
-                <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-white leading-[1.08]">
+              <div className="space-y-2.5 sm:space-y-3">
+                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.1]">
                   The Architectural Shoe. Crafted in Shadow &amp; Patina.
                 </h1>
-                <p className="text-sm sm:text-base text-[#A9AEA8] max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                <p className="text-xs sm:text-sm lg:text-base text-[#A9AEA8] max-w-xl mx-auto md:mx-0 leading-relaxed">
                   Full-grain leathers, Blake-stitched durability, and memory footbeds engineered in Agra for modern India.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 sm:gap-3 pt-1">
                 <Link
                   to="/shop"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#98C19F] text-[#0E1A12] text-xs sm:text-sm font-semibold hover:bg-[#B2D5B8] transition-colors"
+                  className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-[#98C19F] text-[#0E1A12] text-xs sm:text-sm font-semibold hover:bg-[#B2D5B8] transition-colors"
                 >
                   Explore Footwear <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
                   to="/shop?badge=Artisan+Heritage"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-[#343A34] text-[#D8DDD6] text-xs sm:text-sm font-medium hover:bg-[#1E231E] transition-colors"
+                  className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full border border-[#343A34] text-[#D8DDD6] text-xs sm:text-sm font-medium hover:bg-[#1E231E] transition-colors"
                 >
                   The Agra Heritage Series
                 </Link>
               </div>
             </div>
 
-            <div className="order-first lg:order-none lg:col-span-6">
+            <div className="order-first md:order-none md:col-span-6">
               <V62HeroShowcaseCard variant="dark_drop" shoes={spotlightShoes} />
             </div>
           </div>
 
           {/* 3 Floating Pastel Value Pills below Dark Hero */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white rounded-[22px] p-4 border border-[#E5E8E3] shadow-xs sm:-rotate-[0.5deg] hover:rotate-0 transition-transform flex items-center gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            <div className="bg-white rounded-[22px] p-4 border border-[#E5E8E3] shadow-xs md:-rotate-[0.5deg] hover:rotate-0 transition-transform flex items-center gap-3.5">
               <span className="w-10 h-10 rounded-full bg-[#E3F2E7] text-[#2F6242] font-bold text-sm flex items-center justify-center shrink-0">100%</span>
               <div>
                 <p className="text-sm font-semibold text-[#181A18]">Full-Grain Leather</p>
@@ -289,7 +291,7 @@ export const HeroSection: React.FC = () => {
                 <p className="text-xs text-[#6E736D]">Insured Delhivery Express</p>
               </div>
             </div>
-            <div className="bg-white rounded-[22px] p-4 border border-[#E5E8E3] shadow-xs sm:rotate-[0.5deg] hover:rotate-0 transition-transform flex items-center gap-3.5">
+            <div className="bg-white rounded-[22px] p-4 border border-[#E5E8E3] shadow-xs md:rotate-[0.5deg] hover:rotate-0 transition-transform flex items-center gap-3.5">
               <span className="w-10 h-10 rounded-full bg-[#ECEAF6] text-[#5B5896] font-bold text-sm flex items-center justify-center shrink-0">{returnWindowDays}d</span>
               <div>
                 <p className="text-sm font-semibold text-[#181A18]">{returnWindowDays}-Day Size Swap</p>

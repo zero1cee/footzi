@@ -39,19 +39,25 @@ export const NewArrivalsGrid: React.FC = () => {
           </div>
 
           {/* Filter Tabs */}
-          <div className={`flex flex-wrap items-center gap-1.5 ${isV62 ? 'bg-white p-1.5 rounded-full border border-[#E5E8E3] shadow-xs' : 'border-b md:border-b-0 border-ivory-300 pb-2 md:pb-0 gap-2'}`}>
+          <div
+            className={`flex items-center max-w-full overflow-x-auto no-scrollbar ${
+              isV62
+                ? 'bg-white p-1 sm:p-1.5 rounded-full border border-[#E5E8E3] shadow-xs gap-1'
+                : 'border-b md:border-b-0 border-ivory-300 pb-2 md:pb-0 gap-2'
+            }`}
+          >
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
                 className={
                   isV62
-                    ? `px-4 py-1.5 text-xs font-medium rounded-full transition-all ${
+                    ? `px-3 sm:px-4 py-1.5 text-[11px] sm:text-xs font-medium rounded-full whitespace-nowrap shrink-0 transition-all ${
                         selectedCategory === cat
                           ? 'bg-[#111311] text-white'
                           : 'text-[#6E736D] hover:text-[#181A18] hover:bg-[#F3F5F2]'
                       }`
-                    : `px-4 py-2.5 text-xs uppercase tracking-wider font-medium rounded-xs transition-all ${
+                    : `px-4 py-2.5 text-xs uppercase tracking-wider font-medium rounded-xs whitespace-nowrap shrink-0 transition-all ${
                         selectedCategory === cat
                           ? 'bg-charcoal-900 text-ivory-50 shadow-sm'
                           : 'bg-ivory-200 text-charcoal-700 hover:bg-ivory-300 hover:text-charcoal-900'

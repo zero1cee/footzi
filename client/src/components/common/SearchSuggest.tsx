@@ -177,7 +177,7 @@ export const SearchSuggest: React.FC<Props> = ({ onDone, variant = 'bar' }) => {
           e.preventDefault();
           submitSearch();
         }}
-        className="hidden md:flex relative items-center bg-[#F3F5F2] hover:bg-[#ECEEEB] rounded-full pl-3.5 pr-1 py-1 border border-[#E0E4DE] focus-within:border-[#3B664A] transition-colors mr-1"
+        className="hidden md:flex relative items-center bg-[#EEF1EC] hover:bg-[#E4E8E1] rounded-full pl-3.5 pr-1 py-1 border border-[#D4DAD1] focus-within:border-[#3B664A] transition-colors mr-1"
       >
         <input
           type="search"
@@ -194,7 +194,7 @@ export const SearchSuggest: React.FC<Props> = ({ onDone, variant = 'bar' }) => {
           onKeyDown={onKeyDown}
           onBlur={() => setTimeout(() => setOpen(false), 120)}
           placeholder="Search shoes..."
-          className="w-24 lg:w-32 bg-transparent text-xs text-[#181A18] placeholder:text-[#6E736D] focus:outline-none"
+          className="w-28 lg:w-32 bg-transparent text-xs text-[#181A18] placeholder:text-[#5E635D] focus:outline-none"
         />
         <button
           type="submit"
