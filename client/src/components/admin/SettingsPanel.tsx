@@ -100,9 +100,9 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
   );
 
   return (
-    <form onSubmit={save} className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-8">
-      <div className="border-b border-ivory-200 pb-4">
-        <h3 className="font-serif text-xl font-medium text-charcoal-950">Shop settings</h3>
+    <form onSubmit={save} className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-8">
+      <div className="border-b border-[#ECEEEB] pb-4">
+        <h3 className="text-lg font-semibold text-[#181A18]">Shop settings</h3>
         <p className="text-xs text-charcoal-500 mt-0.5">The rules the shop runs by. New orders use changes straight away and the storefront follows within a couple of minutes. Existing orders keep what they were charged.</p>
       </div>
 

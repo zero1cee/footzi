@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  TrendingUp,
   ShoppingBag,
   Truck,
   ArrowLeft,
   CheckCircle2,
-  Clock,
   RotateCcw,
   Plus,
   Layers,
@@ -21,6 +19,9 @@ import {
   Users,
   Settings,
   Trash2,
+  Search,
+  Bell,
+  LayoutGrid,
 } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
@@ -35,6 +36,7 @@ import { SalesPanel } from '@/components/admin/SalesPanel';
 import { CustomersPanel } from '@/components/admin/CustomersPanel';
 import { SettingsPanel } from '@/components/admin/SettingsPanel';
 import { ProductEditor } from '@/components/admin/ProductEditor';
+import { OverviewAnalyticsGrid } from '@/components/admin/OverviewAnalyticsGrid';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { queryClient } from '@/lib/queryClient';
 
@@ -103,18 +105,25 @@ export const AdminDashboardPage: React.FC = () => {
   const [editingSku, setEditingSku] = useState<string | null>(null);
   const [editingStockVal, setEditingStockVal] = useState<number>(0);
 
+  const [salesPeriod, setSalesPeriod] = useState<7 | 30>(7);
+  const [salesSeries, setSalesSeries] = useState<{ date: string; revenue: number; orders?: number }[]>([]);
+  const [headerSearch, setHeaderSearch] = useState('');
+  const [ordersSearch, setOrdersSearch] = useState('');
+  const [showAlertsMenu, setShowAlertsMenu] = useState(false);
+
   const [, setIsLoading] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
 
-  const fetchAdminData = async () => {
+  const fetchAdminData = async (periodDays: 7 | 30 = salesPeriod) => {
     try {
       setIsLoading(true);
-      const [analyticsData, supplierData, invData, returnsData, catalogData] = await Promise.all([
+      const [analyticsData, supplierData, invData, returnsData, catalogData, salesData] = await Promise.all([
         adminService.getAnalytics(activeToken).catch(() => null),
         adminService.getSupplierOrders(activeToken).catch(() => null),
         adminService.getInventory(activeToken).catch(() => null),
         adminService.getReturns(activeToken).catch(() => null),
         adminService.getAllProducts(activeToken).catch(() => null),
+        adminService.getSalesReport(periodDays, activeToken).catch(() => null),
       ]);
 
       if (analyticsData) {
@@ -135,6 +144,9 @@ export const AdminDashboardPage: React.FC = () => {
       if (catalogData && Array.isArray(catalogData.products)) {
         setProductsList(catalogData.products.map(normalizeProduct));
       }
+      if (salesData && Array.isArray(salesData.series)) {
+        setSalesSeries(salesData.series);
+      }
     } catch {
       setIsOfflineFallback(true);
     } finally {
@@ -145,6 +157,16 @@ export const AdminDashboardPage: React.FC = () => {
   useEffect(() => {
     fetchAdminData();
   }, [activeToken]);
+
+  const handleChangeSalesPeriod = (days: 7 | 30) => {
+    setSalesPeriod(days);
+    adminService
+      .getSalesReport(days, activeToken)
+      .then((res) => {
+        if (res && Array.isArray(res.series)) setSalesSeries(res.series);
+      })
+      .catch(() => {});
+  };
 
   // Report the server's answer as it is: an action that was refused must not look like it worked
   const flash = (message: string, ms = 3500) => {
@@ -288,359 +310,305 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  return (
-    <div className="py-8 md:py-12 bg-ivory-100 min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-ivory-300">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] uppercase tracking-widest text-sand-700 font-bold bg-sand-200/80 px-2 py-0.5 rounded-xs">
-                Admin Control Deck
-              </span>
-              <span className="text-xs text-charcoal-400">• Footzi Dropship & Inventory Manager</span>
-            </div>
-            <h1 className="font-serif text-3xl font-medium text-charcoal-950">
-              Operations & Fulfillment Center
-            </h1>
-          </div>
+  const firstName = (user?.name || 'Admin').trim().split(' ')[0];
+  const pendingAlertsCount =
+    (analytics.metrics.lowStockCount || analytics.lowStockVariants?.length || 0) +
+    (analytics.metrics.pendingReturnsCount || 0);
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={fetchAdminData}
-              className="text-xs font-semibold text-charcoal-700 hover:text-charcoal-950 flex items-center gap-1.5 px-3 py-2 bg-white rounded-xs border border-ivory-300 shadow-sm"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-sand-600" /> Refresh Data
-            </button>
+  const navItems: {
+    id: typeof activeTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+    section: 'main' | 'utility';
+  }[] = [
+    { id: 'overview', label: 'Overview & Metrics', icon: LayoutGrid, section: 'main' },
+    { id: 'sales', label: 'Sales', icon: BarChart3, section: 'main' },
+    { id: 'orders', label: 'Orders', icon: Receipt, section: 'main' },
+    { id: 'customers', label: 'Customers', icon: Users, section: 'main' },
+    { id: 'suppliers', label: `Dropship Fulfillment (${supplierOrders.length})`, icon: Truck, section: 'main' },
+    { id: 'products', label: `Catalog (${productsList.length})`, icon: Layers, section: 'main' },
+    { id: 'coupons', label: 'Coupons', icon: Tag, section: 'main' },
+    {
+      id: 'returns',
+      label: `Size Exchanges & Returns (${returnsList.length})`,
+      icon: RotateCcw,
+      badge: analytics.metrics.pendingReturnsCount > 0 ? analytics.metrics.pendingReturnsCount : undefined,
+      section: 'main',
+    },
+    { id: 'inventory', label: 'Variant Inventory Matrix', icon: ShoppingBag, section: 'main' },
+    { id: 'settings', label: 'Settings', icon: Settings, section: 'utility' },
+  ];
+
+  const handleHeaderSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = headerSearch.trim();
+    if (!q) return;
+    setOrdersSearch(q);
+    setActiveTab('orders');
+  };
+
+  return (
+    <div className="bg-white min-h-screen py-4 px-2 sm:px-5 lg:px-8">
+      <div className="max-w-[1380px] mx-auto bg-[#ECEEEB] rounded-[28px] sm:rounded-[34px] p-4 sm:p-7 flex flex-col md:flex-row gap-5 sm:gap-7 shadow-[0_8px_40px_rgba(0,0,0,0.04)]">
+        {/* Left Floating Capsule Icon Rail (Haven v62) */}
+        <aside className="md:w-[68px] shrink-0 flex flex-row md:flex-col items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            aria-label="Footzi Admin Home"
+            title="Overview & Metrics"
+            className="w-11 h-11 flex items-center justify-center shrink-0 hover:scale-105 transition-transform"
+          >
+            {/* 22-ray Forest Green Starburst Emblem */}
+            <svg viewBox="0 0 64 64" className="w-9 h-9" aria-hidden="true">
+              {Array.from({ length: 22 }, (_, i) => (
+                <line
+                  key={i}
+                  x1="32"
+                  y1="32"
+                  x2="32"
+                  y2="6"
+                  stroke="#3B664A"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  transform={`rotate(${(i * 360) / 22} 32 32)`}
+                />
+              ))}
+            </svg>
+          </button>
+
+          <nav
+            aria-label="Admin sections"
+            className="bg-white rounded-full px-2 py-1.5 md:py-3 md:px-1.5 shadow-[0_4px_20px_rgba(0,0,0,0.04)] flex flex-row md:flex-col items-center gap-1 overflow-x-auto max-w-full md:flex-1 md:justify-between"
+          >
+            <div className="flex flex-row md:flex-col items-center gap-1">
+              {navItems
+                .filter((item) => item.section === 'main')
+                .map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveTab(item.id)}
+                      aria-label={item.label}
+                      aria-current={active ? 'page' : undefined}
+                      title={item.label}
+                      className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-all shrink-0 ${
+                        active
+                          ? 'bg-[#111311] text-white shadow-sm'
+                          : 'text-[#6E736D] hover:text-[#181A18] hover:bg-[#F3F5F2]'
+                      }`}
+                    >
+                      <Icon className="w-[18px] h-[18px]" />
+                      {item.badge !== undefined && (
+                        <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#D94B3D] text-white text-[9px] font-bold flex items-center justify-center">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+            </div>
+
+            <div className="flex flex-row md:flex-col items-center gap-1 pl-1 md:pl-0 md:pt-4 border-l md:border-l-0 md:border-t border-[#ECEEEB]">
+              {navItems
+                .filter((item) => item.section === 'utility')
+                .map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveTab(item.id)}
+                      aria-label={item.label}
+                      aria-current={active ? 'page' : undefined}
+                      title={item.label}
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-all shrink-0 ${
+                        active
+                          ? 'bg-[#111311] text-white shadow-sm'
+                          : 'text-[#6E736D] hover:text-[#181A18] hover:bg-[#F3F5F2]'
+                      }`}
+                    >
+                      <Icon className="w-[18px] h-[18px]" />
+                    </button>
+                  );
+                })}
+            </div>
+          </nav>
+
+          <div className="hidden md:flex flex-col items-center gap-2.5 pt-1">
             <Link
               to="/"
-              className="text-xs font-semibold text-charcoal-700 hover:text-charcoal-950 flex items-center gap-1.5 px-3 py-2 bg-white rounded-xs border border-ivory-300 shadow-sm"
+              aria-label="Back to Storefront"
+              title="Back to Storefront"
+              className="w-10 h-10 rounded-full bg-white text-[#6E736D] hover:text-[#181A18] shadow-sm flex items-center justify-center transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to Storefront
+              <ArrowLeft className="w-4 h-4" />
             </Link>
-          </div>
-        </div>
-
-        {/* Action feedback alert */}
-        {isReadOnly && (
-          <div className="mb-6 p-3 bg-sand-100 border border-sand-300 text-xs text-charcoal-800 rounded-xs flex items-start gap-2">
-            <ShieldAlert className="w-4 h-4 shrink-0 text-sand-700 mt-0.5" />
-            <span>
-              <strong>Read-only demo.</strong> You can browse every screen, but changes are disabled and customer
-              contact details are masked.
-            </span>
-          </div>
-        )}
-
-        {actionFeedback && (
-          <div className="mb-6 p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs rounded-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>{actionFeedback}</span>
-          </div>
-        )}
-
-        {isOfflineFallback && (
-          <div className="mb-6 p-3.5 bg-amber-50 border border-amber-300 text-amber-900 text-xs rounded-xs flex items-center justify-between gap-2">
-            <span>
-              The dashboard figures could not be loaded. Check your connection and refresh.
-            </span>
-            <Button variant="outline" size="sm" onClick={fetchAdminData}>
-              Retry
-            </Button>
-          </div>
-        )}
-
-        {/* Navigation Tabs */}
-        <div className="flex border-b border-ivory-300 mb-8 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab('overview')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'overview'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4" /> Overview & Metrics
-          </button>
-
-          <button
-            onClick={() => setActiveTab('sales')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'sales'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" /> Sales
-          </button>
-
-          <button
-            onClick={() => setActiveTab('orders')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'orders'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <Receipt className="w-4 h-4" /> Orders
-          </button>
-
-          <button
-            onClick={() => setActiveTab('customers')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'customers'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <Users className="w-4 h-4" /> Customers
-          </button>
-
-          <button
-            onClick={() => setActiveTab('suppliers')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'suppliers'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <Truck className="w-4 h-4" /> Dropship Fulfillment ({supplierOrders.length})
-          </button>
-
-          <button
-            onClick={() => setActiveTab('products')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'products'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <Layers className="w-4 h-4" /> Catalog ({productsList.length})
-          </button>
-
-          <button
-            onClick={() => setActiveTab('coupons')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'coupons'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <Tag className="w-4 h-4" /> Coupons
-          </button>
-
-          <button
-            onClick={() => setActiveTab('returns')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'returns'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <RotateCcw className="w-4 h-4" /> Size Exchanges & Returns ({returnsList.length})
-          </button>
-
-          <button
-            onClick={() => setActiveTab('inventory')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'inventory'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <ShoppingBag className="w-4 h-4" /> Variant Inventory Matrix
-          </button>
-
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`pb-3 px-4 text-xs uppercase tracking-wider font-semibold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'settings'
-                ? 'border-charcoal-900 text-charcoal-950'
-                : 'border-transparent text-charcoal-500 hover:text-charcoal-800'
-            }`}
-          >
-            <Settings className="w-4 h-4" /> Settings
-          </button>
-        </div>
-
-        {/* Tab 1: Overview & Metrics */}
-        {activeTab === 'overview' && (
-          <div className="space-y-8">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white p-6 rounded-xs border border-ivory-200 shadow-sm">
-                <div className="flex items-center justify-between text-charcoal-400 mb-2">
-                  <span className="text-xs uppercase tracking-wider font-semibold">Revenue Kept</span>
-                  <TrendingUp className="w-4 h-4 text-emerald-600" />
-                </div>
-                <div className="text-2xl font-serif font-bold text-charcoal-950">
-                  {formatINR(analytics.metrics.totalRevenue)}
-                </div>
-                <p className="text-[11px] text-emerald-700 mt-1">After refunds{analytics.metrics.refundedFromPaid > 0 ? ` (${formatINR(analytics.metrics.refundedFromPaid)} refunded)` : ''}</p>
-              </div>
-
-              <div className="bg-white p-6 rounded-xs border border-ivory-200 shadow-sm">
-                <div className="flex items-center justify-between text-charcoal-400 mb-2">
-                  <span className="text-xs uppercase tracking-wider font-semibold">Paid Customer Orders</span>
-                  <ShoppingBag className="w-4 h-4 text-sand-600" />
-                </div>
-                <div className="text-2xl font-serif font-bold text-charcoal-950">
-                  {analytics.metrics.totalPaidOrders}
-                </div>
-                <p className="text-[11px] text-charcoal-500 mt-1">
-                  Out of {analytics.metrics.totalOrdersCount} total checkout attempts
-                </p>
-              </div>
-
-              <div className="bg-white p-6 rounded-xs border border-ivory-200 shadow-sm">
-                <div className="flex items-center justify-between text-charcoal-400 mb-2">
-                  <span className="text-xs uppercase tracking-wider font-semibold">Agra Dropship Pipeline</span>
-                  <Truck className="w-4 h-4 text-sand-700" />
-                </div>
-                <div className="text-2xl font-serif font-bold text-charcoal-950">
-                  {analytics.metrics.activeSupplierOrders} Active
-                </div>
-                <p className="text-[11px] text-charcoal-500 mt-1">With Artisan Guild `SUP-AGR-01`</p>
-              </div>
-
-              <div className="bg-white p-6 rounded-xs border border-ivory-200 shadow-sm">
-                <div className="flex items-center justify-between text-charcoal-400 mb-2">
-                  <span className="text-xs uppercase tracking-wider font-semibold">Size Exchange / Return Rate</span>
-                  <RotateCcw className="w-4 h-4 text-amber-600" />
-                </div>
-                <div className="text-2xl font-serif font-bold text-charcoal-950">
-                  {analytics.metrics.returnRatePercent}%
-                </div>
-                <p className="text-[11px] text-amber-700 mt-1">
-                  {analytics.metrics.pendingReturnsCount} pending review
-                </p>
-              </div>
+            <div
+              title={user?.email || 'Admin'}
+              className="w-10 h-10 rounded-full bg-[#181A18] text-white text-xs font-semibold flex items-center justify-center shadow-sm"
+            >
+              {firstName.charAt(0).toUpperCase()}
             </div>
+          </div>
+        </aside>
 
-            {/* Low stock alerts (live from MongoDB Inventory) */}
-            <div className="bg-white p-6 rounded-xs border border-ivory-200 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-ivory-200 pb-3">
-                <h3 className="font-serif text-lg font-medium text-charcoal-950">
-                  Variant Low Stock Watchlist ({analytics.metrics.lowStockCount || analytics.lowStockVariants?.length || 0})
-                </h3>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-amber-700 font-semibold flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5" /> Threshold: ≤ 5 pairs in Agra
+        {/* Main Workspace */}
+        <div className="flex-1 min-w-0 space-y-6">
+          {/* Top Greeting + Search Capsule Header */}
+          <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-2xl sm:text-[30px] font-semibold tracking-tight text-[#181A18]">
+                  Hello, {firstName}!
+                </h1>
+                {isReadOnly && (
+                  <span className="text-[11px] font-medium text-[#8E6F3E] bg-[#F6EFE2] border border-[#E7D9C6] px-2.5 py-0.5 rounded-full">
+                    Read-only demo
                   </span>
-                  <button
-                    onClick={() => setActiveTab('inventory')}
-                    className="text-[11px] uppercase tracking-wider font-semibold text-sand-700 hover:text-charcoal-950 underline"
-                  >
-                    Manage Stock
-                  </button>
-                </div>
+                )}
               </div>
-
-              {!analytics.lowStockVariants || analytics.lowStockVariants.length === 0 ? (
-                <div className="p-6 text-center bg-ivory-50 rounded-xs border border-ivory-200 text-xs text-charcoal-500">
-                  All footwear size variants currently exceed the low-stock reorder threshold.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-                  {analytics.lowStockVariants.slice(0, 6).map((variant: any) => (
-                    <div
-                      key={variant._id || variant.variantSku}
-                      className="p-4 bg-amber-50/70 border border-amber-200 rounded-xs flex flex-col justify-between"
-                    >
-                      <div>
-                        <p className="font-semibold text-charcoal-900">
-                          {variant.product?.name || 'Footwear Silhouette'} — {variant.size} / {variant.color}
-                        </p>
-                        <p className="text-charcoal-500 text-[11px] mt-0.5 font-mono">
-                          SKU: {variant.variantSku}
-                        </p>
-                      </div>
-                      <p className="text-amber-800 font-bold mt-2">
-                        Only {variant.availableStock} {variant.availableStock === 1 ? 'pair' : 'pairs'} remaining in Agra
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <p className="text-xs sm:text-sm text-[#6E736D] mt-0.5">
+                Explore live sales, Delhivery fulfillment, and inventory across your Agra atelier
+              </p>
             </div>
 
-            {/* Recent Customer Orders (live from MongoDB Orders) */}
-            <div className="bg-white p-6 rounded-xs border border-ivory-200 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-ivory-200 pb-3">
-                <h3 className="font-serif text-lg font-medium text-charcoal-950">
-                  Recent Customer Orders ({analytics.recentOrders?.length || 0})
-                </h3>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <form
+                onSubmit={handleHeaderSearch}
+                className="flex items-center bg-white rounded-full pl-4 pr-1.5 py-1.5 shadow-[0_2px_14px_rgba(0,0,0,0.03)] border border-[#E5E8E3]/70 flex-1 sm:flex-initial min-w-[230px] sm:w-72"
+              >
+                <input
+                  type="search"
+                  value={headerSearch}
+                  onChange={(e) => setHeaderSearch(e.target.value)}
+                  placeholder="Search orders, name, email..."
+                  aria-label="Quick search orders"
+                  className="bg-transparent text-xs text-[#181A18] placeholder:text-[#888D87] focus:outline-none flex-1 min-w-0 pr-2"
+                />
                 <button
-                  onClick={() => setActiveTab('suppliers')}
-                  className="text-[11px] uppercase tracking-wider font-semibold text-sand-700 hover:text-charcoal-950 underline"
+                  type="submit"
+                  aria-label="Run order search"
+                  className="w-8 h-8 rounded-full bg-[#111311] text-white flex items-center justify-center hover:bg-[#2A2D2A] transition-colors shrink-0"
                 >
-                  Open Fulfillment Queue
+                  <Search className="w-3.5 h-3.5" />
                 </button>
+              </form>
+
+              <button
+                type="button"
+                onClick={() => fetchAdminData()}
+                aria-label="Refresh Data"
+                title="Refresh Data"
+                className="w-10 h-10 rounded-full bg-white text-[#181A18] border border-[#E5E8E3]/70 shadow-[0_2px_14px_rgba(0,0,0,0.03)] flex items-center justify-center hover:bg-[#F7F8F6] transition-colors"
+              >
+                <RefreshCw className="w-4 h-4 text-[#3B664A]" />
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowAlertsMenu((v) => !v)}
+                  aria-label="Notifications"
+                  aria-expanded={showAlertsMenu}
+                  className="relative w-10 h-10 rounded-full bg-white text-[#181A18] border border-[#E5E8E3]/70 shadow-[0_2px_14px_rgba(0,0,0,0.03)] flex items-center justify-center hover:bg-[#F7F8F6] transition-colors"
+                >
+                  <Bell className="w-4 h-4" />
+                  {pendingAlertsCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D94B3D] text-white text-[10px] font-bold flex items-center justify-center">
+                      {pendingAlertsCount}
+                    </span>
+                  )}
+                </button>
+
+                {showAlertsMenu && (
+                  <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl border border-[#E5E8E3] shadow-lg p-3 z-30 text-xs space-y-2">
+                    <p className="font-semibold text-[#181A18]">Attention Queue</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAlertsMenu(false);
+                        setActiveTab('returns');
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F3F5F2] flex justify-between"
+                    >
+                      <span>Pending Returns</span>
+                      <span className="font-semibold text-[#D94B3D]">{analytics.metrics.pendingReturnsCount || 0}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAlertsMenu(false);
+                        setActiveTab('inventory');
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F3F5F2] flex justify-between"
+                    >
+                      <span>Low Stock Variants</span>
+                      <span className="font-semibold text-[#8E6F3E]">{analytics.metrics.lowStockCount || analytics.lowStockVariants?.length || 0}</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {!analytics.recentOrders || analytics.recentOrders.length === 0 ? (
-                <div className="p-6 text-center bg-ivory-50 rounded-xs border border-ivory-200 text-xs text-charcoal-500">
-                  No customer orders placed yet. Complete a test checkout to observe real-time order metrics here.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-ivory-200 text-charcoal-500 uppercase tracking-wider text-[10px]">
-                        <th className="py-2.5 pr-3">Order #</th>
-                        <th className="py-2.5 px-3">Customer</th>
-                        <th className="py-2.5 px-3">Total</th>
-                        <th className="py-2.5 px-3">Payment</th>
-                        <th className="py-2.5 px-3">Fulfillment</th>
-                        <th className="py-2.5 pl-3 text-right">Tracking</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-ivory-100 text-charcoal-800">
-                      {analytics.recentOrders.map((ord: any) => (
-                        <tr key={ord._id || ord.orderNumber} className="hover:bg-ivory-50">
-                          <td className="py-3 pr-3 font-mono font-semibold text-charcoal-950">
-                            {ord.orderNumber}
-                          </td>
-                          <td className="py-3 px-3">
-                            <p className="font-medium text-charcoal-900">{ord.customerName}</p>
-                            <p className="text-[10px] text-charcoal-500">{ord.customerEmail}</p>
-                          </td>
-                          <td className="py-3 px-3 font-semibold text-charcoal-900">
-                            {formatINR(ord.total)}
-                          </td>
-                          <td className="py-3 px-3">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <Badge variant={ord.paymentStatus === 'paid' ? 'default' : 'outline'}>
-                                {ord.paymentStatus}
-                              </Badge>
-                              {ord.paymentDetails?.method === 'cod' && (
-                                <span className="text-[10px] font-mono uppercase text-sand-800 bg-sand-50 border border-sand-200 px-1.5 py-0.5 rounded-xs">
-                                  COD
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-3 px-3">
-                            <Badge variant="sand">{ord.orderStatus}</Badge>
-                          </td>
-                          <td className="py-3 pl-3 text-right font-mono text-[11px] text-charcoal-600">
-                            {ord.trackingNumber || 'Pending'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+              <Link
+                to="/"
+                className="md:hidden text-xs font-medium text-[#181A18] bg-white px-3 py-2 rounded-full border border-[#E5E8E3] flex items-center gap-1"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Storefront
+              </Link>
             </div>
-          </div>
-        )}
+          </header>
+
+          {/* Action feedback & alerts */}
+          {isReadOnly && (
+            <div className="p-3.5 bg-[#F6EFE2] border border-[#E7D9C6] text-xs text-[#4A3B23] rounded-2xl flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 shrink-0 text-[#8E6F3E] mt-0.5" />
+              <span>
+                <strong>Read-only demo.</strong> You can browse every screen, but changes are disabled and customer
+                contact details are masked.
+              </span>
+            </div>
+          )}
+
+          {actionFeedback && (
+            <div className="p-3.5 bg-[#E3F2E7] border border-[#B9DFC5] text-[#224B31] text-xs rounded-2xl flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#3B664A]" />
+              <span>{actionFeedback}</span>
+            </div>
+          )}
+
+          {isOfflineFallback && (
+            <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-2xl flex items-center justify-between gap-2">
+              <span>The dashboard figures could not be loaded. Check your connection and refresh.</span>
+              <Button variant="outline" size="sm" onClick={() => fetchAdminData()}>
+                Retry
+              </Button>
+            </div>
+          )}
+
+          {/* Tab 1: Overview & Metrics (Haven v62 Grid) */}
+          {activeTab === 'overview' && (
+            <OverviewAnalyticsGrid
+              analytics={analytics}
+              productsList={productsList}
+              returnsList={returnsList}
+              salesSeries={salesSeries}
+              salesPeriod={salesPeriod}
+              onChangeSalesPeriod={handleChangeSalesPeriod}
+              onNavigate={setActiveTab}
+            />
+          )}
 
         {/* Tab 2: Dropship Fulfillment Pipeline */}
         {activeTab === 'suppliers' && (
-          <div className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-6">
+          <div className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-6">
             <div>
-              <h3 className="font-serif text-xl font-medium text-charcoal-950">
+              <h3 className="text-lg font-semibold text-[#181A18]">
                 Agra Artisan Dropshipping Simulation Pipeline
               </h3>
               <p className="text-xs text-charcoal-500 mt-1">
@@ -762,15 +730,15 @@ export const AdminDashboardPage: React.FC = () => {
         {activeTab === 'sales' && <SalesPanel token={activeToken} />}
         {activeTab === 'settings' && <SettingsPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} />}
         {activeTab === 'customers' && <CustomersPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} />}
-        {activeTab === 'orders' && <OrdersPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} />}
+        {activeTab === 'orders' && <OrdersPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} initialSearch={ordersSearch} />}
         {activeTab === 'coupons' && <CouponsPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} />}
 
         {/* Tab 3: Footwear Catalog Management */}
         {activeTab === 'products' && (
-          <div className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-ivory-200 pb-4">
+          <div className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#ECEEEB] pb-4">
               <div>
-                <h3 className="font-serif text-xl font-medium text-charcoal-950">
+                <h3 className="text-lg font-semibold text-[#181A18]">
                   Footwear Catalog & Styles ({productsList.length})
                 </h3>
                 <p className="text-xs text-charcoal-500 mt-0.5">
@@ -960,9 +928,9 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Tab 4: Size Exchanges & Returns */}
         {activeTab === 'returns' && (
-          <div className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-6">
+          <div className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-6">
             <div>
-              <h3 className="font-serif text-xl font-medium text-charcoal-950">
+              <h3 className="text-lg font-semibold text-[#181A18]">
                 Customer Size Exchanges & Returns Center
               </h3>
               <p className="text-xs text-charcoal-500 mt-1">
@@ -1061,9 +1029,9 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Tab 5: Variant Inventory Matrix */}
         {activeTab === 'inventory' && (
-          <div className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-6">
+          <div className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-6">
             <div>
-              <h3 className="font-serif text-xl font-medium text-charcoal-950">
+              <h3 className="text-lg font-semibold text-[#181A18]">
                 Shoe Size & Color Variant Inventory Control
               </h3>
               <p className="text-xs text-charcoal-500 mt-1">
@@ -1152,7 +1120,7 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
         )}
-
+        </div>
       </div>
 
       {isCreatingProduct && (

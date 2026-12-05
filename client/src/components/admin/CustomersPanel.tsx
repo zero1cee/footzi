@@ -54,10 +54,10 @@ export const CustomersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }
   };
 
   return (
-    <div className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-ivory-200 pb-4">
+    <div className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#ECEEEB] pb-4">
         <div>
-          <h3 className="font-serif text-xl font-medium text-charcoal-950">Customers {data ? `(${data.total})` : ''}</h3>
+          <h3 className="text-lg font-semibold text-[#181A18]">Customers {data ? `(${data.total})` : ''}</h3>
           <p className="text-xs text-charcoal-500 mt-0.5">
             Everyone who has paid for an order, guests included. {data ? `${data.accounts} registered accounts in total.` : ''}
           </p>

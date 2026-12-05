@@ -59,10 +59,10 @@ export const SalesPanel: React.FC<Props> = ({ token }) => {
   );
 
   return (
-    <div className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ivory-200 pb-4">
+    <div className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#ECEEEB] pb-4">
         <div>
-          <h3 className="font-serif text-xl font-medium text-charcoal-950">Sales</h3>
+          <h3 className="text-lg font-semibold text-[#181A18]">Sales</h3>
           <p className="text-xs text-charcoal-500 mt-0.5">Money kept: what customers paid, minus refunds. Days follow Indian time.</p>
         </div>
         <div role="group" aria-label="Period" className="flex gap-1.5">

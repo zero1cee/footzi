@@ -16,12 +16,13 @@ interface Props {
   token: string;
   isReadOnly: boolean;
   onMessage: (message: string) => void;
+  initialSearch?: string;
 }
 
-export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }) => {
+export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, initialSearch = '' }) => {
   const [status, setStatus] = useState('all');
-  const [search, setSearch] = useState('');
-  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
+  const [submittedSearch, setSubmittedSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ orders: any[]; total: number; totalPages: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +43,14 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }) =
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (initialSearch !== undefined && initialSearch !== submittedSearch) {
+      setSearch(initialSearch);
+      setSubmittedSearch(initialSearch);
+      setPage(1);
+    }
+  }, [initialSearch]);
 
   const refund = async (order: any) => {
     setRefundingId(order._id);
@@ -72,10 +81,10 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }) =
   };
 
   return (
-    <div className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-ivory-200 pb-4">
+    <div className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#ECEEEB] pb-4">
         <div>
-          <h3 className="font-serif text-xl font-medium text-charcoal-950">Customer Orders {data ? `(${data.total})` : ''}</h3>
+          <h3 className="text-lg font-semibold text-[#181A18]">Customer Orders {data ? `(${data.total})` : ''}</h3>
           <p className="text-xs text-charcoal-500 mt-0.5">Search by order number, customer name or email. Open a row for the full picture.</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2">

@@ -127,10 +127,10 @@ export const CouponsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }) 
   };
 
   return (
-    <div className="bg-white p-6 sm:p-8 rounded-xs border border-ivory-200 shadow-sm space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ivory-200 pb-4">
+    <div className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#ECEEEB] pb-4">
         <div>
-          <h3 className="font-serif text-xl font-medium text-charcoal-950">Coupons ({coupons.length})</h3>
+          <h3 className="text-lg font-semibold text-[#181A18]">Coupons ({coupons.length})</h3>
           <p className="text-xs text-charcoal-500 mt-0.5">Shoppers' codes are checked by the server every time. A cancelled order gives its use back.</p>
         </div>
         <Button variant="primary" size="sm" onClick={openCreate} disabled={isReadOnly}>New coupon</Button>

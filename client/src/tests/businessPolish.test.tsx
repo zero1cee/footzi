@@ -270,4 +270,81 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     expect(optimizeImageUrl(alreadyOptimized, 600)).toBe(alreadyOptimized);
     expect(optimizeImageUrl('/images/placeholder-shoe.svg', 600)).toBe('/images/placeholder-shoe.svg');
   });
+
+  it('AdminDashboardPage renders v62 overview cards, sales chart, catalog donut, and header search', async () => {
+    useAuthStore.setState({
+      user: { id: 'admin-1', name: 'Anshul', email: 'admin@footzi.in', role: 'admin' } as any,
+      token: 'admin-jwt',
+      isAuthenticated: true,
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const jsonRes = (body: unknown) =>
+        Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+      if (url.endsWith('/api/admin/analytics')) {
+        return jsonRes({
+          metrics: {
+            totalRevenue: 42500,
+            refundedFromPaid: 0,
+            totalPaidOrders: 8,
+            totalOrdersCount: 10,
+            totalProducts: 4,
+            lowStockCount: 1,
+            activeSupplierOrders: 2,
+            totalReturnsCount: 1,
+            pendingReturnsCount: 1,
+            returnRatePercent: 12.5,
+          },
+          lowStockVariants: [
+            { _id: 'lv1', variantSku: 'FTZ-OX-UK8', availableStock: 2, size: 'UK 8', product: { name: 'Taj Oxford' } },
+          ],
+          recentOrders: [
+            {
+              _id: 'o1',
+              orderNumber: 'FTZ-AGR-771122',
+              customerName: 'Asha Rao',
+              total: 4499,
+              paymentStatus: 'paid',
+              paymentDetails: { method: 'cod' },
+              createdAt: '2026-12-05T09:00:00.000Z',
+            },
+          ],
+        });
+      }
+      if (url.includes('/api/admin/reports/sales')) {
+        return jsonRes({
+          series: [
+            { date: '2026-12-03', revenue: 4500, orders: 1 },
+            { date: '2026-12-04', revenue: 9000, orders: 2 },
+            { date: '2026-12-05', revenue: 14750, orders: 3 },
+          ],
+        });
+      }
+      if (url.endsWith('/api/admin/orders') || url.includes('/api/admin/orders?')) {
+        return jsonRes({ orders: [], total: 0, totalPages: 1 });
+      }
+      if (url.endsWith('/api/admin/supplier-orders')) return jsonRes([]);
+      if (url.endsWith('/api/admin/inventory')) return jsonRes([]);
+      if (url.endsWith('/api/admin/returns')) return jsonRes([]);
+      if (url.endsWith('/api/admin/products')) return jsonRes({ products: MOCK_PRODUCTS.slice(0, 3) });
+      return jsonRes({});
+    });
+
+    renderWithProviders(<AdminDashboardPage />);
+
+    expect(await screen.findByRole('heading', { name: /Hello, Anshul!/i })).toBeInTheDocument();
+    expect(screen.getByText('Revenue Kept')).toBeInTheDocument();
+    expect(screen.getByText('₹42,500')).toBeInTheDocument();
+    expect(screen.getByText('Report Sales')).toBeInTheDocument();
+    expect(screen.getByText('Catalog Breakdown')).toBeInTheDocument();
+    expect(screen.getByText('Last Transaction')).toBeInTheDocument();
+    expect(screen.getByText(/FTZ-AGR-771122/i)).toBeInTheDocument();
+
+    // Quick search jumps straight to Orders view with query
+    fireEvent.change(screen.getByLabelText(/quick search orders/i), { target: { value: 'FTZ-AGR-771122' } });
+    fireEvent.click(screen.getByRole('button', { name: /run order search/i }));
+    expect(await screen.findByRole('heading', { name: /Customer Orders/i })).toBeInTheDocument();
+  });
 });
