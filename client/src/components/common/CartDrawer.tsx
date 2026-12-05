@@ -32,6 +32,7 @@ export const CartDrawer: React.FC = () => {
   const dialogRef = useDialogA11y<HTMLDivElement>(isOpen, closeCart);
   // Hooks must run on every render, so this sits above the early return below
   const freeShippingThreshold = useSettingsStore((s) => s.settings.freeShippingThreshold);
+  const isV62 = useSettingsStore((s) => s.settings.storefrontTheme) !== 'classic';
 
   if (!isOpen) return null;
 
@@ -72,19 +73,23 @@ export const CartDrawer: React.FC = () => {
           aria-modal="true"
           aria-label="Shopping bag"
           tabIndex={-1}
-          className="w-screen max-w-md bg-ivory-100 flex flex-col shadow-2xl animate-fade-in border-l border-ivory-300 focus:outline-none"
+          className={`w-screen max-w-md flex flex-col shadow-2xl animate-fade-in border-l focus:outline-none ${
+            isV62
+              ? 'bg-[#ECEEEB] border-[#DFE3DC] sm:rounded-l-[28px] overflow-hidden'
+              : 'bg-ivory-100 border-ivory-300'
+          }`}
         >
           {/* Header */}
-          <div className="p-5 border-b border-ivory-300 flex items-center justify-between bg-ivory-50">
+          <div className={`p-5 border-b flex items-center justify-between ${isV62 ? 'bg-white border-[#E5E8E3]' : 'bg-ivory-50 border-ivory-300'}`}>
             <div className="flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-charcoal-800" />
-              <h2 className="font-serif text-xl font-medium tracking-wide text-charcoal-900">
+              <ShoppingBag className={`w-5 h-5 ${isV62 ? 'text-[#3B664A]' : 'text-charcoal-800'}`} />
+              <h2 className={`${isV62 ? 'font-semibold text-[#181A18]' : 'font-serif font-medium tracking-wide text-charcoal-900'} text-xl`}>
                 Shopping Bag ({items.reduce((acc, i) => acc + i.quantity, 0)})
               </h2>
             </div>
             <button
               onClick={closeCart}
-              className="p-1.5 text-charcoal-500 hover:text-charcoal-900 transition-colors"
+              className={`p-1.5 text-charcoal-500 hover:text-charcoal-900 transition-colors ${isV62 ? 'rounded-full hover:bg-[#F3F5F2]' : ''}`}
               aria-label="Close cart"
             >
               <X className="w-5 h-5" />
@@ -93,7 +98,7 @@ export const CartDrawer: React.FC = () => {
 
           {/* Free Shipping Meter */}
           {items.length > 0 && (
-            <div className="bg-ivory-200/80 px-5 py-3 border-b border-ivory-300">
+            <div className={`px-5 py-3 border-b ${isV62 ? 'bg-[#E3E7E1] border-[#DFE3DC]' : 'bg-ivory-200/80 border-ivory-300'}`}>
               <div className="text-[11px] text-charcoal-700 flex justify-between font-medium mb-1.5">
                 <span>
                   {remainingForFreeShipping === 0 ? (
@@ -107,9 +112,9 @@ export const CartDrawer: React.FC = () => {
                 </span>
                 <span className="text-charcoal-500">{progressPercent}%</span>
               </div>
-              <div className="w-full bg-ivory-300 h-1.5 rounded-full overflow-hidden">
+              <div className={`w-full h-1.5 rounded-full overflow-hidden ${isV62 ? 'bg-[#D0D6CE]' : 'bg-ivory-300'}`}>
                 <div
-                  className="bg-sand-500 h-full rounded-full transition-all duration-500"
+                  className={`h-full rounded-full transition-all duration-500 ${isV62 ? 'bg-[#3B664A]' : 'bg-sand-500'}`}
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -144,13 +149,17 @@ export const CartDrawer: React.FC = () => {
               items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex gap-4 p-3 bg-white border border-ivory-200 rounded-sm hover:border-sand-300 transition-colors"
+                  className={`flex gap-4 p-3 bg-white border transition-colors ${
+                    isV62 ? 'border-[#E5E8E3] rounded-[18px] hover:border-[#3B664A]/40' : 'border-ivory-200 rounded-sm hover:border-sand-300'
+                  }`}
                 >
                   {/* Thumbnail */}
                   <img decoding="async" loading="lazy"
                     src={optimizeImageUrl(item.image, 240)}
                     alt={item.productName}
-                    className="w-20 h-24 object-cover object-center rounded-xs bg-ivory-200"
+                    className={`w-20 h-24 object-cover object-center ${
+                      isV62 ? 'rounded-xl bg-[#F4F6F3]' : 'rounded-xs bg-ivory-200'
+                    }`}
                   />
 
                   {/* Info */}
@@ -160,7 +169,7 @@ export const CartDrawer: React.FC = () => {
                         <Link
                           to={`/product/${item.productSlug}`}
                           onClick={closeCart}
-                          className="font-serif text-sm font-medium text-charcoal-900 hover:text-sand-600 line-clamp-1"
+                          className={`${isV62 ? 'font-semibold hover:text-[#3B664A]' : 'font-serif font-medium hover:text-sand-600'} text-sm text-charcoal-900 line-clamp-1`}
                         >
                           {item.productName}
                         </Link>
@@ -292,7 +301,9 @@ export const CartDrawer: React.FC = () => {
                 <Button
                   variant="primary"
                   size="md"
-                  className="w-full flex items-center justify-center gap-2 tracking-widest text-xs"
+                  className={`w-full flex items-center justify-center gap-2 tracking-widest text-xs ${
+                    isV62 ? '!rounded-full !bg-[#111311] hover:!bg-[#3B664A]' : ''
+                  }`}
                   onClick={() => {
                     closeCart();
                     navigate('/checkout');
@@ -302,7 +313,7 @@ export const CartDrawer: React.FC = () => {
                 </Button>
 
                 <div className="flex items-center justify-center gap-1.5 text-[10px] text-charcoal-500">
-                  <ShieldCheck className="w-3.5 h-3.5 text-sand-500" />
+                  <ShieldCheck className={`w-3.5 h-3.5 ${isV62 ? 'text-[#3B664A]' : 'text-sand-500'}`} />
                   <span>Verified 256-Bit SSL Encrypted Razorpay Checkout</span>
                 </div>
               </div>

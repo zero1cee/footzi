@@ -36,6 +36,21 @@
   ::-webkit-scrollbar-thumb:hover {
     background: #C8A27C;
   }
+
+  :root[data-storefront-theme="bento"] ::-webkit-scrollbar-track,
+  :root[data-storefront-theme="dark_drop"] ::-webkit-scrollbar-track {
+    background: #ECEEEB;
+  }
+
+  :root[data-storefront-theme="bento"] ::-webkit-scrollbar-thumb,
+  :root[data-storefront-theme="dark_drop"] ::-webkit-scrollbar-thumb {
+    background: #B9C3B7;
+  }
+
+  :root[data-storefront-theme="bento"] ::-webkit-scrollbar-thumb:hover,
+  :root[data-storefront-theme="dark_drop"] ::-webkit-scrollbar-thumb:hover {
+    background: #3B664A;
+  }
 }
 
 /* Subtle architectural Agra lattice / jaali motif background pattern */
@@ -91,29 +106,51 @@
     border-color: #DFE3DC;
   }
 
-  .theme-v62 main .font-serif {
+  .theme-v62 :is(main, [role="dialog"]) :is(h1, h2, h3, h4, .font-serif) {
     font-family: var(--font-sans);
     letter-spacing: -0.02em;
   }
 
-  .theme-v62 main .bg-white.rounded-xs,
-  .theme-v62 main .bg-white.rounded-sm {
+  .theme-v62 :is(main, [role="dialog"]) .bg-sand-100 {
+    background-color: #E3F2E7;
+  }
+
+  .theme-v62 :is(main, [role="dialog"]) :is(.bg-sand-400, .bg-sand-500) {
+    background-color: #3B664A;
+  }
+
+  .theme-v62 :is(main, [role="dialog"]) :is(.text-sand-600, .text-sand-700, .text-sand-400) {
+    color: #2F6242;
+  }
+
+  .theme-v62 :is(main, [role="dialog"]) .fill-sand-400 {
+    fill: #3B664A;
+  }
+
+  .theme-v62 :is(main, [role="dialog"]) .border-sand-300 {
+    border-color: #C5DEC9;
+  }
+
+  .theme-v62 :is(main, [role="dialog"]) :is(.bg-white.rounded-xs, .bg-white.rounded-sm) {
     border-radius: 22px;
     border-color: rgba(229, 232, 227, 0.9);
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.03);
   }
 
-  .theme-v62 main button.rounded-xs,
-  .theme-v62 main a.rounded-xs {
+  .theme-v62 :is(main, [role="dialog"]) :is(button.rounded-xs, a.rounded-xs, span.rounded-xs) {
     border-radius: 9999px;
   }
 
-  .theme-v62 main input.rounded-xs,
-  .theme-v62 main select.rounded-xs,
-  .theme-v62 main textarea.rounded-xs,
-  .theme-v62 .rounded-xs input,
-  .theme-v62 .rounded-xs select {
+  .theme-v62 :is(main, [role="dialog"]) :is(input, select, textarea) {
+    accent-color: #3B664A;
+  }
+
+  .theme-v62 :is(main, [role="dialog"]) :is(input.rounded-xs, select.rounded-xs, textarea.rounded-xs, .rounded-xs input, .rounded-xs select) {
     border-radius: 12px;
+  }
+
+  .theme-v62 :is(main, [role="dialog"]) :is(input:focus, select:focus, textarea:focus) {
+    border-color: #3B664A;
   }
 
   /* Haven v62 consistency for inner buttons, pills, and inputs inside Admin Control Deck */

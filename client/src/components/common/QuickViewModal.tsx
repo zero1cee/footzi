@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Star, Check, ShoppingBag, ArrowRight, Maximize2 } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { formatINR, optimizeImageUrl } from '@/lib/utils';
 import { ShoeSize } from '@/types';
 import { Button } from '@/components/ui/Button';
@@ -54,6 +55,7 @@ export const QuickViewModal: React.FC = () => {
   }, [quickViewProduct]);
 
   const dialogRef = useDialogA11y<HTMLDivElement>(Boolean(quickViewProduct), () => setQuickViewProduct(null));
+  const isV62 = useSettingsStore((s) => s.settings.storefrontTheme) !== 'classic';
 
   if (!quickViewProduct) return null;
 
@@ -90,12 +92,16 @@ export const QuickViewModal: React.FC = () => {
         aria-modal="true"
         aria-label={`Quick view: ${quickViewProduct.name}`}
         tabIndex={-1}
-        className="relative bg-ivory-100 max-w-3xl w-full rounded-sm shadow-2xl border border-ivory-300 overflow-y-auto max-h-[90vh] z-10 animate-fade-in focus:outline-none"
+        className={`relative max-w-3xl w-full shadow-2xl border overflow-y-auto max-h-[90vh] z-10 animate-fade-in focus:outline-none ${
+          isV62 ? 'bg-[#ECEEEB] rounded-[28px] border-[#DFE3DC]' : 'bg-ivory-100 rounded-sm border-ivory-300'
+        }`}
       >
         {/* Close Button */}
         <button
           onClick={() => setQuickViewProduct(null)}
-          className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-ivory-200/90 hover:bg-ivory-300 text-charcoal-800 flex items-center justify-center transition-colors"
+          className={`absolute top-4 right-4 z-20 w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+            isV62 ? 'bg-white hover:bg-[#F3F5F2] text-[#181A18] border border-[#E5E8E3]' : 'bg-ivory-200/90 hover:bg-ivory-300 text-charcoal-800'
+          }`}
           aria-label="Close dialog"
         >
           <X className="w-4 h-4" />
@@ -103,9 +109,11 @@ export const QuickViewModal: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2">
           {/* Product Gallery */}
-          <div className="bg-ivory-200/60 p-6 flex flex-col justify-between">
+          <div className={`p-6 flex flex-col justify-between ${isV62 ? 'bg-[#F4F6F3]' : 'bg-ivory-200/60'}`}>
             <div
-              className="aspect-square max-h-[55vh] w-full rounded-xs overflow-hidden bg-white shadow-inner relative group cursor-pointer flex items-center justify-center p-4"
+              className={`aspect-square max-h-[55vh] w-full overflow-hidden bg-white shadow-inner relative group cursor-pointer flex items-center justify-center p-4 ${
+                isV62 ? 'rounded-[20px]' : 'rounded-xs'
+              }`}
               onClick={() => setLightboxOpen(true)}
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
@@ -123,10 +131,12 @@ export const QuickViewModal: React.FC = () => {
                   e.stopPropagation();
                   setLightboxOpen(true);
                 }}
-                className="absolute bottom-3 right-3 bg-charcoal-950/80 hover:bg-charcoal-900 text-ivory-100 backdrop-blur-xs px-2.5 py-1 rounded-full text-[10px] font-medium tracking-wider flex items-center gap-1 shadow-md border border-sand-500/40 transition-all cursor-pointer z-10"
+                className={`absolute bottom-3 right-3 bg-charcoal-950/80 hover:bg-charcoal-900 text-ivory-100 backdrop-blur-xs px-2.5 py-1 rounded-full text-[10px] font-medium tracking-wider flex items-center gap-1 shadow-md border transition-all cursor-pointer z-10 ${
+                  isV62 ? 'border-[#98C19F]/40' : 'border-sand-500/40'
+                }`}
                 aria-label="Inspect craftsmanship"
               >
-                <Maximize2 className="w-3 h-3 text-sand-400" />
+                <Maximize2 className={`w-3 h-3 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
                 <span>Inspect</span>
               </button>
             </div>
@@ -153,7 +163,7 @@ export const QuickViewModal: React.FC = () => {
           </div>
 
           {/* Product Details & Selection */}
-          <div className="p-6 md:p-8 flex flex-col justify-between bg-ivory-50">
+          <div className={`p-6 md:p-8 flex flex-col justify-between ${isV62 ? 'bg-white' : 'bg-ivory-50'}`}>
             <div>
               <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-sand-600 font-semibold mb-1">
                 <span>{quickViewProduct.category}</span>
