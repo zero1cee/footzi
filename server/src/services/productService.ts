@@ -114,12 +114,18 @@ export class ProductService {
     const skip = (page - 1) * limit;
 
     try {
-      const total = await Product.countDocuments(mongoQuery);
-      const rawProducts = await Product.find(mongoQuery)
+      const findQuery = Product.find(mongoQuery)
         .sort(sortOption)
         .skip(skip)
-        .limit(limit)
-        .lean();
+        .limit(limit);
+      if (!includeInactive) {
+        findQuery.select('-reviews');
+      }
+
+      const [total, rawProducts] = await Promise.all([
+        Product.countDocuments(mongoQuery),
+        findQuery.lean(),
+      ]);
 
       const products = rawProducts.map(formatProduct);
       const totalPages = Math.ceil(total / limit) || 1;

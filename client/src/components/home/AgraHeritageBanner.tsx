@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Compass, Scissors, ShieldAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import { optimizeImageUrl } from '@/lib/utils';
 
 export const AgraHeritageBanner: React.FC = () => {
   const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
@@ -34,7 +35,7 @@ export const AgraHeritageBanner: React.FC = () => {
               {/* Primary Image with Agra Arch silhouette border */}
               <div className={`${isV62 ? 'rounded-[24px]' : 'rounded-sm'} aspect-[3/4] overflow-hidden shadow-2xl border-2 border-white/60 relative`}>
                 <img decoding="async" loading="lazy"
-                  src="https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=1000&q=80"
+                  src={optimizeImageUrl('https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=1000&q=80', 800)}
                   alt="Agra Handcrafted Leather Finishing"
                   className="w-full h-full object-cover object-center"
                 />

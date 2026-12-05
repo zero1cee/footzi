@@ -1,5 +1,6 @@
 import { Request } from 'express';
 import { Product } from '../models/Product.js';
+import { cacheService } from '../utils/cache.js';
 
 /** Public origin of the site. APP_URL wins, then Render's URL, then whatever the request came in on. */
 export const publicBaseUrl = (req: Request): string =>
@@ -93,14 +94,19 @@ export const seoForPath = async (pathname: string, base: string): Promise<SeoRes
 
   const productMatch = pathname.match(/^\/product\/([a-z0-9-]+)\/?$/i);
   if (productMatch) {
-    const product = await Product.findOne({ slug: productMatch[1].toLowerCase(), isActive: true }).lean();
+    const slug = productMatch[1].toLowerCase();
+    const cacheKey = `products:seo:${base}:${slug}`;
+    const cached = cacheService.get<SeoResult>(cacheKey);
+    if (cached) return cached;
+
+    const product = await Product.findOne({ slug, isActive: true }).lean();
     if (!product) {
       return { status: 404, seo: { ...home, title: `Product not found — ${SITE_NAME}`, description: 'This style is no longer available.', noindex: true } };
     }
     const image = product.images?.[0] ? absolute(base, product.images[0]) : undefined;
     const inStock = (product.variants || []).some((v) => v.stock > 0);
     const description = trimTo(`${product.name}. ${product.description}`, 160);
-    return {
+    const result: SeoResult = {
       status: 200,
       seo: {
         title: `${product.name} — ${SITE_NAME}`,
@@ -129,6 +135,8 @@ export const seoForPath = async (pathname: string, base: string): Promise<SeoRes
         },
       },
     };
+    cacheService.set(cacheKey, result, 120);
+    return result;
   }
 
   if (PRIVATE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {

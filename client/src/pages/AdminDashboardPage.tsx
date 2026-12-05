@@ -29,7 +29,6 @@ import { Button } from '@/components/ui/Button';
 import { adminService } from '@/services/adminService';
 import { normalizeProduct } from '@/services/productService';
 import { useAuthStore } from '@/store/useAuthStore';
-import { MOCK_PRODUCTS } from '@/data/mockProducts';
 import { OrdersPanel } from '@/components/admin/OrdersPanel';
 import { CouponsPanel } from '@/components/admin/CouponsPanel';
 import { SalesPanel } from '@/components/admin/SalesPanel';
@@ -93,7 +92,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [isOfflineFallback, setIsOfflineFallback] = useState(false);
 
   // Product Management State
-  const [productsList, setProductsList] = useState<any[]>(MOCK_PRODUCTS);
+  const [productsList, setProductsList] = useState<any[]>([]);
   const [isCreatingProduct, setIsCreatingProduct] = useState(false);
   const [confirmDeleteProductId, setConfirmDeleteProductId] = useState<string | null>(null);
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
@@ -143,12 +142,17 @@ export const AdminDashboardPage: React.FC = () => {
       }
       if (catalogData && Array.isArray(catalogData.products)) {
         setProductsList(catalogData.products.map(normalizeProduct));
+      } else {
+        const { MOCK_PRODUCTS } = await import('@/data/mockProducts');
+        setProductsList((prev) => (prev.length > 0 ? prev : MOCK_PRODUCTS));
       }
       if (salesData && Array.isArray(salesData.series)) {
         setSalesSeries(salesData.series);
       }
     } catch {
       setIsOfflineFallback(true);
+      const { MOCK_PRODUCTS } = await import('@/data/mockProducts');
+      setProductsList((prev) => (prev.length > 0 ? prev : MOCK_PRODUCTS));
     } finally {
       setIsLoading(false);
     }

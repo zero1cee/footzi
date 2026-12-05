@@ -22,6 +22,19 @@ export function optimizeImageUrl(url: string | undefined, width = 800): string {
       return `${url.slice(0, idx + marker.length)}f_auto,q_auto,w_${width},c_limit/${rest}`;
     }
   }
+  if (url.startsWith('https://images.unsplash.com/')) {
+    try {
+      const parsed = new URL(url);
+      parsed.searchParams.set('w', String(width));
+      parsed.searchParams.set('fm', 'webp');
+      parsed.searchParams.set('auto', 'format');
+      parsed.searchParams.set('fit', 'crop');
+      parsed.searchParams.set('q', '80');
+      return parsed.toString();
+    } catch {
+      return url;
+    }
+  }
   return url;
 }
 

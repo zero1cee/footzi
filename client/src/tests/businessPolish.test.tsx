@@ -269,6 +269,11 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     const alreadyOptimized = 'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/v1234/shoe.png';
     expect(optimizeImageUrl(alreadyOptimized, 600)).toBe(alreadyOptimized);
     expect(optimizeImageUrl('/images/placeholder-shoe.svg', 600)).toBe('/images/placeholder-shoe.svg');
+
+    const unsplash = optimizeImageUrl('https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=1200&q=85', 800);
+    expect(unsplash).toContain('w=800');
+    expect(unsplash).toContain('fm=webp');
+    expect(unsplash).toContain('q=80');
   });
 
   it('AdminDashboardPage renders v62 overview cards, sales chart, catalog donut, and header search', async () => {

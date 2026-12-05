@@ -1,5 +1,4 @@
 import { Product, ProductReview, ShoeSize } from '@/types';
-import { MOCK_PRODUCTS } from '@/data/mockProducts';
 import { parseApiJson } from '@/lib/utils';
 
 export interface ProductQueryParams {
@@ -86,7 +85,7 @@ export const productService = {
       query.set('page', page.toString());
       query.set('limit', limit.toString());
 
-      const res = await fetch(`/api/products?${query.toString()}`, { cache: 'no-cache' });
+      const res = await fetch(`/api/products?${query.toString()}`);
       if (res.ok) {
         const data = await res.json();
         return {
@@ -98,7 +97,8 @@ export const productService = {
       // Backend not running yet or unreachable, use client dataset
     }
 
-    // Client-side fallback filter engine
+    // Client-side fallback filter engine (loaded dynamically so live visits skip downloading 33 KB)
+    const { MOCK_PRODUCTS } = await import('@/data/mockProducts');
     let list = [...MOCK_PRODUCTS];
 
     if (category && category !== 'All') {
@@ -171,7 +171,7 @@ export const productService = {
   // Get single product by slug
   async getProductBySlug(slug: string): Promise<Product | null> {
     try {
-      const res = await fetch(`/api/products/${slug}`, { cache: 'no-cache' });
+      const res = await fetch(`/api/products/${slug}`);
       if (res.ok) {
         const data = await res.json();
         return storefrontView(normalizeProduct(data));
@@ -182,6 +182,7 @@ export const productService = {
       // Backend not running, use mock
     }
 
+    const { MOCK_PRODUCTS } = await import('@/data/mockProducts');
     const mock = MOCK_PRODUCTS.find((p) => p.slug === slug);
     return mock ? normalizeProduct(mock) : null;
   },
