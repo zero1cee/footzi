@@ -10,6 +10,8 @@ import {
   RotateCcw,
   Sparkles,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ArrowRight,
   Minus,
   Plus,
@@ -103,34 +105,40 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [isHoverZooming, setIsHoverZooming] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const galleryRef = useRef<HTMLDivElement>(null);
+
+  const scrollToAngle = (index: number) => {
+    setActiveImageIndex(index);
+    const el = galleryRef.current;
+    if (el && el.clientWidth > 0 && typeof el.scrollTo === 'function') {
+      el.scrollTo({ left: index * el.clientWidth, behavior: 'smooth' });
+    }
+  };
+
+  const handleGalleryScroll = () => {
+    const el = galleryRef.current;
+    if (!el || el.clientWidth <= 0) return;
+    const nextIdx = Math.max(
+      0,
+      Math.min(product.images.length - 1, Math.round(el.scrollLeft / el.clientWidth))
+    );
+    if (nextIdx !== activeImageIndex) {
+      setActiveImageIndex(nextIdx);
+    }
+  };
+
+  useEffect(() => {
+    setActiveImageIndex(0);
+    if (galleryRef.current) {
+      galleryRef.current.scrollLeft = 0;
+    }
+  }, [product.id]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
     const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
     setZoomOrigin({ x, y });
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
-      touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    }
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartRef.current && e.changedTouches.length === 1) {
-      const deltaX = e.changedTouches[0].clientX - touchStartRef.current.x;
-      const deltaY = e.changedTouches[0].clientY - touchStartRef.current.y;
-      if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-        if (deltaX < 0 && activeImageIndex < product.images.length - 1) {
-          setActiveImageIndex((i) => i + 1);
-        } else if (deltaX > 0 && activeImageIndex > 0) {
-          setActiveImageIndex((i) => i - 1);
-        }
-      }
-    }
-    touchStartRef.current = null;
   };
   const [selectedSize, setSelectedSize] = useState<ShoeSize>(product.sizes[0] || 'UK 8');
   const [selectedColor, setSelectedColor] = useState<{ name: string; hex: string }>(
@@ -277,36 +285,55 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
         {/* Product Core Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           
-          {/* Left Column: Gallery */}
-          <div className="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
-            {/* Primary High-Res Display */}
+          {/* Left Column: Horizontal Roll-Over Gallery with Fixed Badge & Inspect Overlay */}
+          <div className="lg:col-span-6 lg:sticky lg:top-24">
             <div
-              className="w-full h-[320px] sm:h-[420px] lg:h-[min(64vh,520px)] rounded-xs overflow-hidden bg-white border border-ivory-200 shadow-sm relative group cursor-pointer flex items-center justify-center"
-              onClick={() => setLightboxOpen(true)}
+              className="w-full h-[320px] sm:h-[420px] lg:h-[min(64vh,520px)] rounded-[22px] overflow-hidden bg-white border border-ivory-200 shadow-sm relative group"
               onMouseEnter={() => setIsHoverZooming(true)}
               onMouseLeave={() => setIsHoverZooming(false)}
               onMouseMove={handleMouseMove}
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
             >
-              <img
-                decoding="async"
-                ref={(el) => el?.setAttribute("fetchpriority", "high")}
-                src={optimizeImageUrl(product.images[activeImageIndex] || product.images[0], 1200)}
-                alt={product.name}
-                style={{
-                  transformOrigin: isHoverZooming ? `${zoomOrigin.x}% ${zoomOrigin.y}%` : 'center center',
-                }}
-                className={`w-full h-full object-contain object-center p-4 sm:p-6 transition-transform duration-300 select-none ${
-                  isHoverZooming ? 'scale-[1.75]' : 'scale-100'
-                }`}
-                onError={(e) => {
-                  const target = e.currentTarget;
-                  if (!target.src.includes('placeholder-shoe.svg')) {
-                    target.src = '/images/placeholder-shoe.svg';
-                  }
-                }}
-              />
+              <div
+                ref={galleryRef}
+                onScroll={handleGalleryScroll}
+                aria-label="Horizontal scrollable shoe gallery"
+                className="flex h-full w-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth"
+              >
+                {product.images.map((img, idx) => (
+                  <div
+                    key={`${img}-${idx}`}
+                    onClick={() => {
+                      setActiveImageIndex(idx);
+                      setLightboxOpen(true);
+                    }}
+                    className="w-full h-full shrink-0 snap-start snap-always flex items-center justify-center p-4 sm:p-6 cursor-pointer"
+                  >
+                    <img
+                      decoding="async"
+                      loading={idx === 0 ? 'eager' : 'lazy'}
+                      ref={idx === 0 ? (el) => el?.setAttribute('fetchpriority', 'high') : undefined}
+                      src={optimizeImageUrl(img, 1200)}
+                      alt={`${product.name}, view ${idx + 1}`}
+                      style={{
+                        transformOrigin:
+                          isHoverZooming && activeImageIndex === idx
+                            ? `${zoomOrigin.x}% ${zoomOrigin.y}%`
+                            : 'center center',
+                      }}
+                      className={`w-full h-full object-contain object-center transition-transform duration-300 select-none ${
+                        isHoverZooming && activeImageIndex === idx ? 'scale-[1.75]' : 'scale-100'
+                      }`}
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (!target.src.includes('placeholder-shoe.svg')) {
+                          target.src = '/images/placeholder-shoe.svg';
+                        }
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+
               {product.badge && (
                 <div className="absolute top-4 left-4 z-10 pointer-events-none">
                   <Badge variant={product.badge === 'Artisan Heritage' ? 'sand' : 'default'}>
@@ -315,14 +342,64 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 </div>
               )}
 
-              {/* Mobile Perspective Counter Pill */}
+              {/* Pinned Angle Counter & Horizontal Control Strip */}
               {product.images.length > 1 && (
-                <div className="absolute bottom-4 left-4 bg-charcoal-950/75 backdrop-blur-xs text-ivory-100 px-2.5 py-1 rounded-full text-[10px] font-mono tracking-wider sm:hidden border border-white/10 z-10 pointer-events-none">
-                  {activeImageIndex + 1} / {product.images.length}
-                </div>
+                <>
+                  <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-xs text-[#181A18] border border-[#E5E8E3] px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider shadow-xs pointer-events-none z-10">
+                    {activeImageIndex + 1} / {product.images.length}
+                  </div>
+
+                  <div
+                    className={`absolute bottom-4 left-4 sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1.5 bg-white/90 backdrop-blur-xs px-2 py-1 rounded-full border border-[#E5E8E3] shadow-xs z-10 transition-opacity ${
+                      isHoverZooming ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        scrollToAngle(Math.max(0, activeImageIndex - 1));
+                      }}
+                      disabled={activeImageIndex === 0}
+                      aria-label="Previous shoe angle"
+                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    {product.images.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          scrollToAngle(idx);
+                        }}
+                        aria-label={`View angle ${idx + 1}`}
+                        aria-pressed={activeImageIndex === idx}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          activeImageIndex === idx
+                            ? 'w-5 bg-[#111311]'
+                            : 'w-1.5 bg-[#C5CBC3] hover:bg-[#3B664A]'
+                        }`}
+                      />
+                    ))}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        scrollToAngle(Math.min(product.images.length - 1, activeImageIndex + 1));
+                      }}
+                      disabled={activeImageIndex >= product.images.length - 1}
+                      aria-label="Next shoe angle"
+                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </>
               )}
 
-              {/* Inspect Button - Hidden while actively zooming on desktop to keep leather texture unobstructed */}
+              {/* Inspect Button - Fixed at bottom-right over active shoe; hidden while hover zooming */}
               <button
                 type="button"
                 onClick={(e) => {
@@ -338,32 +415,6 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 <span>Inspect</span>
               </button>
             </div>
-
-            {/* Thumbnail selector */}
-            {product.images.length > 1 && (
-              <div className="flex gap-3 overflow-x-auto pb-1">
-                {product.images.map((img, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setActiveImageIndex(idx)}
-                    aria-label={`View angle ${idx + 1}`}
-                    className={`w-16 h-16 sm:w-20 sm:h-20 rounded-xs overflow-hidden border-2 bg-white p-1 transition-all shrink-0 cursor-pointer flex items-center justify-center ${
-                      activeImageIndex === idx
-                        ? 'border-charcoal-900 shadow-sm'
-                        : 'border-ivory-300 opacity-70 hover:opacity-100'
-                    }`}
-                  >
-                    <img decoding="async" loading="lazy" src={optimizeImageUrl(img, 240)} alt={`${product.name}, view ${idx + 1}`} className="w-full h-full object-contain" onError={(e) => {
-                      const target = e.currentTarget;
-                      if (!target.src.includes('placeholder-shoe.svg')) {
-                        target.src = '/images/placeholder-shoe.svg';
-                      }
-                    }} />
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Right Column: Buying Options & Details */}
@@ -428,7 +479,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                       key={c.name}
                       onClick={() => {
                         setSelectedColor({ name: c.name, hex: c.hex });
-                        setActiveImageIndex(c.imageIndex);
+                        scrollToAngle(c.imageIndex);
                         // Keep the size if this colour comes in it; otherwise move to the first size it does come in
                         const sizesForColour = product.variants.filter((v) => v.color === c.name).map((v) => v.size);
                         if (sizesForColour.length > 0 && !sizesForColour.includes(selectedSize)) {

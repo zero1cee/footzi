@@ -109,10 +109,12 @@ describe('Phase 3 UI: Image Lightbox & Leather Craftsmanship Inspection', () => 
       </QueryClientProvider>
     );
 
-    // Find Inspect button on PDP
+    // Find Inspect button on PDP & verify horizontal roll-over angle controls
     const inspectBtn = await screen.findByRole('button', { name: /inspect craftsmanship/i });
     expect(inspectBtn).toBeInTheDocument();
     expect(inspectBtn).toHaveTextContent('Inspect');
+    fireEvent.click(screen.getByRole('button', { name: /next shoe angle/i }));
+    expect(screen.getByRole('button', { name: /view angle 2/i })).toHaveAttribute('aria-pressed', 'true');
 
     // Click to open lightbox
     act(() => {
