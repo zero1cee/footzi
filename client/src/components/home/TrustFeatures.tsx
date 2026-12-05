@@ -73,7 +73,7 @@ export const TrustFeatures: React.FC = () => {
                   ))}
                 </div>
 
-                <h3 className="font-serif text-base font-semibold text-charcoal-900 mb-2">
+                <h3 className={`${isV62 ? 'font-semibold text-[#181A18]' : 'font-serif font-semibold text-charcoal-900'} text-base mb-2`}>
                   "{review.title}"
                 </h3>
 
@@ -112,10 +112,10 @@ export const TrustFeatures: React.FC = () => {
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-5 space-y-2">
-              <span className="text-[10px] uppercase tracking-widest text-sand-400 font-semibold block">
+              <span className={`text-[10px] uppercase tracking-widest font-semibold block ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`}>
                 Atelier-to-Patron Direct Model
               </span>
-              <h3 className="font-serif text-2xl font-medium text-ivory-50">
+              <h3 className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-2xl text-ivory-50`}>
                 Direct from Agra Workshops. Zero Middlemen Markup.
               </h3>
               <p className="text-xs text-charcoal-400 font-light leading-relaxed">

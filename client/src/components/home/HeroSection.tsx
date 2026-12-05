@@ -76,8 +76,8 @@ export const HeroSection: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Bento Showcase Card with subtle v62 tilt */}
-            <div className="lg:col-span-5 bg-white rounded-[28px] p-5 sm:p-6 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] lg:rotate-[0.6deg] hover:rotate-0 transition-transform duration-300 flex flex-col justify-between gap-4 relative">
+            {/* Right Bento Showcase Card with subtle v62 tilt (shown first on mobile) */}
+            <div className="order-first lg:order-none lg:col-span-5 bg-white rounded-[28px] p-5 sm:p-6 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] lg:rotate-[0.6deg] hover:rotate-0 transition-transform duration-300 flex flex-col justify-between gap-4 relative">
               <div className="flex items-center justify-between gap-2">
                 <span className="px-3 py-1 rounded-full bg-[#F6EFE2] text-[#8E6F3E] text-[11px] font-semibold">
                   Agra Origin • Mughal Atelier
@@ -184,9 +184,9 @@ export const HeroSection: React.FC = () => {
               </div>
             </div>
 
-            <div className="lg:col-span-6">
+            <div className="order-first lg:order-none lg:col-span-6">
               <div className="bg-[#1D221D] border border-[#2C332C] rounded-[24px] p-5 space-y-4">
-                <div className="aspect-[5/4] max-h-[380px] w-full rounded-2xl bg-[#252B25] flex items-center justify-center p-5 overflow-hidden group">
+                <div className="aspect-[5/4] max-h-[380px] w-full rounded-[18px] bg-[#F4F6F3] flex items-center justify-center p-5 overflow-hidden group shadow-inner">
                   <img
                     decoding="async"
                     ref={(el) => el?.setAttribute('fetchpriority', 'high')}

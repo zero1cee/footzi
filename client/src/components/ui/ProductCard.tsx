@@ -97,7 +97,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           <Eye className="w-4 h-4" />
         </button>
 
-        {/* Desktop Quick View Button (hover slide-up) */}
+        {/* Quick View pill button */}
         <div className="hidden sm:block absolute inset-x-3 bottom-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10">
           <button
             onClick={(e) => {
@@ -105,7 +105,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               e.stopPropagation();
               setQuickViewProduct(product);
             }}
-            className="w-full py-2.5 px-3 bg-white/95 hover:bg-charcoal-900 hover:text-white backdrop-blur-md text-charcoal-900 text-[11px] font-medium tracking-widest uppercase transition-all duration-200 rounded-xs flex items-center justify-center gap-1.5 shadow-md"
+            className={`w-full py-2.5 px-3 backdrop-blur-md text-[11px] font-medium tracking-widest uppercase transition-all duration-200 flex items-center justify-center gap-1.5 shadow-md ${
+              isV62
+                ? 'bg-white/95 hover:bg-[#111311] hover:text-white text-[#181A18] rounded-full'
+                : 'bg-white/95 hover:bg-charcoal-900 hover:text-white text-charcoal-900 rounded-xs'
+            }`}
           >
             <Eye className="w-3.5 h-3.5" />
             Quick View
@@ -117,12 +121,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <div className="flex flex-col flex-1 p-4">
         {/* Category & Rating */}
         <div className="flex items-center justify-between text-xs text-charcoal-500 mb-1">
-          <span className="tracking-widest uppercase text-[10px] text-sand-600 font-semibold">
+          <span className={`tracking-widest uppercase text-[10px] font-semibold ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}>
             {product.category}
           </span>
           {product.reviewCount > 0 ? (
             <div className="flex items-center gap-1 text-[11px] text-charcoal-700">
-              <Star className="w-3 h-3 fill-sand-400 text-sand-400" />
+              <Star className={`w-3 h-3 ${isV62 ? 'fill-[#3B664A] text-[#3B664A]' : 'fill-sand-400 text-sand-400'}`} />
               <span>{product.rating}</span>
               <span className="text-charcoal-400">({product.reviewCount})</span>
             </div>
@@ -134,8 +138,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </div>
 
         {/* Product Title */}
-        <Link to={`/product/${product.slug}`} className="group-hover:text-sand-600 transition-colors duration-200">
-          <h3 className="font-serif text-lg font-medium text-charcoal-900 leading-snug line-clamp-1">
+        <Link to={`/product/${product.slug}`} className={`${isV62 ? 'group-hover:text-[#3B664A]' : 'group-hover:text-sand-600'} transition-colors duration-200`}>
+          <h3 className={isV62 ? 'text-base font-semibold text-[#181A18] leading-snug line-clamp-1' : 'font-serif text-lg font-medium text-charcoal-900 leading-snug line-clamp-1'}>
             {product.name}
           </h3>
         </Link>

@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, ShopSettings, StorefrontTheme, useSettingsStore } fro
 import { formatINR } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 
-const inputClass = 'w-full bg-white border border-ivory-300 px-3 py-2.5 rounded-xs text-xs focus:outline-none focus:border-charcoal-900 disabled:opacity-60';
+const inputClass = 'w-full bg-white border border-[#DFE3DC] px-3.5 py-2.5 rounded-xl text-xs focus:outline-none focus:border-[#111311] disabled:opacity-60';
 
 interface Form {
   freeShippingThreshold: string;
@@ -308,12 +308,12 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
             <input id="set-code" className={`${inputClass} uppercase`} maxLength={24} disabled={isReadOnly} value={form.code} onChange={(e) => set('code', e.target.value)} />
           </div>
         </div>
-        <div className="bg-charcoal-950 text-ivory-100 text-xs py-2.5 px-4 rounded-xs text-center" aria-label="Preview of the announcement bar">
+        <div className="bg-[#141714] text-ivory-100 text-xs py-2.5 px-4 rounded-2xl text-center" aria-label="Preview of the announcement bar">
           {form.enabled ? (
             <>
-              {form.label && <span className="text-sand-300 font-medium mr-1.5">{form.label}</span>}
+              {form.label && <span className="text-[#98C19F] font-medium mr-1.5">{form.label}</span>}
               {before}
-              {after !== undefined && form.code && <span className="font-semibold text-white tracking-widest bg-charcoal-800 px-1.5 py-0.5 rounded-xs">{form.code.toUpperCase()}</span>}
+              {after !== undefined && form.code && <span className="font-semibold text-white tracking-widest bg-[#24392C] px-2 py-0.5 rounded-full">{form.code.toUpperCase()}</span>}
               {after}
             </>
           ) : (
@@ -322,9 +322,15 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
         </div>
       </section>
 
-      <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-ivory-200">
-        <Button type="button" variant="outline" size="sm" disabled={isReadOnly} onClick={() => setForm(toForm(DEFAULT_SETTINGS))}>Fill in the starting values</Button>
-        <Button type="submit" variant="primary" size="sm" isLoading={saving} disabled={isReadOnly}>Save settings</Button>
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-4 border-t border-[#ECEEEB]">
+        <a
+          href="/"
+          className="text-xs font-medium text-[#3B664A] hover:text-[#181A18] underline mr-auto py-2"
+        >
+          View Live Storefront →
+        </a>
+        <Button type="button" variant="outline" size="sm" className="!rounded-full" disabled={isReadOnly} onClick={() => setForm(toForm(DEFAULT_SETTINGS))}>Fill in the starting values</Button>
+        <Button type="submit" variant="primary" size="sm" className="!rounded-full !bg-[#111311]" isLoading={saving} disabled={isReadOnly}>Save settings</Button>
       </div>
     </form>
   );

@@ -10,6 +10,7 @@ export const Navbar: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [quickSearch, setQuickSearch] = useState('');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   
   const location = useLocation();
@@ -156,11 +157,44 @@ export const Navbar: React.FC = () => {
           </nav>
 
           {/* Action Icons */}
-          <div className="flex items-center space-x-0 sm:space-x-3">
+          <div className="flex items-center space-x-0 sm:space-x-2">
+            {/* Inline Capsule Search Pill on Desktop for v62 */}
+            {isV62 && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = quickSearch.trim();
+                  if (q) {
+                    navigate(`/shop?search=${encodeURIComponent(q)}`);
+                    setQuickSearch('');
+                  } else {
+                    setSearchOpen(!searchOpen);
+                  }
+                }}
+                className="hidden md:flex items-center bg-[#F3F5F2] hover:bg-[#ECEEEB] rounded-full pl-3.5 pr-1 py-1 border border-[#E0E4DE] focus-within:border-[#3B664A] transition-colors mr-1"
+              >
+                <input
+                  type="search"
+                  value={quickSearch}
+                  onChange={(e) => setQuickSearch(e.target.value)}
+                  placeholder="Search shoes..."
+                  aria-label="Quick search footwear"
+                  className="w-24 lg:w-32 bg-transparent text-xs text-[#181A18] placeholder:text-[#6E736D] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="Submit footwear search"
+                  className="w-7 h-7 rounded-full bg-[#111311] text-white flex items-center justify-center hover:bg-[#3B664A] transition-colors shrink-0"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            )}
+
             {/* Search Toggle */}
             <button
               onClick={() => setSearchOpen(!searchOpen)}
-              className="p-3 sm:p-2.5 text-charcoal-700 hover:text-charcoal-950 transition-colors"
+              className={`${isV62 ? 'md:hidden ' : ''}p-3 sm:p-2.5 text-charcoal-700 hover:text-charcoal-950 transition-colors`}
               aria-label="Search footwear"
             >
               <Search className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -261,19 +295,23 @@ export const Navbar: React.FC = () => {
             {/* Cart Drawer Toggle */}
             <button
               onClick={toggleCart}
-              className="p-3 sm:p-2.5 text-charcoal-900 hover:text-sand-600 transition-colors relative flex items-center gap-2 group"
+              className={
+                isV62
+                  ? 'ml-1 px-3 sm:px-3.5 py-1.5 rounded-full bg-[#111311] hover:bg-[#3B664A] text-white transition-colors relative flex items-center gap-1.5 group'
+                  : 'p-3 sm:p-2.5 text-charcoal-900 hover:text-sand-600 transition-colors relative flex items-center gap-2 group'
+              }
               aria-label="Shopping Bag"
             >
-              <div className="relative">
-                <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal-900 group-hover:text-sand-600 transition-colors" />
-                {totalCartCount > 0 && (
+              <div className="relative flex items-center">
+                <ShoppingBag className={`w-4 h-4 transition-colors ${isV62 ? 'text-white' : 'sm:w-5 sm:h-5 text-charcoal-900 group-hover:text-sand-600'}`} />
+                {!isV62 && totalCartCount > 0 && (
                   <span className="absolute -top-1.5 -right-2 bg-charcoal-900 text-ivory-50 text-[10px] font-bold px-1.5 py-0.5 min-w-[18px] h-[18px] rounded-full flex items-center justify-center">
                     {totalCartCount}
                   </span>
                 )}
               </div>
-              <span className="hidden sm:inline-block text-xs uppercase tracking-widest font-medium text-charcoal-700">
-                Bag
+              <span className={isV62 ? 'text-xs font-medium text-white' : 'hidden sm:inline-block text-xs uppercase tracking-widest font-medium text-charcoal-700'}>
+                {isV62 ? `Bag${totalCartCount > 0 ? ` (${totalCartCount})` : ''}` : 'Bag'}
               </span>
             </button>
           </div>

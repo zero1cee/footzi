@@ -7,7 +7,8 @@ import { toast } from '@/store/useToastStore';
 import { SUPPORT_EMAIL } from '@/lib/utils';
 
 export const Footer: React.FC = () => {
-  const { returnWindowDays, announcement } = useSettingsStore((s) => s.settings);
+  const { returnWindowDays, announcement, storefrontTheme } = useSettingsStore((s) => s.settings);
+  const isV62 = storefrontTheme !== 'classic';
   const { user } = useAuthStore();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
@@ -22,15 +23,22 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="bg-charcoal-950 text-ivory-100 border-t border-charcoal-800">
+    <div className={isV62 ? 'bg-[#ECEEEB] pt-4' : ''}>
+    <footer
+      className={
+        isV62
+          ? 'bg-[#141714] text-ivory-100 rounded-t-[34px] overflow-hidden'
+          : 'bg-charcoal-950 text-ivory-100 border-t border-charcoal-800'
+      }
+    >
       {/* Trust Pillars Bar */}
-      <div className="border-b border-charcoal-800 py-10 bg-charcoal-900/60">
+      <div className={`border-b py-10 ${isV62 ? 'border-[#252A25] bg-[#191D19]' : 'border-charcoal-800 bg-charcoal-900/60'}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             <div className="flex items-start gap-3.5">
-              <Award className="w-6 h-6 text-sand-400 shrink-0 mt-0.5" />
+              <Award className={`w-6 h-6 shrink-0 mt-0.5 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
               <div>
-                <p className="font-serif text-base font-medium text-ivory-50">Agra Artisanal Heritage</p>
+                <p className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base text-ivory-50`}>Agra Artisanal Heritage</p>
                 <p className="text-xs text-charcoal-400 mt-1 leading-relaxed">
                   Generational shoemakers crafting each pair with architectural balance.
                 </p>
@@ -38,9 +46,9 @@ export const Footer: React.FC = () => {
             </div>
 
             <div className="flex items-start gap-3.5">
-              <Shield className="w-6 h-6 text-sand-400 shrink-0 mt-0.5" />
+              <Shield className={`w-6 h-6 shrink-0 mt-0.5 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
               <div>
-                <p className="font-serif text-base font-medium text-ivory-50">100% Genuine Leathers</p>
+                <p className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base text-ivory-50`}>100% Genuine Leathers</p>
                 <p className="text-xs text-charcoal-400 mt-1 leading-relaxed">
                   Certified full-grain, veg-tan calfskin and butter-soft Italian nappa.
                 </p>
@@ -48,9 +56,9 @@ export const Footer: React.FC = () => {
             </div>
 
             <div className="flex items-start gap-3.5">
-              <Truck className="w-6 h-6 text-sand-400 shrink-0 mt-0.5" />
+              <Truck className={`w-6 h-6 shrink-0 mt-0.5 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
               <div>
-                <p className="font-serif text-base font-medium text-ivory-50">Pan-India Express</p>
+                <p className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base text-ivory-50`}>Pan-India Express</p>
                 <p className="text-xs text-charcoal-400 mt-1 leading-relaxed">
                   Dispatched within 24 hours with live Delhivery Express courier tracking.
                 </p>
@@ -58,9 +66,9 @@ export const Footer: React.FC = () => {
             </div>
 
             <div className="flex items-start gap-3.5">
-              <RefreshCw className="w-6 h-6 text-sand-400 shrink-0 mt-0.5" />
+              <RefreshCw className={`w-6 h-6 shrink-0 mt-0.5 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
               <div>
-                <p className="font-serif text-base font-medium text-ivory-50">Hassle-Free Exchanges</p>
+                <p className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base text-ivory-50`}>Hassle-Free Exchanges</p>
                 <p className="text-xs text-charcoal-400 mt-1 leading-relaxed">
                   Complimentary {returnWindowDays}-day doorstep size replacement across all pincodes.
                 </p>
@@ -203,11 +211,19 @@ export const Footer: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email address"
-                    className="w-full bg-charcoal-900 border border-charcoal-700 px-3 py-2 text-xs text-ivory-100 placeholder:text-charcoal-500 rounded-xs focus:outline-none focus:border-sand-400"
+                    className={
+                      isV62
+                        ? 'w-full bg-[#1E231E] border border-[#2F352F] px-4 py-2.5 text-xs text-ivory-100 placeholder:text-charcoal-500 rounded-full focus:outline-none focus:border-[#98C19F]'
+                        : 'w-full bg-charcoal-900 border border-charcoal-700 px-3 py-2 text-xs text-ivory-100 placeholder:text-charcoal-500 rounded-xs focus:outline-none focus:border-sand-400'
+                    }
                   />
                   <button
                     type="submit"
-                    className="absolute right-1 top-1 bottom-1 px-3 bg-sand-400 text-charcoal-950 hover:bg-sand-500 rounded-xs flex items-center justify-center transition-colors"
+                    className={
+                      isV62
+                        ? 'absolute right-1 top-1 bottom-1 px-3.5 bg-[#98C19F] text-[#0E1A12] hover:bg-white rounded-full flex items-center justify-center transition-colors'
+                        : 'absolute right-1 top-1 bottom-1 px-3 bg-sand-400 text-charcoal-950 hover:bg-sand-500 rounded-xs flex items-center justify-center transition-colors'
+                    }
                     aria-label="Subscribe"
                   >
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -274,5 +290,6 @@ export const Footer: React.FC = () => {
         </div>
       </div>
     </footer>
+    </div>
   );
 };

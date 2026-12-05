@@ -84,7 +84,7 @@ export const CraftsmanshipStory: React.FC = () => {
                     </span>
                   </div>
 
-                  <h3 className="font-serif text-lg font-medium text-charcoal-950 mb-2">
+                  <h3 className={`${isV62 ? 'font-semibold text-[#181A18]' : 'font-serif font-medium text-charcoal-950'} text-lg mb-2`}>
                     {step.title}
                   </h3>
 

@@ -32,7 +32,7 @@ export const AgraHeritageBanner: React.FC = () => {
           <div className="lg:col-span-5 relative">
             <div className="relative mx-auto max-w-sm lg:max-w-none">
               {/* Primary Image with Agra Arch silhouette border */}
-              <div className="aspect-[3/4] rounded-sm overflow-hidden shadow-2xl border-2 border-white/60 relative">
+              <div className={`${isV62 ? 'rounded-[24px]' : 'rounded-sm'} aspect-[3/4] overflow-hidden shadow-2xl border-2 border-white/60 relative`}>
                 <img decoding="async" loading="lazy"
                   src="https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=1000&q=80"
                   alt="Agra Handcrafted Leather Finishing"
@@ -40,22 +40,22 @@ export const AgraHeritageBanner: React.FC = () => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-charcoal-950/70 via-transparent to-transparent" />
                 <div className="absolute bottom-6 left-6 right-6 text-white">
-                  <span className="text-[10px] uppercase tracking-widest text-sand-300 font-semibold block">
+                  <span className={`text-[10px] uppercase tracking-widest font-semibold block ${isV62 ? 'text-[#98C19F]' : 'text-sand-300'}`}>
                     Taj Nagari Quarter • Agra
                   </span>
-                  <p className="font-serif text-lg font-medium">Master Artisans at the Last</p>
+                  <p className={isV62 ? 'text-lg font-semibold' : 'font-serif text-lg font-medium'}>Master Artisans at the Last</p>
                 </div>
               </div>
 
               {/* Inset Decorative Geometric Arch Card */}
-              <div className="hidden sm:block absolute -top-6 -right-6 w-36 bg-white p-3 shadow-xl rounded-xs border border-ivory-300 text-center">
-                <div className="w-10 h-10 mx-auto rounded-full bg-sand-100 flex items-center justify-center text-sand-600 mb-2">
+              <div className={`hidden sm:block absolute -top-6 -right-6 w-36 bg-white p-3 shadow-xl border text-center ${isV62 ? 'rounded-2xl border-[#E5E8E3]' : 'rounded-xs border-ivory-300'}`}>
+                <div className={`w-10 h-10 mx-auto rounded-full flex items-center justify-center mb-2 ${isV62 ? 'bg-[#E3F2E7] text-[#3B664A]' : 'bg-sand-100 text-sand-600'}`}>
                   <Compass className="w-5 h-5" />
                 </div>
                 <p className="text-[10px] uppercase tracking-widest text-charcoal-500 font-semibold">
                   Precision
                 </p>
-                <p className="font-serif text-xs font-bold text-charcoal-900 mt-0.5">
+                <p className={`${isV62 ? 'font-semibold' : 'font-serif font-bold'} text-xs text-charcoal-900 mt-0.5`}>
                   1:1 Geometric Symmetry
                 </p>
               </div>
@@ -64,12 +64,12 @@ export const AgraHeritageBanner: React.FC = () => {
 
           {/* Right: Narrative Editorial */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/70 border border-sand-300 rounded-full text-[11px] font-semibold tracking-widest uppercase text-sand-700">
-              <Sparkles className="w-3.5 h-3.5 text-sand-500" />
+            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold tracking-widest uppercase ${isV62 ? 'bg-[#E3F2E7] text-[#2F6242]' : 'bg-white/70 border border-sand-300 text-sand-700'}`}>
+              <Sparkles className={`w-3.5 h-3.5 ${isV62 ? 'text-[#3B664A]' : 'text-sand-500'}`} />
               <span>Architectural Lineage</span>
             </div>
 
-            <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-medium text-charcoal-950 leading-[1.15]">
+            <h2 className={`${isV62 ? 'text-3xl sm:text-4xl lg:text-5xl font-semibold text-[#181A18] tracking-tight' : 'font-serif text-3xl sm:text-4xl lg:text-5xl font-medium text-charcoal-950'} leading-[1.12]`}>
               Agra’s 500-Year Shoemaking Soul, Reimagined for the Modern Wardrobe.
             </h2>
 
@@ -83,9 +83,9 @@ export const AgraHeritageBanner: React.FC = () => {
 
             {/* Micro Feature Pillars */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              <div className="bg-white/70 backdrop-blur-sm p-4 rounded-xs border border-ivory-300">
-                <div className="flex items-center gap-2 text-charcoal-900 font-serif font-medium text-base">
-                  <Scissors className="w-4 h-4 text-sand-600" />
+              <div className={`${isV62 ? 'bg-[#F6F7F5] border-[#E5E8E3] rounded-2xl' : 'bg-white/70 backdrop-blur-sm border-ivory-300 rounded-xs'} p-4 border`}>
+                <div className={`flex items-center gap-2 text-charcoal-900 ${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base`}>
+                  <Scissors className={`w-4 h-4 ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`} />
                   <span>Blake-Stitched Longevity</span>
                 </div>
                 <p className="text-xs text-charcoal-600 mt-1 leading-relaxed">
@@ -93,9 +93,9 @@ export const AgraHeritageBanner: React.FC = () => {
                 </p>
               </div>
 
-              <div className="bg-white/70 backdrop-blur-sm p-4 rounded-xs border border-ivory-300">
-                <div className="flex items-center gap-2 text-charcoal-900 font-serif font-medium text-base">
-                  <ShieldAlert className="w-4 h-4 text-sand-600" />
+              <div className={`${isV62 ? 'bg-[#F6F7F5] border-[#E5E8E3] rounded-2xl' : 'bg-white/70 backdrop-blur-sm border-ivory-300 rounded-xs'} p-4 border`}>
+                <div className={`flex items-center gap-2 text-charcoal-900 ${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base`}>
+                  <ShieldAlert className={`w-4 h-4 ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`} />
                   <span>Vegetable-Tanned Patina</span>
                 </div>
                 <p className="text-xs text-charcoal-600 mt-1 leading-relaxed">
@@ -106,12 +106,12 @@ export const AgraHeritageBanner: React.FC = () => {
 
             <div className="pt-4 flex flex-wrap gap-3">
               <Link to="/shop?badge=Artisan+Heritage">
-                <Button variant="primary" size="lg" className="gap-2 shadow-md">
+                <Button variant="primary" size="lg" className={`gap-2 shadow-md ${isV62 ? '!rounded-full !bg-[#111311]' : ''}`}>
                   Explore The Heritage Series <ArrowRight className="w-4 h-4" />
                 </Button>
               </Link>
               <Link to="/leather-care">
-                <Button variant="outline" size="lg">
+                <Button variant="outline" size="lg" className={isV62 ? '!rounded-full' : ''}>
                   Leather Care Rituals
                 </Button>
               </Link>

@@ -349,7 +349,7 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="bg-white min-h-screen py-4 px-2 sm:px-5 lg:px-8">
+    <div className="theme-v62-admin bg-white min-h-screen py-4 px-2 sm:px-5 lg:px-8">
       <div className="max-w-[1380px] mx-auto bg-[#ECEEEB] rounded-[28px] sm:rounded-[34px] p-4 sm:p-7 flex flex-col md:flex-row gap-5 sm:gap-7 shadow-[0_8px_40px_rgba(0,0,0,0.04)]">
         {/* Left Floating Capsule Icon Rail (Haven v62) */}
         <aside className="md:w-[68px] shrink-0 flex flex-row md:flex-col items-center justify-between gap-3">

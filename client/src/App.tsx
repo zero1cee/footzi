@@ -61,6 +61,16 @@ const RouteTracker: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
+
+  useEffect(() => {
+    const isV62 = storefrontTheme !== 'classic';
+    document.documentElement.dataset.storefrontTheme = storefrontTheme;
+    document.body.style.backgroundColor = isV62 ? '#ECEEEB' : '#FAF8F5';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isV62 ? '#ECEEEB' : '#FAF8F5');
+  }, [storefrontTheme]);
+
   useEffect(() => {
     void useSettingsStore.getState().load();
     useAuthStore.getState().checkAuth().then(() => {

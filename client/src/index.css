@@ -60,7 +60,7 @@
   clip-path: ellipse(100% 90% at 50% 0%);
 }
 
-/* Respect the visitor's system setting: no sliding, fading or smooth scrolling when they ask for less motion */
+  /* Respect the visitor's system setting: no sliding, fading or smooth scrolling when they ask for less motion */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -69,5 +69,64 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Haven v62 global theme harmony across inner storefront pages (/shop, product detail, checkout, account, cart drawer) */
+@media screen {
+  .theme-v62 .bg-ivory-100 {
+    background-color: #ECEEEB;
+  }
+
+  .theme-v62 .bg-ivory-50 {
+    background-color: #F6F7F5;
+  }
+
+  .theme-v62 .bg-ivory-200 {
+    background-color: #E3E7E1;
+  }
+
+  .theme-v62 .border-ivory-200,
+  .theme-v62 .border-ivory-300 {
+    border-color: #DFE3DC;
+  }
+
+  .theme-v62 main .font-serif {
+    font-family: var(--font-sans);
+    letter-spacing: -0.02em;
+  }
+
+  .theme-v62 main .bg-white.rounded-xs,
+  .theme-v62 main .bg-white.rounded-sm {
+    border-radius: 22px;
+    border-color: rgba(229, 232, 227, 0.9);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.03);
+  }
+
+  .theme-v62 main button.rounded-xs,
+  .theme-v62 main a.rounded-xs {
+    border-radius: 9999px;
+  }
+
+  .theme-v62 main input.rounded-xs,
+  .theme-v62 main select.rounded-xs,
+  .theme-v62 main textarea.rounded-xs,
+  .theme-v62 .rounded-xs input,
+  .theme-v62 .rounded-xs select {
+    border-radius: 12px;
+  }
+
+  /* Haven v62 consistency for inner buttons, pills, and inputs inside Admin Control Deck */
+  .theme-v62-admin button.rounded-xs,
+  .theme-v62-admin a.rounded-xs,
+  .theme-v62-admin span.rounded-xs {
+    border-radius: 9999px;
+  }
+
+  .theme-v62-admin input.rounded-xs,
+  .theme-v62-admin select.rounded-xs,
+  .theme-v62-admin textarea.rounded-xs {
+    border-radius: 12px;
+    border-color: #DFE3DC;
   }
 }

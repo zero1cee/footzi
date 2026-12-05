@@ -8,6 +8,7 @@ import { SettingsPanel } from '../components/admin/SettingsPanel';
 import { PincodeEstimator } from '../components/ui/PincodeEstimator';
 import { CheckoutPage } from '../pages/CheckoutPage';
 import { HeroSection } from '../components/home/HeroSection';
+import { MainLayout } from '../layouts/MainLayout';
 import { DEFAULT_SETTINGS, useSettingsStore } from '../store/useSettingsStore';
 import { useCartStore } from '../store/useCartStore';
 import { MOCK_PRODUCTS } from '../data/mockProducts';
@@ -190,6 +191,7 @@ describe('shop settings on the storefront and in the admin', () => {
       const darkDropRadio = screen.getByRole('radio', { name: /design 3 · dark hero drop/i });
       expect(bentoRadio).toHaveAttribute('aria-checked', 'true');
       expect(darkDropRadio).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByRole('link', { name: /view live storefront/i })).toHaveAttribute('href', '/');
 
       fireEvent.click(darkDropRadio);
       expect(darkDropRadio).toHaveAttribute('aria-checked', 'true');
@@ -220,6 +222,27 @@ describe('shop settings on the storefront and in the admin', () => {
         </QueryClientProvider>
       );
       expect(screen.getByRole('heading', { name: /the architectural shoe/i })).toBeInTheDocument();
+
+      // MainLayout applies theme-v62 in bento/dark_drop and omits it in classic
+      const { container, rerender: rerenderLayout } = render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <MainLayout />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      expect(container.querySelector('.theme-v62')).toBeInTheDocument();
+      expect(screen.getByLabelText(/quick search footwear/i)).toBeInTheDocument();
+
+      useSettingsStore.setState({ settings: { ...stored, storefrontTheme: 'classic' } });
+      rerenderLayout(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <MainLayout />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      expect(container.querySelector('.theme-v62')).not.toBeInTheDocument();
     });
 
     it('says so when the settings cannot be loaded', async () => {

@@ -6,6 +6,7 @@ import { Footer } from '@/components/common/Footer';
 import { Toast } from '@/components/common/Toast';
 import { RouteErrorBoundary } from '@/components/common/RouteErrorBoundary';
 import { useCartStore } from '@/store/useCartStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 
 const CartDrawer = lazy(() =>
   import('@/components/common/CartDrawer').then((m) => ({ default: m.CartDrawer }))
@@ -18,6 +19,8 @@ export const MainLayout: React.FC = () => {
   const { pathname } = useLocation();
   const isCartOpen = useCartStore((s) => s.isOpen);
   const hasQuickView = useCartStore((s) => Boolean(s.quickViewProduct));
+  const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
+  const isV62 = storefrontTheme !== 'classic';
 
   // Scroll to top on route change
   const mainRef = useRef<HTMLElement>(null);
@@ -35,7 +38,11 @@ export const MainLayout: React.FC = () => {
   }, [pathname]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-ivory-100 text-charcoal-900 selection:bg-sand-300 selection:text-charcoal-950 font-sans">
+    <div
+      className={`min-h-screen flex flex-col selection:bg-sand-300 selection:text-charcoal-950 font-sans ${
+        isV62 ? 'theme-v62 bg-[#ECEEEB] text-[#181A18]' : 'bg-ivory-100 text-charcoal-900'
+      }`}
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:bg-charcoal-900 focus:text-ivory-50 focus:px-4 focus:py-2 focus:text-xs focus:uppercase focus:tracking-widest"
