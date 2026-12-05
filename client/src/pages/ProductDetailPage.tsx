@@ -342,61 +342,11 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 </div>
               )}
 
-              {/* Pinned Angle Counter & Horizontal Control Strip */}
+              {/* Pinned Angle Counter */}
               {product.images.length > 1 && (
-                <>
-                  <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-xs text-[#181A18] border border-[#E5E8E3] px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider shadow-xs pointer-events-none z-10">
-                    {activeImageIndex + 1} / {product.images.length}
-                  </div>
-
-                  <div
-                    className={`absolute bottom-4 left-4 sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1.5 bg-white/90 backdrop-blur-xs px-2 py-1 rounded-full border border-[#E5E8E3] shadow-xs z-10 transition-opacity ${
-                      isHoverZooming ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        scrollToAngle(Math.max(0, activeImageIndex - 1));
-                      }}
-                      disabled={activeImageIndex === 0}
-                      aria-label="Previous shoe angle"
-                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
-                    {product.images.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          scrollToAngle(idx);
-                        }}
-                        aria-label={`View angle ${idx + 1}`}
-                        aria-pressed={activeImageIndex === idx}
-                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                          activeImageIndex === idx
-                            ? 'w-5 bg-[#111311]'
-                            : 'w-1.5 bg-[#C5CBC3] hover:bg-[#3B664A]'
-                        }`}
-                      />
-                    ))}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        scrollToAngle(Math.min(product.images.length - 1, activeImageIndex + 1));
-                      }}
-                      disabled={activeImageIndex >= product.images.length - 1}
-                      aria-label="Next shoe angle"
-                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </>
+                <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-xs text-[#181A18] border border-[#E5E8E3] px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider shadow-xs pointer-events-none z-10">
+                  {activeImageIndex + 1} / {product.images.length}
+                </div>
               )}
 
               {/* Inspect Button - Fixed at bottom-right over active shoe; hidden while hover zooming */}
@@ -415,6 +365,48 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 <span>Inspect</span>
               </button>
             </div>
+
+            {/* Horizontal Angle Control Bar below the image */}
+            {product.images.length > 1 && (
+              <div className="mt-3 flex items-center justify-center">
+                <div className="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-[#E5E8E3] shadow-xs">
+                  <button
+                    type="button"
+                    onClick={() => scrollToAngle(Math.max(0, activeImageIndex - 1))}
+                    disabled={activeImageIndex === 0}
+                    aria-label="Previous shoe angle"
+                    className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {product.images.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => scrollToAngle(idx)}
+                        aria-label={`View angle ${idx + 1}`}
+                        aria-pressed={activeImageIndex === idx}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          activeImageIndex === idx
+                            ? 'w-5 bg-[#111311]'
+                            : 'w-1.5 bg-[#C5CBC3] hover:bg-[#3B664A]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => scrollToAngle(Math.min(product.images.length - 1, activeImageIndex + 1))}
+                    disabled={activeImageIndex >= product.images.length - 1}
+                    aria-label="Next shoe angle"
+                    className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Column: Buying Options & Details */}
