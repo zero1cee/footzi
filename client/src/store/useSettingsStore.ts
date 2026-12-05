@@ -40,15 +40,42 @@ const valid = (s: any): s is ShopSettings =>
   s.announcement &&
   typeof s.announcement.message === 'string';
 
+export const THEME_STORAGE_KEY = 'footzi_storefront_theme';
+
+const isStorefrontTheme = (val: unknown): val is StorefrontTheme =>
+  val === 'bento' || val === 'dark_drop' || val === 'classic';
+
+const readCachedTheme = (): StorefrontTheme | undefined => {
+  try {
+    const cached = typeof window !== 'undefined' ? window.localStorage.getItem(THEME_STORAGE_KEY) : null;
+    return isStorefrontTheme(cached) ? cached : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export const writeCachedTheme = (theme: StorefrontTheme): void => {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Ignore storage errors (private mode / blocked storage)
+  }
+};
+
 export const useSettingsStore = create<SettingsState>()((set) => ({
-  settings: DEFAULT_SETTINGS,
+  settings: {
+    ...DEFAULT_SETTINGS,
+    storefrontTheme: readCachedTheme() ?? DEFAULT_SETTINGS.storefrontTheme,
+  },
   load: async () => {
     try {
       const res = await fetch('/api/settings');
       if (!res.ok) return;
       const body = await res.json();
       if (valid(body)) {
-        set({ settings: { ...DEFAULT_SETTINGS, ...body, storefrontTheme: body.storefrontTheme || DEFAULT_SETTINGS.storefrontTheme } });
+        const storefrontTheme = body.storefrontTheme || DEFAULT_SETTINGS.storefrontTheme;
+        writeCachedTheme(storefrontTheme);
+        set({ settings: { ...DEFAULT_SETTINGS, ...body, storefrontTheme } });
       }
     } catch {
       // Offline or the server is down: keep what we have

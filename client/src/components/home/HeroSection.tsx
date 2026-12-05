@@ -1,10 +1,155 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useProducts } from '@/hooks/useProducts';
 import { formatINR, optimizeImageUrl } from '@/lib/utils';
+import type { Product } from '@/types';
+
+const FALLBACK_HERO_IMG =
+  'https://images.unsplash.com/photo-1614252235316-8c857d38b5f4?auto=format&fit=crop&w=1200&q=85';
+
+interface ShowcaseProps {
+  variant: 'bento' | 'dark_drop';
+  shoes: Product[];
+}
+
+const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const dark = variant === 'dark_drop';
+  const activeShoe = shoes[activeIdx] ?? shoes[0];
+  const heroImage = activeShoe?.images?.[0] || FALLBACK_HERO_IMG;
+  const altShoe = shoes.length > 1 ? shoes[(activeIdx + 1) % shoes.length] : undefined;
+
+  return (
+    <div
+      className={
+        dark
+          ? 'bg-[#1D221D] border border-[#2C332C] rounded-[24px] p-5 space-y-4'
+          : 'bg-white rounded-[28px] p-5 sm:p-6 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] lg:rotate-[0.6deg] hover:rotate-0 transition-transform duration-300 flex flex-col justify-between gap-4 relative h-full'
+      }
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={
+            dark
+              ? 'px-3 py-1 rounded-full bg-[#24392C] text-[#98C19F] text-[11px] font-semibold'
+              : 'px-3 py-1 rounded-full bg-[#F6EFE2] text-[#8E6F3E] text-[11px] font-semibold'
+          }
+        >
+          Agra Origin • Mughal Atelier
+        </span>
+        {activeShoe && (
+          <span
+            className={
+              dark
+                ? 'px-3 py-1 rounded-full bg-[#141714] border border-[#2C332C] text-[#98C19F] text-xs font-semibold'
+                : 'px-3 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-xs font-semibold'
+            }
+          >
+            {formatINR(activeShoe.price)}
+          </span>
+        )}
+      </div>
+
+      <div
+        className={`${
+          dark ? 'aspect-[5/4] max-h-[360px] rounded-[18px]' : 'aspect-[4/3] rounded-[20px]'
+        } w-full bg-[radial-gradient(circle_at_center,#FFFFFF_0%,#EEF1EC_100%)] flex items-center justify-center p-5 overflow-hidden group shadow-inner relative`}
+      >
+        <img
+          decoding="async"
+          ref={(el) => el?.setAttribute('fetchpriority', 'high')}
+          src={optimizeImageUrl(heroImage, 960)}
+          alt={activeShoe?.name || 'Footzi Handcrafted Agra Footwear'}
+          className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-700"
+        />
+        {shoes.length > 1 && (
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-white/85 backdrop-blur-xs px-2.5 py-1 rounded-full border border-[#DFE3DC]">
+            {shoes.map((shoe, idx) => (
+              <button
+                key={shoe.id}
+                type="button"
+                onClick={() => setActiveIdx(idx)}
+                aria-label={`Preview ${shoe.name}`}
+                aria-pressed={idx === activeIdx}
+                className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                  idx === activeIdx ? 'w-5 bg-[#111311]' : 'w-1.5 bg-[#B8BEB6] hover:bg-[#6E736D]'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {activeShoe && (
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <div className="min-w-0">
+            <span
+              className={`text-[10px] uppercase tracking-wider font-semibold block ${
+                dark ? 'text-[#98C19F]' : 'text-[#3B664A]'
+              }`}
+            >
+              Featured Masterpiece
+            </span>
+            <p className={`text-base font-semibold truncate ${dark ? 'text-white' : 'text-[#181A18]'}`}>
+              {activeShoe.name}
+            </p>
+            <p className={`text-xs truncate ${dark ? 'text-[#A9AEA8]' : 'text-[#6E736D]'}`}>
+              {activeShoe.material}
+              {dark ? ` • ${formatINR(activeShoe.price)}` : ''}
+            </p>
+          </div>
+          <Link
+            to={`/product/${activeShoe.slug}`}
+            className={
+              dark
+                ? 'w-10 h-10 rounded-full bg-[#98C19F] text-[#0E1A12] hover:bg-white flex items-center justify-center transition-colors shrink-0'
+                : 'w-10 h-10 rounded-full bg-[#111311] text-white hover:bg-[#3B664A] flex items-center justify-center transition-colors shrink-0'
+            }
+            aria-label={`View ${activeShoe.name}`}
+          >
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      )}
+
+      {altShoe && (
+        <button
+          type="button"
+          onClick={() => setActiveIdx((activeIdx + 1) % shoes.length)}
+          className={
+            dark
+              ? 'w-full flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#141714] border border-[#2C332C] hover:border-[#98C19F]/60 transition-colors text-xs text-left cursor-pointer'
+              : 'w-full mt-1 flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-[#F6F7F5] hover:bg-[#ECEEEB] transition-colors border border-[#E5E8E3] text-left cursor-pointer'
+          }
+          aria-label={`Switch hero spotlight to ${altShoe.name}`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              decoding="async"
+              loading="lazy"
+              src={optimizeImageUrl(
+                altShoe.images?.[0] ||
+                  'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=400&q=80',
+                240
+              )}
+              alt={altShoe.name}
+              className={`w-9 h-9 rounded-xl object-contain p-1 shrink-0 ${dark ? 'bg-[#F4F6F3]' : 'bg-white'}`}
+            />
+            <span className={`text-xs font-medium truncate ${dark ? 'text-[#E4E7E3]' : 'text-[#181A18]'}`}>
+              {altShoe.name}
+            </span>
+          </div>
+          <span className={`text-xs font-semibold shrink-0 ${dark ? 'text-[#98C19F]' : 'text-[#2F6242]'}`}>
+            {formatINR(altShoe.price)}
+          </span>
+        </button>
+      )}
+    </div>
+  );
+};
 
 export const HeroSection: React.FC = () => {
   const { freeShippingThreshold, returnWindowDays, storefrontTheme } = useSettingsStore((s) => s.settings);
@@ -17,10 +162,9 @@ export const HeroSection: React.FC = () => {
     activeProducts.find((p) => p.slug === 'monolith-minimalist-court-sneaker' && p.id !== featuredShoe?.id) ||
     activeProducts.find((p) => p.category === 'Sneakers' && p.id !== featuredShoe?.id) ||
     activeProducts.find((p) => p.id !== featuredShoe?.id);
+  const spotlightShoes = [featuredShoe, secondaryShoe].filter((p): p is Product => Boolean(p));
 
-  const heroImage =
-    featuredShoe?.images?.[0] ||
-    'https://images.unsplash.com/photo-1614252235316-8c857d38b5f4?auto=format&fit=crop&w=1200&q=85';
+  const heroImage = featuredShoe?.images?.[0] || FALLBACK_HERO_IMG;
 
   // Design 1: Bento Atelier (Storefront Twin of v62)
   if (storefrontTheme === 'bento') {
@@ -77,68 +221,8 @@ export const HeroSection: React.FC = () => {
             </div>
 
             {/* Right Bento Showcase Card with subtle v62 tilt (shown first on mobile) */}
-            <div className="order-first lg:order-none lg:col-span-5 bg-white rounded-[28px] p-5 sm:p-6 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] lg:rotate-[0.6deg] hover:rotate-0 transition-transform duration-300 flex flex-col justify-between gap-4 relative">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full bg-[#F6EFE2] text-[#8E6F3E] text-[11px] font-semibold">
-                  Agra Origin • Mughal Atelier
-                </span>
-                {featuredShoe && (
-                  <span className="px-3 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-xs font-semibold">
-                    {formatINR(featuredShoe.price)}
-                  </span>
-                )}
-              </div>
-
-              <div className="aspect-[4/3] w-full rounded-[20px] bg-[#F4F6F3] flex items-center justify-center p-5 overflow-hidden group">
-                <img
-                  decoding="async"
-                  ref={(el) => el?.setAttribute('fetchpriority', 'high')}
-                  src={optimizeImageUrl(heroImage, 960)}
-                  alt={featuredShoe?.name || 'Footzi Handcrafted Agra Footwear'}
-                  className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-700"
-                />
-              </div>
-
-              {featuredShoe && (
-                <div className="flex items-center justify-between gap-3 pt-1">
-                  <div className="min-w-0">
-                    <span className="text-[10px] uppercase tracking-wider text-[#3B664A] font-semibold block">
-                      Featured Masterpiece
-                    </span>
-                    <p className="text-base font-semibold text-[#181A18] truncate">{featuredShoe.name}</p>
-                    <p className="text-xs text-[#6E736D] truncate">{featuredShoe.material}</p>
-                  </div>
-                  <Link
-                    to={`/product/${featuredShoe.slug}`}
-                    className="w-10 h-10 rounded-full bg-[#111311] text-white hover:bg-[#3B664A] flex items-center justify-center transition-colors shrink-0"
-                    aria-label={`View ${featuredShoe.name}`}
-                  >
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              )}
-
-              {secondaryShoe && (
-                <Link
-                  to={`/product/${secondaryShoe.slug}`}
-                  className="mt-1 flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-[#F6F7F5] hover:bg-[#ECEEEB] transition-colors border border-[#E5E8E3]"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <img
-                      decoding="async"
-                      loading="lazy"
-                      src={optimizeImageUrl(
-                        secondaryShoe.images?.[0] || 'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=400&q=80',
-                        240
-                      )}
-                      alt={secondaryShoe.name}
-                      className="w-10 h-10 rounded-xl object-contain bg-white p-1 shrink-0"
-                    />
-                    <span className="text-xs font-medium text-[#181A18] truncate">{secondaryShoe.name}</span>
-                  </div>
-                  <span className="text-xs font-semibold text-[#2F6242] shrink-0">{formatINR(secondaryShoe.price)}</span>
-                </Link>
-              )}
+            <div className="order-first lg:order-none lg:col-span-5">
+              <V62HeroShowcaseCard variant="bento" shoes={spotlightShoes} />
             </div>
           </div>
         </div>
@@ -185,48 +269,7 @@ export const HeroSection: React.FC = () => {
             </div>
 
             <div className="order-first lg:order-none lg:col-span-6">
-              <div className="bg-[#1D221D] border border-[#2C332C] rounded-[24px] p-5 space-y-4">
-                <div className="aspect-[5/4] max-h-[380px] w-full rounded-[18px] bg-[#F4F6F3] flex items-center justify-center p-5 overflow-hidden group shadow-inner">
-                  <img
-                    decoding="async"
-                    ref={(el) => el?.setAttribute('fetchpriority', 'high')}
-                    src={optimizeImageUrl(heroImage, 960)}
-                    alt={featuredShoe?.name || 'Footzi Handcrafted Agra Footwear'}
-                    className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-700"
-                  />
-                </div>
-
-                {featuredShoe && (
-                  <div className="flex items-center justify-between gap-3 pt-1">
-                    <div className="min-w-0">
-                      <span className="text-[10px] uppercase tracking-wider text-[#98C19F] font-semibold block">
-                        Featured Masterpiece
-                      </span>
-                      <p className="text-base font-semibold text-white truncate">{featuredShoe.name}</p>
-                      <p className="text-xs text-[#A9AEA8] truncate">
-                        {featuredShoe.material} • {formatINR(featuredShoe.price)}
-                      </p>
-                    </div>
-                    <Link
-                      to={`/product/${featuredShoe.slug}`}
-                      className="w-10 h-10 rounded-full bg-[#98C19F] text-[#0E1A12] hover:bg-white flex items-center justify-center transition-colors shrink-0"
-                      aria-label={`View ${featuredShoe.name}`}
-                    >
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                  </div>
-                )}
-
-                {secondaryShoe && (
-                  <Link
-                    to={`/product/${secondaryShoe.slug}`}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#141714] border border-[#2C332C] hover:border-[#98C19F]/60 transition-colors text-xs"
-                  >
-                    <span className="text-[#E4E7E3] truncate">{secondaryShoe.name}</span>
-                    <span className="text-[#98C19F] font-semibold shrink-0">{formatINR(secondaryShoe.price)}</span>
-                  </Link>
-                )}
-              </div>
+              <V62HeroShowcaseCard variant="dark_drop" shoes={spotlightShoes} />
             </div>
           </div>
 

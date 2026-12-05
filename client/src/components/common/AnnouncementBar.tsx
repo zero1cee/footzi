@@ -21,11 +21,11 @@ export const AnnouncementBar: React.FC = () => {
 
   return (
     <div
-      className={
+      className={`${
         isV62
           ? 'bg-[#141714] text-[#F1F3EF] text-[11px] py-2 px-4'
           : 'bg-charcoal-950 text-ivory-100 text-[11px] py-2 px-4 border-b border-charcoal-800'
-      }
+      }${!announcement.enabled ? ' hidden md:block' : ''}`}
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between">
         <div className={`hidden md:flex items-center gap-4 ${isV62 ? 'text-[#A9AEA8]' : 'text-charcoal-400'}`}>
@@ -40,7 +40,7 @@ export const AnnouncementBar: React.FC = () => {
           </span>
         </div>
 
-        <div className="flex-1 md:flex-initial text-center text-xs tracking-wider font-light">
+        <div className="flex-1 md:flex-initial text-center text-xs tracking-wider font-light leading-snug">
           {announcement.enabled && (
             <>
               {announcement.label && (

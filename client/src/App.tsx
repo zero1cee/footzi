@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useCartStore } from '@/store/useCartStore';
-import { useSettingsStore } from '@/store/useSettingsStore';
+import { useSettingsStore, writeCachedTheme } from '@/store/useSettingsStore';
 import { MainLayout } from '@/layouts/MainLayout';
 import { HomePage } from '@/pages/HomePage';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
@@ -65,10 +65,13 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const isV62 = storefrontTheme !== 'classic';
+    const canvas = isV62 ? '#ECEEEB' : '#FAF8F5';
+    writeCachedTheme(storefrontTheme);
     document.documentElement.dataset.storefrontTheme = storefrontTheme;
-    document.body.style.backgroundColor = isV62 ? '#ECEEEB' : '#FAF8F5';
+    document.documentElement.style.backgroundColor = canvas;
+    document.body.style.backgroundColor = canvas;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', isV62 ? '#ECEEEB' : '#FAF8F5');
+    if (meta) meta.setAttribute('content', canvas);
   }, [storefrontTheme]);
 
   useEffect(() => {

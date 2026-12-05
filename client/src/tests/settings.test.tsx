@@ -9,7 +9,7 @@ import { PincodeEstimator } from '../components/ui/PincodeEstimator';
 import { CheckoutPage } from '../pages/CheckoutPage';
 import { HeroSection } from '../components/home/HeroSection';
 import { MainLayout } from '../layouts/MainLayout';
-import { DEFAULT_SETTINGS, useSettingsStore } from '../store/useSettingsStore';
+import { DEFAULT_SETTINGS, THEME_STORAGE_KEY, useSettingsStore } from '../store/useSettingsStore';
 import { useCartStore } from '../store/useCartStore';
 import { MOCK_PRODUCTS } from '../data/mockProducts';
 
@@ -23,6 +23,7 @@ describe('shop settings on the storefront and in the admin', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
+    localStorage.clear();
     useSettingsStore.setState({ settings: DEFAULT_SETTINGS });
     useCartStore.setState({ items: [], couponCode: null, coupon: null });
   });
@@ -222,6 +223,25 @@ describe('shop settings on the storefront and in the admin', () => {
         </QueryClientProvider>
       );
       expect(screen.getByRole('heading', { name: /the architectural shoe/i })).toBeInTheDocument();
+
+      // Store caches loaded theme in localStorage to prevent first-paint flashes
+      fetchMock.mockResolvedValueOnce(ok({ ...DEFAULT_SETTINGS, storefrontTheme: 'dark_drop' }));
+      await useSettingsStore.getState().load();
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark_drop');
+
+      // Hero spotlight switcher toggles between featured shoes
+      fetchMock.mockResolvedValueOnce(ok({ products: MOCK_PRODUCTS.slice(0, 2) }));
+      const qcHero = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qcHero}>
+          <MemoryRouter>
+            <HeroSection />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      const switchBtn = await screen.findByRole('button', { name: /switch hero spotlight to/i });
+      fireEvent.click(switchBtn);
+      expect(screen.getAllByRole('button', { pressed: true }).length).toBeGreaterThan(0);
 
       // MainLayout applies theme-v62 in bento/dark_drop and omits it in classic
       const { container, rerender: rerenderLayout } = render(
