@@ -711,9 +711,12 @@ const seed = async () => {
   console.log('[Seed] Seeding default Demo Accounts...');
   const salt = await bcrypt.genSalt(10);
   const passwordHash = await bcrypt.hash('Footzi@2026', salt);
-  // The demo password is public (README, 1-click login). Set SEED_ADMIN_PASSWORD on a
-  // real deployment to give the admin account a private password instead.
+  // The demo password is public (README, 1-click login). Refuse to seed a full-privilege admin
+  // with that public password in production unless SEED_ADMIN_PASSWORD is explicitly provided.
   const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (process.env.NODE_ENV === 'production' && !adminPassword) {
+    throw new Error('Refusing to seed full admin@footzi.in with public demo password in production. Set SEED_ADMIN_PASSWORD.');
+  }
   const adminPasswordHash = adminPassword ? await bcrypt.hash(adminPassword, salt) : passwordHash;
 
   await User.create([

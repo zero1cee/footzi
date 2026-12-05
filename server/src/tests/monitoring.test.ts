@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { createApp } from '../app.js';
 import { connectDB } from '../config/db.js';
 import { errorHandler } from '../middleware/errorHandler.js';
+import { findEnvProblems } from '../config/env.js';
 
 const app = createApp();
 
@@ -148,6 +149,24 @@ describe('monitoring and safe failures', () => {
       expect(lines).toHaveLength(1);
       expect(lines[0].message).toHaveLength(500);
       expect(lines[0].stack).toHaveLength(2000);
+    });
+  });
+
+  describe('production secret validation', () => {
+    it('rejects missing or public repository placeholder JWT and ORDER_LINK secrets', () => {
+      const problems = findEnvProblems({
+        MONGODB_URI: 'mongodb://localhost:27017/footzi',
+        JWT_SECRET: 'footzi_taj_crafts_production_jwt_secret_2026',
+        ORDER_LINK_SECRET: 'footzi_order_link_secret_2026',
+      } as any);
+      expect(problems).toHaveLength(2);
+
+      const clean = findEnvProblems({
+        MONGODB_URI: 'mongodb://localhost:27017/footzi',
+        JWT_SECRET: 'a'.repeat(48),
+        ORDER_LINK_SECRET: 'b'.repeat(48),
+      } as any);
+      expect(clean).toHaveLength(0);
     });
   });
 });

@@ -1,24 +1,42 @@
 const DEV_JWT_SECRET = 'footzi_super_secret_jwt_key_development_only_change_in_prod';
+const INSECURE_PUBLIC_SECRETS = new Set([
+  DEV_JWT_SECRET,
+  'footzi_taj_crafts_production_jwt_secret_2026',
+  'footzi_order_link_secret_2026',
+  'footzi_dedicated_order_link_secret_change_in_prod',
+]);
 
 export const isProduction = process.env.NODE_ENV === 'production';
 
+/** Checks production environment invariants without exiting so tests can assert failure modes directly. */
+export const findEnvProblems = (env: NodeJS.ProcessEnv = process.env): string[] => {
+  const problems: string[] = [];
+
+  if (!env.MONGODB_URI) {
+    problems.push('MONGODB_URI is not set');
+  }
+
+  const jwtSecret = env.JWT_SECRET || '';
+  if (jwtSecret.length < 32 || INSECURE_PUBLIC_SECRETS.has(jwtSecret)) {
+    problems.push('JWT_SECRET must be a unique random string of at least 32 characters (not a repository placeholder)');
+  }
+
+  const orderSecret = env.ORDER_LINK_SECRET || '';
+  if (orderSecret && (orderSecret.length < 32 || INSECURE_PUBLIC_SECRETS.has(orderSecret))) {
+    problems.push('ORDER_LINK_SECRET must be at least 32 characters and not a repository placeholder');
+  }
+
+  return problems;
+};
+
 /**
  * In production the server refuses to start without real secrets, so it can never
- * silently run on the development defaults baked into this repository.
+ * silently run on defaults or placeholder strings committed to this repository.
  */
 export const validateEnv = (): void => {
   if (!isProduction) return;
 
-  const problems: string[] = [];
-
-  if (!process.env.MONGODB_URI) {
-    problems.push('MONGODB_URI is not set');
-  }
-
-  const jwtSecret = process.env.JWT_SECRET || '';
-  if (jwtSecret.length < 32 || jwtSecret === DEV_JWT_SECRET) {
-    problems.push('JWT_SECRET must be a unique random string of at least 32 characters');
-  }
+  const problems = findEnvProblems();
 
   if (problems.length > 0) {
     console.error('[Footzi Config] Refusing to start in production:');
