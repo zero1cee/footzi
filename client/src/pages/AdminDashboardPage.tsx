@@ -36,6 +36,7 @@ import { CustomersPanel } from '@/components/admin/CustomersPanel';
 import { SettingsPanel } from '@/components/admin/SettingsPanel';
 import { ProductEditor } from '@/components/admin/ProductEditor';
 import { OverviewAnalyticsGrid } from '@/components/admin/OverviewAnalyticsGrid';
+import { BrandMark } from '@/components/common/BrandMark';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { queryClient } from '@/lib/queryClient';
 
@@ -362,24 +363,9 @@ export const AdminDashboardPage: React.FC = () => {
             onClick={() => setActiveTab('overview')}
             aria-label="Footzi Admin Home"
             title="Overview & Metrics"
-            className="w-11 h-11 flex items-center justify-center shrink-0 hover:scale-105 transition-transform"
+            className="w-11 h-11 rounded-2xl bg-[#111311] text-white flex items-center justify-center shrink-0 shadow-sm hover:bg-[#3B664A] hover:scale-105 transition-all"
           >
-            {/* 22-ray Forest Green Starburst Emblem */}
-            <svg viewBox="0 0 64 64" className="w-9 h-9" aria-hidden="true">
-              {Array.from({ length: 22 }, (_, i) => (
-                <line
-                  key={i}
-                  x1="32"
-                  y1="32"
-                  x2="32"
-                  y2="6"
-                  stroke="#3B664A"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  transform={`rotate(${(i * 360) / 22} 32 32)`}
-                />
-              ))}
-            </svg>
+            <BrandMark className="w-6 h-6" />
           </button>
 
           <nav

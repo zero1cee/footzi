@@ -5,6 +5,7 @@ import { useCartStore } from '@/store/useCartStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { SearchSuggest } from '@/components/common/SearchSuggest';
+import { BrandMark } from '@/components/common/BrandMark';
 
 export const Navbar: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -92,21 +93,7 @@ export const Navbar: React.FC = () => {
           <div className="flex items-center shrink-0">
             <Link to="/" className="flex items-center gap-1.5 sm:gap-2.5 group">
               {isV62 && (
-                <svg viewBox="0 0 40 40" className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" aria-hidden="true">
-                  {Array.from({ length: 18 }, (_, i) => (
-                    <line
-                      key={i}
-                      x1="20"
-                      y1="20"
-                      x2="20"
-                      y2="3"
-                      stroke="#3B664A"
-                      strokeWidth="2.1"
-                      strokeLinecap="round"
-                      transform={`rotate(${(i * 360) / 18} 20 20)`}
-                    />
-                  ))}
-                </svg>
+                <BrandMark className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 text-[#111311] group-hover:text-[#3B664A] transition-colors" />
               )}
               <div className="flex flex-col items-start">
                 <span

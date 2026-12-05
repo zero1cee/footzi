@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/store/useSettingsStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToastStore';
 import { SUPPORT_EMAIL } from '@/lib/utils';
+import { BrandMark } from '@/components/common/BrandMark';
 
 export const Footer: React.FC = () => {
   const { returnWindowDays, announcement, storefrontTheme } = useSettingsStore((s) => s.settings);
@@ -83,20 +84,23 @@ export const Footer: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12">
           {/* Brand Philosophy */}
           <div className="lg:col-span-2 space-y-4">
-            <Link to="/" className="inline-block">
-              <span
-                className={`${
-                  isV62 ? 'font-sans font-bold tracking-[0.22em]' : 'font-serif font-semibold tracking-widest'
-                } text-3xl text-ivory-50 uppercase`}
-              >
-                FOOTZI
-              </span>
-              <span
-                className={`block text-[10px] tracking-ultra uppercase mt-0.5 ${
-                  isV62 ? 'text-[#98C19F]' : 'text-sand-400'
-                }`}
-              >
-                Agra Atelier • Est. 2024
+            <Link to="/" className="inline-flex items-center gap-3 group">
+              {isV62 && <BrandMark className="w-8 h-8 text-white group-hover:text-[#98C19F] transition-colors shrink-0" />}
+              <span>
+                <span
+                  className={`${
+                    isV62 ? 'font-sans font-bold tracking-[0.22em]' : 'font-serif font-semibold tracking-widest'
+                  } text-3xl text-ivory-50 uppercase block`}
+                >
+                  FOOTZI
+                </span>
+                <span
+                  className={`block text-[10px] tracking-ultra uppercase mt-0.5 ${
+                    isV62 ? 'text-[#98C19F]' : 'text-sand-400'
+                  }`}
+                >
+                  Agra Atelier • Est. 2024
+                </span>
               </span>
             </Link>
             <p className="text-xs text-charcoal-400 leading-relaxed max-w-sm">

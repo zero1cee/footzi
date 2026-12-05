@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
-  <rect width="100" height="100" rx="20" fill="#141414" />
-  <!-- Architectural Agra arch / monogram F motif -->
-  <path d="M30 24 H70 C72 24 74 26 74 28 V36 H44 V46 H64 V54 H44 V76 H32 V26 C32 24.9 31.1 24 30 24 Z" fill="#FAF8F5" />
-  <circle cx="68" cy="68" r="6" fill="#C8A27C" />
+  <rect width="100" height="100" rx="24" fill="#111311" />
+  <!-- Kinetic Wing F monogram -->
+  <path d="M18 56 Q30 34 42 22 C45 19 48 18 53 18 L87 18 L78 30 C74 35 70 37 64 37 L46 37 C36 37 28 43 18 56 Z" fill="#FFFFFF" />
+  <path d="M13 82 L26 59 C32 49 39 46 48 46 L74 46 L65 60 L44 60 L30 82 Z" fill="#FFFFFF" />
 </svg>
