@@ -51,7 +51,7 @@ export const Footer: React.FC = () => {
               <div>
                 <p className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base text-ivory-50`}>100% Genuine Leathers</p>
                 <p className="text-xs text-charcoal-400 mt-1 leading-relaxed">
-                  Certified full-grain, veg-tan calfskin and butter-soft Italian nappa.
+                  Certified full-grain, vegetable-tanned hides and butter-soft Italian nappa.
                 </p>
               </div>
             </div>

@@ -99,7 +99,7 @@ export const LoginPage: React.FC = () => {
             “Every stitch an ode to four centuries of Agra cordwaining heritage.”
           </p>
           <p className="text-xs text-ivory-300 font-light mt-3 leading-relaxed max-w-sm">
-            Hand-burnished full-grain calfskin crafted by generational master artisans in Agra, Uttar Pradesh.
+            Hand-burnished full-grain leather crafted by generational master artisans in Agra, Uttar Pradesh.
           </p>
         </div>
 
@@ -140,7 +140,7 @@ export const LoginPage: React.FC = () => {
         {/* Bottom Seal */}
         <div className="relative z-10 pt-6 border-t border-charcoal-800/80 flex items-center justify-between text-[11px] text-charcoal-400">
           <span>Crafted in Agra • India</span>
-          <span>100% Genuine Calfskin</span>
+          <span>100% Genuine Leather</span>
         </div>
       </div>
 

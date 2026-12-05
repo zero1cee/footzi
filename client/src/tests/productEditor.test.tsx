@@ -15,7 +15,7 @@ const existing = {
   description: 'A fine loafer for testing',
   price: 3000,
   originalPrice: 4000,
-  material: 'Calfskin',
+  material: 'Full-Grain Leather',
   sole: 'Leather',
   badge: 'Best Seller',
   features: ['Hand stitched', 'Blake construction'],

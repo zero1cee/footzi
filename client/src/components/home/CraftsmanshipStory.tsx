@@ -8,7 +8,7 @@ const STEPS = [
     number: '01',
     title: 'Certified Full-Grain Hides',
     description:
-      'Only the top 5% of vegetable-tanned calfskin is hand-selected. Never corrected-grain or plastic-coated leather.',
+      'Only the top 5% of vegetable-tanned full-grain hides are hand-selected. Never corrected-grain or plastic-coated leather.',
   },
   {
     icon: Footprints,

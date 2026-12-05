@@ -140,7 +140,7 @@ export const SizeGuidePage: React.FC = () => {
             </h3>
             <ul className="space-y-2 leading-relaxed">
               <li><strong>Sneakers & Runners:</strong> True to UK size with anatomical arch padding.</li>
-              <li><strong>Loafers & Driving Mocs:</strong> True to size; supple calfskin molds 2–3mm after 2 wears.</li>
+              <li><strong>Loafers & Driving Mocs:</strong> True to size; supple full-grain leather molds 2–3mm after 2 wears.</li>
               <li><strong>Chelsea & Ankle Boots:</strong> Between sizes? Take the larger UK size to accommodate dress socks.</li>
             </ul>
           </div>

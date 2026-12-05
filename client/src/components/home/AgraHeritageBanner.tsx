@@ -79,7 +79,7 @@ export const AgraHeritageBanner: React.FC = () => {
             </p>
 
             <p className="text-sm sm:text-base text-charcoal-700 leading-relaxed font-light">
-              At Footzi, we collaborate directly with Agra’s generational workshops. By bypassing traditional multi-tier retail markups through our atelier-to-patron direct craftsmanship model, we deliver genuine hand-finished calfskin footwear to your doorstep at fair, transparent prices.
+              At Footzi, we collaborate directly with Agra’s generational workshops. By bypassing traditional multi-tier retail markups through our atelier-to-patron direct craftsmanship model, we deliver genuine hand-finished leather footwear to your doorstep at fair, transparent prices.
             </p>
 
             {/* Micro Feature Pillars */}

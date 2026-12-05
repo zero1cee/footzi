@@ -211,7 +211,7 @@ describe('Returns, Exchanges & Admin Operations Suite', () => {
       .send({
         name: 'The Agra Sovereign Tassel Loafer',
         category: 'Sports',
-        description: 'Hand-burnished calfskin tassel loafer inspired by Mughal archway motifs.',
+        description: 'Hand-burnished leather tassel loafer inspired by Mughal archway motifs.',
         price: 4499,
         originalPrice: 6499,
         brand: 'Footzi Atelier',
@@ -228,7 +228,7 @@ describe('Returns, Exchanges & Admin Operations Suite', () => {
             supplierRef: 'SUP-AGR-01',
           },
         ],
-        material: 'Full-Grain Calfskin Leather',
+        material: 'Full-Grain Heritage Leather',
         sole: 'Handcrafted Argentine Leather Sole',
         craftsmanshipLocation: 'Handcrafted in Agra, Uttar Pradesh',
         features: ['Goodyear Welted', 'Mughal Arch Broguing', 'Memory Foam Insole'],

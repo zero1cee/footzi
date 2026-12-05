@@ -13,7 +13,7 @@ const ALL_PRODUCTS = [
   {
     name: 'The Agra Belgravia Penny Loafer',
     slug: 'agra-belgravia-penny-loafer',
-    subtitle: 'Full-Grain Burnished Calfskin with Blake Stitching',
+    subtitle: 'Full-Grain Burnished Leather with Blake Stitching',
     description:
       'Inspired by the symmetry of Mughal archways, the Belgravia Penny Loafer is handcrafted by master artisans in Agra. Crafted from hand-burnished vegetable-tanned leather with a memory foam footbed and natural leather outsole.',
     category: 'Sports',
@@ -294,7 +294,7 @@ const ALL_PRODUCTS = [
     slug: 'mehtab-wingtip-brogue',
     subtitle: 'Full-Brogue Perforations with Burnished Medallion',
     description:
-      'A masterwork in traditional bespoke shoemaking. Hand-punched brogueing along the wingtip and quarter seams, crafted from vegetable-tanned French calfskin with channelled Goodyear welt soles.',
+      'A masterwork in traditional bespoke shoemaking. Hand-punched brogueing along the wingtip and quarter seams, crafted from vegetable-tanned fine leather with channelled Goodyear welt soles.',
     category: 'Oxfords',
     brand: 'Footzi Atelier',
     price: 4799,
@@ -312,14 +312,14 @@ const ALL_PRODUCTS = [
       { name: 'English Tan', hex: '#945432', imageIndex: 1 },
     ],
     sizes: ['UK 7', 'UK 8', 'UK 9', 'UK 10'],
-    material: 'Full-Grain French Calfskin',
+    material: 'Full-Grain Heritage Leather',
     sole: 'Hand-Welted Oak Bark Leather Sole with Brass Nails',
     craftsmanshipLocation: 'Handcrafted in Agra, Uttar Pradesh',
     features: [
       'Hand-punched medallion toe perforation',
       'Goodyear welt storm construction',
       'Solid brass peg reinforcements in waist',
-      'Full calf lining',
+      'Supple full-leather lining',
     ],
     variants: [
       { sku: 'FTZ-MHB-OXB-UK7', size: 'UK 7', color: 'Oxblood Crimson', colorHex: '#581825', stock: 6, supplierRef: 'SUP-AGR-01' },
@@ -492,7 +492,7 @@ const ALL_PRODUCTS = [
     slug: 'khas-single-monk-venetian',
     subtitle: 'Bevelled Chisel Last with Hidden Elastic Gusset',
     description:
-      'Uncompromising elegance for formal galas and high-stakes executive summits. Features a streamlined single monk strap with hidden elastic stretch for slip-on ease, hand-lasted from Grade-1 full grain calfskin.',
+      'Uncompromising elegance for formal galas and high-stakes executive summits. Features a streamlined single monk strap with hidden elastic stretch for slip-on ease, hand-lasted from Grade-1 full-grain leather.',
     category: 'Oxfords',
     brand: 'Footzi Atelier',
     price: 4699,

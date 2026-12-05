@@ -12,7 +12,7 @@ export const LeatherCarePage: React.FC = () => {
   });
   const rituals = [
     {
-      title: 'Full-Grain & Burnished Calfskin',
+      title: 'Full-Grain & Burnished Leather',
       subtitle: 'Loafers, Oxfords & Dress Silhouettes',
       icon: Sparkles,
       steps: [
@@ -65,7 +65,7 @@ export const LeatherCarePage: React.FC = () => {
             Leather & Material Care Rituals
           </h1>
           <p className="text-xs sm:text-sm text-charcoal-600 max-w-2xl mx-auto font-light leading-relaxed">
-            Architectural footwear is designed to age with distinction. Following these Agra atelier rituals ensures your calfskin, suede, and corduroy silhouettes gather character over years of wear.
+            Architectural footwear is designed to age with distinction. Following these Agra atelier rituals ensures your full-grain leather, suede, and corduroy silhouettes gather character over years of wear.
           </p>
         </div>
 
