@@ -229,7 +229,7 @@ describe('shop settings on the storefront and in the admin', () => {
       await useSettingsStore.getState().load();
       expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark_drop');
 
-      // Hero spotlight switcher toggles between featured shoes
+      // Hero spotlight card links anywhere to featured shoe & bottom chip links to alternate shoe
       fetchMock.mockResolvedValueOnce(ok({ products: MOCK_PRODUCTS.slice(0, 2) }));
       const qcHero = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       render(
@@ -239,9 +239,13 @@ describe('shop settings on the storefront and in the admin', () => {
           </MemoryRouter>
         </QueryClientProvider>
       );
-      const switchBtn = await screen.findByRole('button', { name: /switch hero spotlight to/i });
-      fireEvent.click(switchBtn);
-      expect(screen.getAllByRole('button', { pressed: true }).length).toBeGreaterThan(0);
+      const primaryLink = await screen.findByRole('link', { name: new RegExp(`view ${MOCK_PRODUCTS[0].name}`, 'i') });
+      expect(primaryLink).toHaveAttribute('href', `/product/${MOCK_PRODUCTS[0].slug}`);
+      const altLink = screen.getByRole('link', { name: new RegExp(`view ${MOCK_PRODUCTS[1].name}`, 'i') });
+      expect(altLink).toHaveAttribute('href', `/product/${MOCK_PRODUCTS[1].slug}`);
+      const previewBtn = screen.getByRole('button', { name: new RegExp(`preview ${MOCK_PRODUCTS[1].name}`, 'i') });
+      fireEvent.click(previewBtn);
+      expect(screen.getByRole('button', { name: new RegExp(`preview ${MOCK_PRODUCTS[1].name}`, 'i') })).toHaveAttribute('aria-pressed', 'true');
 
       // MainLayout applies theme-v62 in bento/dark_drop and omits it in classic
       const { container, rerender: rerenderLayout } = render(

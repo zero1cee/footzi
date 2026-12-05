@@ -30,7 +30,11 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
           : 'bg-white rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] lg:rotate-[0.6deg] hover:rotate-0 transition-transform duration-300 flex flex-col justify-between gap-3 sm:gap-4 relative h-full'
       }
     >
-      <div className="flex items-center justify-between gap-2">
+      <Link
+        to={activeShoe ? `/product/${activeShoe.slug}` : '/shop'}
+        className="flex items-center justify-between gap-2 group focus:outline-none"
+        aria-label={activeShoe ? `View ${activeShoe.name}` : 'Explore Footwear'}
+      >
         <span
           className={
             dark
@@ -51,24 +55,29 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
             {formatINR(activeShoe.price)}
           </span>
         )}
-      </div>
+      </Link>
 
-      <div
-        className={`${
-          dark
-            ? 'aspect-[16/9] max-h-[180px] sm:max-h-[240px] md:aspect-[5/4] md:max-h-[360px] rounded-[18px]'
-            : 'aspect-[16/9] max-h-[180px] sm:max-h-[240px] md:aspect-[4/3] md:max-h-none rounded-[20px]'
-        } w-full bg-[radial-gradient(circle_at_center,#FFFFFF_0%,#EEF1EC_100%)] flex items-center justify-center p-3 sm:p-5 overflow-hidden group shadow-inner relative`}
-      >
-        <img
-          decoding="async"
-          ref={(el) => el?.setAttribute('fetchpriority', 'high')}
-          src={optimizeImageUrl(heroImage, 960)}
-          alt={activeShoe?.name || 'Footzi Handcrafted Agra Footwear'}
-          className="w-full h-full object-contain object-center mix-blend-multiply group-hover:scale-105 transition-transform duration-700"
-        />
+      <div className="relative">
+        <Link
+          to={activeShoe ? `/product/${activeShoe.slug}` : '/shop'}
+          aria-label={activeShoe ? `Open ${activeShoe.name}` : 'Explore Footwear'}
+          className={`${
+            dark
+              ? 'aspect-[16/9] max-h-[180px] sm:max-h-[240px] md:aspect-[5/4] md:max-h-[360px] rounded-[18px]'
+              : 'aspect-[16/9] max-h-[180px] sm:max-h-[240px] md:aspect-[4/3] md:max-h-none rounded-[20px]'
+          } w-full bg-[radial-gradient(circle_at_center,#FFFFFF_0%,#EEF1EC_100%)] flex items-center justify-center p-3 sm:p-5 overflow-hidden shadow-inner group block`}
+        >
+          <img
+            decoding="async"
+            ref={(el) => el?.setAttribute('fetchpriority', 'high')}
+            src={optimizeImageUrl(heroImage, 960)}
+            alt={activeShoe?.name || 'Footzi Handcrafted Agra Footwear'}
+            className="w-full h-full object-contain object-center mix-blend-multiply group-hover:scale-105 transition-transform duration-700"
+          />
+        </Link>
+
         {shoes.length > 1 && (
-          <div className="absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-white/85 backdrop-blur-xs px-2.5 py-1 rounded-full border border-[#DFE3DC]">
+          <div className="absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-full border border-[#DFE3DC] z-10 shadow-xs">
             {shoes.map((shoe, idx) => (
               <button
                 key={shoe.id}
@@ -86,7 +95,11 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
       </div>
 
       {activeShoe && (
-        <div className="flex items-center justify-between gap-3 pt-0.5 sm:pt-1">
+        <Link
+          to={`/product/${activeShoe.slug}`}
+          aria-label={`Shop ${activeShoe.name}`}
+          className="flex items-center justify-between gap-3 pt-0.5 sm:pt-1 group focus:outline-none"
+        >
           <div className="min-w-0">
             <span
               className={`text-[10px] uppercase tracking-wider font-semibold block ${
@@ -95,7 +108,11 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
             >
               Featured Masterpiece
             </span>
-            <p className={`text-sm sm:text-base font-semibold truncate ${dark ? 'text-white' : 'text-[#181A18]'}`}>
+            <p
+              className={`text-sm sm:text-base font-semibold truncate transition-colors ${
+                dark ? 'text-white group-hover:text-[#98C19F]' : 'text-[#181A18] group-hover:text-[#3B664A]'
+              }`}
+            >
               {activeShoe.name}
             </p>
             <p className={`hidden sm:block text-xs truncate ${dark ? 'text-[#A9AEA8]' : 'text-[#6E736D]'}`}>
@@ -103,30 +120,28 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
               {dark ? ` • ${formatINR(activeShoe.price)}` : ''}
             </p>
           </div>
-          <Link
-            to={`/product/${activeShoe.slug}`}
+          <span
             className={
               dark
-                ? 'w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#98C19F] text-[#0E1A12] hover:bg-white flex items-center justify-center transition-colors shrink-0'
-                : 'w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#111311] text-white hover:bg-[#3B664A] flex items-center justify-center transition-colors shrink-0'
+                ? 'w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#98C19F] text-[#0E1A12] group-hover:bg-white flex items-center justify-center transition-colors shrink-0'
+                : 'w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#111311] text-white group-hover:bg-[#3B664A] flex items-center justify-center transition-colors shrink-0'
             }
-            aria-label={`View ${activeShoe.name}`}
+            aria-hidden="true"
           >
             <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
+          </span>
+        </Link>
       )}
 
       {altShoe && (
-        <button
-          type="button"
-          onClick={() => setActiveIdx((activeIdx + 1) % shoes.length)}
+        <Link
+          to={`/product/${altShoe.slug}`}
           className={
             dark
-              ? 'hidden sm:flex w-full items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#141714] border border-[#2C332C] hover:border-[#98C19F]/60 transition-colors text-xs text-left cursor-pointer'
-              : 'hidden sm:flex w-full mt-1 items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-[#F6F7F5] hover:bg-[#ECEEEB] transition-colors border border-[#E5E8E3] text-left cursor-pointer'
+              ? 'hidden sm:flex w-full items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#141714] border border-[#2C332C] hover:border-[#98C19F]/60 transition-colors text-xs text-left'
+              : 'hidden sm:flex w-full mt-1 items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-[#F6F7F5] hover:bg-[#ECEEEB] transition-colors border border-[#E5E8E3] text-left'
           }
-          aria-label={`Switch hero spotlight to ${altShoe.name}`}
+          aria-label={`View ${altShoe.name}`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -147,7 +162,7 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
           <span className={`text-xs font-semibold shrink-0 ${dark ? 'text-[#98C19F]' : 'text-[#2F6242]'}`}>
             {formatINR(altShoe.price)}
           </span>
-        </button>
+        </Link>
       )}
     </div>
   );
