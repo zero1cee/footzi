@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Star, Check, ShoppingBag, ArrowRight, Maximize2 } from 'lucide-react';
+import { X, Star, Check, ShoppingBag, ArrowRight, Maximize2, ChevronUp, ChevronDown } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { formatINR, optimizeImageUrl } from '@/lib/utils';
@@ -16,33 +16,34 @@ export const QuickViewModal: React.FC = () => {
   const [selectedColor, setSelectedColor] = useState<{ name: string; hex: string } | null>(null);
   const [isAdded, setIsAdded] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const galleryRef = useRef<HTMLDivElement>(null);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
-      touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  const scrollToAngle = (index: number) => {
+    setSelectedImageIndex(index);
+    const el = galleryRef.current;
+    if (el && el.clientHeight > 0 && typeof el.scrollTo === 'function') {
+      el.scrollTo({ top: index * el.clientHeight, behavior: 'smooth' });
     }
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (!quickViewProduct) return;
-    if (touchStartRef.current && e.changedTouches.length === 1) {
-      const deltaX = e.changedTouches[0].clientX - touchStartRef.current.x;
-      const deltaY = e.changedTouches[0].clientY - touchStartRef.current.y;
-      if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-        if (deltaX < 0 && selectedImageIndex < quickViewProduct.images.length - 1) {
-          setSelectedImageIndex((i) => i + 1);
-        } else if (deltaX > 0 && selectedImageIndex > 0) {
-          setSelectedImageIndex((i) => i - 1);
-        }
-      }
+  const handleGalleryScroll = () => {
+    const el = galleryRef.current;
+    if (!el || el.clientHeight <= 0 || !quickViewProduct) return;
+    const nextIdx = Math.max(
+      0,
+      Math.min(quickViewProduct.images.length - 1, Math.round(el.scrollTop / el.clientHeight))
+    );
+    if (nextIdx !== selectedImageIndex) {
+      setSelectedImageIndex(nextIdx);
     }
-    touchStartRef.current = null;
   };
 
   useEffect(() => {
     if (quickViewProduct) {
       setSelectedImageIndex(0);
+      if (galleryRef.current) {
+        galleryRef.current.scrollTop = 0;
+      }
       setSelectedSize(quickViewProduct.sizes[0] || null);
       if (quickViewProduct.colors.length > 0) {
         setSelectedColor({
@@ -108,30 +109,102 @@ export const QuickViewModal: React.FC = () => {
         </button>
 
         <div className="grid grid-cols-1 md:grid-cols-2">
-          {/* Product Gallery */}
-          <div className={`p-6 flex flex-col justify-between ${isV62 ? 'bg-[#F4F6F3]' : 'bg-ivory-200/60'}`}>
+          {/* Product Gallery: Vertical Roll-Down Frame with Fixed Inspect Overlay */}
+          <div className={`p-5 sm:p-6 flex items-center justify-center ${isV62 ? 'bg-[#F4F6F3]' : 'bg-ivory-200/60'}`}>
             <div
-              className={`aspect-square max-h-[55vh] w-full overflow-hidden bg-white shadow-inner relative group cursor-pointer flex items-center justify-center p-4 ${
+              className={`aspect-square max-h-[55vh] w-full overflow-hidden bg-white shadow-inner relative ${
                 isV62 ? 'rounded-[20px]' : 'rounded-xs'
               }`}
-              onClick={() => setLightboxOpen(true)}
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
             >
-              <img
-                decoding="async"
-                loading="lazy"
-                src={optimizeImageUrl(quickViewProduct.images[selectedImageIndex] || quickViewProduct.images[0], 800)}
-                alt={quickViewProduct.name}
-                className="w-full h-full object-contain object-center transition-all duration-300 group-hover:scale-105"
-              />
+              <div
+                ref={galleryRef}
+                onScroll={handleGalleryScroll}
+                aria-label="Scrollable shoe gallery"
+                className="h-full w-full overflow-y-auto snap-y snap-mandatory no-scrollbar scroll-smooth"
+              >
+                {quickViewProduct.images.map((img, idx) => (
+                  <div
+                    key={`${img}-${idx}`}
+                    onClick={() => {
+                      setSelectedImageIndex(idx);
+                      setLightboxOpen(true);
+                    }}
+                    className="w-full h-full shrink-0 snap-start snap-always flex items-center justify-center p-4 sm:p-6 cursor-pointer group"
+                  >
+                    <img
+                      decoding="async"
+                      loading={idx === 0 ? 'eager' : 'lazy'}
+                      src={optimizeImageUrl(img, 800)}
+                      alt={`${quickViewProduct.name}, view ${idx + 1}`}
+                      className={`w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-105 ${
+                        isV62 ? 'mix-blend-multiply' : ''
+                      }`}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Angle Counter & Vertical Indicator Dots (fixed position over active shoe) */}
+              {quickViewProduct.images.length > 1 && (
+                <>
+                  <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-[#181A18] border border-[#E5E8E3] px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider shadow-xs pointer-events-none z-10">
+                    {selectedImageIndex + 1} / {quickViewProduct.images.length}
+                  </div>
+
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 bg-white/90 backdrop-blur-xs px-1.5 py-2 rounded-full border border-[#E5E8E3] shadow-xs z-10">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        scrollToAngle(Math.max(0, selectedImageIndex - 1));
+                      }}
+                      disabled={selectedImageIndex === 0}
+                      aria-label="Previous shoe angle"
+                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </button>
+                    {quickViewProduct.images.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          scrollToAngle(idx);
+                        }}
+                        aria-label={`View angle ${idx + 1}`}
+                        aria-pressed={selectedImageIndex === idx}
+                        className={`w-1.5 rounded-full transition-all cursor-pointer ${
+                          selectedImageIndex === idx
+                            ? 'h-4 bg-[#111311]'
+                            : 'h-1.5 bg-[#C5CBC3] hover:bg-[#3B664A]'
+                        }`}
+                      />
+                    ))}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        scrollToAngle(Math.min(quickViewProduct.images.length - 1, selectedImageIndex + 1));
+                      }}
+                      disabled={selectedImageIndex >= quickViewProduct.images.length - 1}
+                      aria-label="Next shoe angle"
+                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {/* Fixed Inspect Button in bottom-right corner over current shoe */}
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   setLightboxOpen(true);
                 }}
-                className={`absolute bottom-3 right-3 bg-charcoal-950/80 hover:bg-charcoal-900 text-ivory-100 backdrop-blur-xs px-2.5 py-1 rounded-full text-[10px] font-medium tracking-wider flex items-center gap-1 shadow-md border transition-all cursor-pointer z-10 ${
+                className={`absolute bottom-3 right-3 bg-charcoal-950/85 hover:bg-charcoal-900 text-ivory-100 backdrop-blur-xs px-3 py-1.5 rounded-full text-[10px] font-medium tracking-wider flex items-center gap-1 shadow-md border transition-all cursor-pointer z-10 ${
                   isV62 ? 'border-[#98C19F]/40' : 'border-sand-500/40'
                 }`}
                 aria-label="Inspect craftsmanship"
@@ -140,26 +213,6 @@ export const QuickViewModal: React.FC = () => {
                 <span>Inspect</span>
               </button>
             </div>
-
-            {quickViewProduct.images.length > 1 && (
-              <div className="flex gap-2 mt-4 justify-center">
-                {quickViewProduct.images.map((img, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSelectedImageIndex(idx)}
-                    aria-label={`View angle ${idx + 1}`}
-                    className={`w-14 h-14 rounded-xs overflow-hidden border-2 transition-all cursor-pointer ${
-                      selectedImageIndex === idx
-                        ? 'border-charcoal-900 shadow-sm'
-                        : 'border-transparent opacity-60 hover:opacity-100'
-                    }`}
-                  >
-                    <img decoding="async" loading="lazy" src={img} alt="Thumbnail" className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Product Details & Selection */}
@@ -218,7 +271,7 @@ export const QuickViewModal: React.FC = () => {
                         key={c.name}
                         onClick={() => {
                           setSelectedColor({ name: c.name, hex: c.hex });
-                          setSelectedImageIndex(c.imageIndex);
+                          scrollToAngle(c.imageIndex);
                           const sizesForColour = quickViewProduct.variants.filter((v) => v.color === c.name).map((v) => v.size);
                           if (sizesForColour.length > 0 && !(selectedSize && sizesForColour.includes(selectedSize))) {
                             setSelectedSize(quickViewProduct.sizes.find((s) => sizesForColour.includes(s)) ?? sizesForColour[0]);

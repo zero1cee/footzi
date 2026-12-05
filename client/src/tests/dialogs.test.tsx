@@ -69,6 +69,11 @@ describe('dialogs are usable without a mouse', () => {
 
     const dialog = screen.getByRole('dialog', { name: `Quick view: ${product.name}` });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('button', { name: /inspect craftsmanship/i })).toBeInTheDocument();
+    if (product.images.length > 1) {
+      fireEvent.click(screen.getByRole('button', { name: /next shoe angle/i }));
+      expect(screen.getByRole('button', { name: /view angle 2/i })).toHaveAttribute('aria-pressed', 'true');
+    }
     expect(await axe(container)).toHaveNoViolations();
 
     fireEvent.keyDown(document, { key: 'Escape' });
