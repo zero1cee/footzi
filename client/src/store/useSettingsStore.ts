@@ -1,11 +1,14 @@
 import { create } from 'zustand';
 
+export type StorefrontTheme = 'bento' | 'dark_drop' | 'classic';
+
 export interface ShopSettings {
   freeShippingThreshold: number;
   shippingFee: number;
   orderExpiryMinutes: number;
   returnWindowDays: number;
   codEnabled: boolean;
+  storefrontTheme: StorefrontTheme;
   announcement: { enabled: boolean; label: string; message: string; code: string };
 }
 
@@ -16,6 +19,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   orderExpiryMinutes: 30,
   returnWindowDays: 7,
   codEnabled: true,
+  storefrontTheme: 'bento',
   announcement: { enabled: true, label: 'Festive Privilege:', message: 'Use code {code} for 15% off first order', code: 'AGRAFIRST' },
 };
 
@@ -32,6 +36,7 @@ const valid = (s: any): s is ShopSettings =>
   typeof s.returnWindowDays === 'number' &&
   typeof s.orderExpiryMinutes === 'number' &&
   typeof s.codEnabled === 'boolean' &&
+  (s.storefrontTheme === undefined || ['bento', 'dark_drop', 'classic'].includes(s.storefrontTheme)) &&
   s.announcement &&
   typeof s.announcement.message === 'string';
 
@@ -42,7 +47,9 @@ export const useSettingsStore = create<SettingsState>()((set) => ({
       const res = await fetch('/api/settings');
       if (!res.ok) return;
       const body = await res.json();
-      if (valid(body)) set({ settings: body });
+      if (valid(body)) {
+        set({ settings: { ...DEFAULT_SETTINGS, ...body, storefrontTheme: body.storefrontTheme || DEFAULT_SETTINGS.storefrontTheme } });
+      }
     } catch {
       // Offline or the server is down: keep what we have
     }

@@ -4,6 +4,14 @@ import { ArrowUpRight } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
 import { Product } from '@/types';
 import { optimizeImageUrl } from '@/lib/utils';
+import { useSettingsStore } from '@/store/useSettingsStore';
+
+const PASTEL_STYLES = [
+  { bg: 'bg-[#EAF2EC]', badgeBg: 'bg-white text-[#234530]', title: 'text-[#182B1E]' },
+  { bg: 'bg-[#F5EFE0]', badgeBg: 'bg-white text-[#6E5326]', title: 'text-[#2D2210]' },
+  { bg: 'bg-[#E6EFF3]', badgeBg: 'bg-white text-[#2B4E5C]', title: 'text-[#16272E]' },
+  { bg: 'bg-[#ECEAF6]', badgeBg: 'bg-white text-[#44407A]', title: 'text-[#222040]' },
+];
 
 const CATEGORIES = [
   {
@@ -33,6 +41,8 @@ const CATEGORIES = [
 ] as const;
 
 export const FeaturedCollections: React.FC = () => {
+  const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
+  const isV62 = storefrontTheme !== 'classic';
   const { data, isLoading } = useProducts({ limit: 100 });
 
   const categoryStats = useMemo(() => {
@@ -50,27 +60,27 @@ export const FeaturedCollections: React.FC = () => {
   }, [data]);
 
   return (
-    <section className="py-16 md:py-24 bg-ivory-100 border-b border-ivory-200">
+    <section className={isV62 ? 'py-12 md:py-16 bg-[#ECEEEB]' : 'py-16 md:py-24 bg-ivory-100 border-b border-ivory-200'}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10">
           <div>
-            <span className="text-[11px] uppercase tracking-widest text-sand-600 font-semibold block mb-1">
+            <span className={`text-[11px] uppercase tracking-widest font-semibold block mb-1 ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}>
               Curated Architecture
             </span>
-            <h2 className="font-serif text-3xl sm:text-4xl font-medium text-charcoal-950">
+            <h2 className={`${isV62 ? 'text-2xl sm:text-4xl font-semibold text-[#181A18]' : 'font-serif text-3xl sm:text-4xl font-medium text-charcoal-950'}`}>
               Shop by Silhouette
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-charcoal-500 max-w-md mt-2 md:mt-0 font-light">
+          <p className={`text-xs sm:text-sm max-w-md mt-2 md:mt-0 ${isV62 ? 'text-[#6E736D]' : 'text-charcoal-500 font-light'}`}>
             Form follows function. Each category is engineered around anatomical lasts designed specifically for Indian feet.
           </p>
         </div>
 
         {/* 4-Column Responsive Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {CATEGORIES.map((cat) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+          {CATEGORIES.map((cat, idx) => {
             const stats = categoryStats.get(cat.category);
             const activeCount = stats?.count ?? 0;
             const isLoaded = Boolean(data) || !isLoading;
@@ -83,6 +93,45 @@ export const FeaturedCollections: React.FC = () => {
                 : activeCount === 0
                   ? '0 Available • Restocking'
                   : `${activeCount} ${activeCount === 1 ? 'Silhouette' : 'Silhouettes'}`;
+
+            if (isV62) {
+              const pastel = PASTEL_STYLES[idx % PASTEL_STYLES.length];
+              return (
+                <Link
+                  key={cat.name}
+                  to={`/shop?category=${cat.category}`}
+                  className={`group rounded-[24px] p-5 ${pastel.bg} border border-black/5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-4`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[10px] uppercase tracking-wider font-semibold px-2.5 py-1 rounded-full ${pastel.badgeBg}`}>
+                      {badgeLabel}
+                    </span>
+                    <div className="w-8 h-8 rounded-full bg-[#111311] text-white group-hover:bg-[#3B664A] flex items-center justify-center transition-colors shrink-0">
+                      <ArrowUpRight className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  <div className="aspect-[4/3] w-full rounded-2xl bg-white/95 overflow-hidden flex items-center justify-center p-3">
+                    <img
+                      decoding="async"
+                      loading="lazy"
+                      src={optimizeImageUrl(cardImage, 600)}
+                      alt={cat.name}
+                      className={`w-full h-full object-contain object-center transition-transform duration-500 ${
+                        isUnavailable ? 'opacity-45 grayscale' : 'group-hover:scale-105'
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <h3 className={`text-lg font-semibold ${pastel.title}`}>{cat.name}</h3>
+                    <p className="text-xs text-[#4A4E49] mt-1 line-clamp-2">
+                      {isUnavailable ? 'Currently archived or awaiting restock from Agra atelier.' : cat.subtitle}
+                    </p>
+                  </div>
+                </Link>
+              );
+            }
 
             return (
               <Link

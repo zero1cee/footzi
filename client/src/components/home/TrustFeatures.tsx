@@ -36,30 +36,35 @@ const REVIEWS = [
 ];
 
 export const TrustFeatures: React.FC = () => {
-  const returnWindowDays = useSettingsStore((s) => s.settings.returnWindowDays);
+  const { returnWindowDays, storefrontTheme } = useSettingsStore((s) => s.settings);
+  const isV62 = storefrontTheme !== 'classic';
   return (
-    <section className="py-20 bg-ivory-50 border-b border-ivory-200">
+    <section className={isV62 ? 'py-14 md:py-20 bg-[#ECEEEB]' : 'py-20 bg-ivory-50 border-b border-ivory-200'}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-14">
-          <span className="text-[11px] uppercase tracking-widest text-sand-600 font-semibold block mb-1">
+          <span className={`text-[11px] uppercase tracking-widest font-semibold block mb-1 ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}>
             Voices of Patrons
           </span>
-          <h2 className="font-serif text-3xl sm:text-4xl font-medium text-charcoal-950">
+          <h2 className={isV62 ? 'text-2xl sm:text-4xl font-semibold text-[#181A18]' : 'font-serif text-3xl sm:text-4xl font-medium text-charcoal-950'}>
             Trusted by Connoisseurs Across India
           </h2>
-          <p className="text-xs sm:text-sm text-charcoal-600 mt-2 font-light">
+          <p className={`text-xs sm:text-sm mt-2 ${isV62 ? 'text-[#6E736D]' : 'text-charcoal-600 font-light'}`}>
             Real feedback from discerning customers across metropolitan India.
           </p>
         </div>
 
         {/* 3 Testimonials */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
           {REVIEWS.map((review, i) => (
             <div
               key={i}
-              className="bg-white p-7 rounded-xs border border-ivory-200 shadow-sm flex flex-col justify-between hover:border-sand-300 transition-colors"
+              className={
+                isV62
+                  ? 'bg-white p-7 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] flex flex-col justify-between'
+                  : 'bg-white p-7 rounded-xs border border-ivory-200 shadow-sm flex flex-col justify-between hover:border-sand-300 transition-colors'
+              }
             >
               <div>
                 <div className="flex items-center gap-1 mb-3">
@@ -98,7 +103,13 @@ export const TrustFeatures: React.FC = () => {
         </div>
 
         {/* Atelier Direct Assurance Banner */}
-        <div className="mt-16 bg-charcoal-900 text-ivory-50 p-8 sm:p-10 rounded-xs border border-charcoal-800">
+        <div
+          className={
+            isV62
+              ? 'mt-12 bg-[#141714] text-ivory-50 p-8 sm:p-10 rounded-[28px] shadow-[0_12px_40px_rgba(0,0,0,0.1)]'
+              : 'mt-16 bg-charcoal-900 text-ivory-50 p-8 sm:p-10 rounded-xs border border-charcoal-800'
+          }
+        >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-5 space-y-2">
               <span className="text-[10px] uppercase tracking-widest text-sand-400 font-semibold block">

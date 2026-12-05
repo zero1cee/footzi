@@ -8,6 +8,7 @@ export const defaultSettings = (): IShopSettings => ({
   orderExpiryMinutes: Number(process.env.ORDER_EXPIRY_MINUTES) || 30,
   returnWindowDays: 7,
   codEnabled: true,
+  storefrontTheme: 'bento',
   announcement: {
     enabled: true,
     label: 'Festive Privilege:',
@@ -33,6 +34,7 @@ export class SettingsService {
       orderExpiryMinutes: stored?.orderExpiryMinutes ?? defaults.orderExpiryMinutes,
       returnWindowDays: stored?.returnWindowDays ?? defaults.returnWindowDays,
       codEnabled: stored?.codEnabled ?? defaults.codEnabled,
+      storefrontTheme: stored?.storefrontTheme ?? defaults.storefrontTheme,
       announcement: {
         enabled: stored?.announcement?.enabled ?? defaults.announcement.enabled,
         label: stored?.announcement?.label ?? defaults.announcement.label,
@@ -47,7 +49,7 @@ export class SettingsService {
   /** Saves only the fields given, so editing the banner never resets the shipping rules. */
   async update(patch: Partial<Omit<IShopSettings, 'announcement'>> & { announcement?: Partial<IShopSettings['announcement']> }, updatedBy?: string): Promise<IShopSettings> {
     const $set: Record<string, unknown> = { updatedBy };
-    for (const key of ['freeShippingThreshold', 'shippingFee', 'orderExpiryMinutes', 'returnWindowDays', 'codEnabled'] as const) {
+    for (const key of ['freeShippingThreshold', 'shippingFee', 'orderExpiryMinutes', 'returnWindowDays', 'codEnabled', 'storefrontTheme'] as const) {
       if (patch[key] !== undefined) $set[key] = patch[key];
     }
     for (const [key, value] of Object.entries(patch.announcement ?? {})) {

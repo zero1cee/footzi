@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminService } from '@/services/adminService';
-import { DEFAULT_SETTINGS, ShopSettings, useSettingsStore } from '@/store/useSettingsStore';
+import { DEFAULT_SETTINGS, ShopSettings, StorefrontTheme, useSettingsStore } from '@/store/useSettingsStore';
 import { formatINR } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 
@@ -12,11 +12,58 @@ interface Form {
   orderExpiryMinutes: string;
   returnWindowDays: string;
   codEnabled: boolean;
+  storefrontTheme: StorefrontTheme;
   enabled: boolean;
   label: string;
   message: string;
   code: string;
 }
+
+const THEME_OPTIONS: {
+  id: StorefrontTheme;
+  name: string;
+  badge: string;
+  description: string;
+  shellBg: string;
+  heroBg: string;
+  heroInk: string;
+  accent: string;
+  swatches: string[];
+}[] = [
+  {
+    id: 'bento',
+    name: 'Design 1 · Bento Atelier',
+    badge: 'v62 Balanced',
+    description: 'Sage-stone outer frame, white rounded cards, forest-green drop accents & pastel category tiles.',
+    shellBg: '#ECEEEB',
+    heroBg: '#FFFFFF',
+    heroInk: '#181A18',
+    accent: '#3B664A',
+    swatches: ['#ECEEEB', '#FFFFFF', '#3B664A', '#EAF2EC'],
+  },
+  {
+    id: 'dark_drop',
+    name: 'Design 3 · Dark Hero Drop',
+    badge: 'v62 Contrast',
+    description: 'Matte obsidian hero spotlight framed in a warm #ECEEEB shell with sage mint CTAs & pastel rows.',
+    shellBg: '#ECEEEB',
+    heroBg: '#141714',
+    heroInk: '#FFFFFF',
+    accent: '#98C19F',
+    swatches: ['#141714', '#ECEEEB', '#98C19F', '#F5EFE0'],
+  },
+  {
+    id: 'classic',
+    name: 'Classic Ivory Atelier',
+    badge: 'Heritage Serif',
+    description: 'Original warm sandstone ivory backdrop with serif headings and architectural borders.',
+    shellBg: '#FAF8F5',
+    heroBg: '#FFFFFF',
+    heroInk: '#141414',
+    accent: '#C8A27C',
+    swatches: ['#FAF8F5', '#FFFFFF', '#141414', '#C8A27C'],
+  },
+];
 
 const toForm = (s: ShopSettings): Form => ({
   freeShippingThreshold: String(s.freeShippingThreshold),
@@ -24,6 +71,7 @@ const toForm = (s: ShopSettings): Form => ({
   orderExpiryMinutes: String(s.orderExpiryMinutes),
   returnWindowDays: String(s.returnWindowDays),
   codEnabled: s.codEnabled ?? true,
+  storefrontTheme: s.storefrontTheme ?? 'bento',
   enabled: s.announcement.enabled,
   label: s.announcement.label,
   message: s.announcement.message,
@@ -75,6 +123,7 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
           orderExpiryMinutes: Number(form.orderExpiryMinutes),
           returnWindowDays: Number(form.returnWindowDays),
           codEnabled: form.codEnabled,
+          storefrontTheme: form.storefrontTheme,
           announcement: { enabled: form.enabled, label: form.label.trim(), message: form.message.trim(), code: form.code.trim() },
         },
         token
@@ -163,6 +212,78 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
             />
             <span>{form.codEnabled ? 'Enabled' : 'Disabled'}</span>
           </label>
+        </div>
+      </section>
+
+      <section aria-labelledby="settings-appearance" className="space-y-3">
+        <div>
+          <h4 id="settings-appearance" className="text-[11px] uppercase tracking-widest font-bold text-charcoal-700">
+            Storefront Appearance
+          </h4>
+          <p className="text-[11px] text-charcoal-500 mt-0.5">
+            Switch the live homepage &amp; storefront theme immediately without redeploying.
+          </p>
+        </div>
+
+        <div role="radiogroup" aria-label="Storefront appearance" className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {THEME_OPTIONS.map((theme) => {
+            const selected = form.storefrontTheme === theme.id;
+            return (
+              <button
+                key={theme.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={isReadOnly}
+                onClick={() => set('storefrontTheme', theme.id)}
+                className={`text-left p-4 rounded-2xl border-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed ${
+                  selected
+                    ? 'border-[#111311] bg-[#F7F8F6] shadow-sm'
+                    : 'border-[#E5E8E3] bg-white hover:border-[#BFC5BD]'
+                }`}
+              >
+                {/* Mini Visual Wireframe Preview */}
+                <div
+                  className="rounded-xl p-2.5 mb-3 border border-black/5 space-y-1.5"
+                  style={{ backgroundColor: theme.shellBg }}
+                >
+                  <div className="h-2 w-full rounded-full bg-white/90" />
+                  <div
+                    className="rounded-lg p-2 flex items-center justify-between gap-2"
+                    style={{ backgroundColor: theme.heroBg, color: theme.heroInk }}
+                  >
+                    <div className="space-y-1 flex-1">
+                      <div className="h-1.5 w-12 rounded-full opacity-80" style={{ backgroundColor: theme.accent }} />
+                      <div className="h-2 w-20 rounded-full opacity-90" style={{ backgroundColor: theme.heroInk }} />
+                    </div>
+                    <div className="w-6 h-5 rounded-md opacity-85" style={{ backgroundColor: theme.accent }} />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="text-xs font-semibold text-[#181A18]">{theme.name}</span>
+                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white border border-[#E0E4DE] text-[#4A4E49] shrink-0">
+                    {theme.badge}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#6E736D] leading-relaxed">{theme.description}</p>
+                <div className="flex items-center gap-1.5 mt-2.5">
+                  {theme.swatches.map((hex) => (
+                    <span
+                      key={hex}
+                      className="w-3.5 h-3.5 rounded-full border border-black/10"
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                  {selected && (
+                    <span className="ml-auto text-[10px] uppercase tracking-wider font-bold text-[#3B664A]">
+                      Active
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
 

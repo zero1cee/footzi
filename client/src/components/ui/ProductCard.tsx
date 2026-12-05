@@ -4,6 +4,7 @@ import { Heart, Eye, Star } from 'lucide-react';
 import { Product } from '@/types';
 import { formatINR, optimizeImageUrl } from '@/lib/utils';
 import { useCartStore } from '@/store/useCartStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { Badge } from './Badge';
 
 interface ProductCardProps {
@@ -14,6 +15,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const { toggleWishlist, isInWishlist, setQuickViewProduct } = useCartStore();
+  const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
+  const isV62 = storefrontTheme !== 'classic';
   const wishlisted = isInWishlist(product.id);
 
   // If there is a secondary image and card is hovered (and color isn't manually switched), show secondary image
@@ -24,12 +27,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
   return (
     <div
-      className="group relative flex flex-col bg-ivory-50 border border-ivory-200/90 rounded-sm overflow-hidden transition-all duration-300 hover:border-sand-300 hover:shadow-card"
+      className={
+        isV62
+          ? 'group relative flex flex-col bg-white border border-[#E5E8E3]/80 rounded-[24px] p-2 overflow-hidden transition-all duration-300 hover:shadow-[0_10px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5'
+          : 'group relative flex flex-col bg-ivory-50 border border-ivory-200/90 rounded-sm overflow-hidden transition-all duration-300 hover:border-sand-300 hover:shadow-card'
+      }
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       {/* Image container */}
-      <div className="relative aspect-square w-full overflow-hidden bg-white">
+      <div className={`relative aspect-square w-full overflow-hidden ${isV62 ? 'bg-[#F4F6F3] rounded-[18px]' : 'bg-white'}`}>
         <Link to={`/product/${product.slug}`} className="flex items-center justify-center w-full h-full p-3 sm:p-4">
           <img
             src={optimizeImageUrl(displayImage, 600)}

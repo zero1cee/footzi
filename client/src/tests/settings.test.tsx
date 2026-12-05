@@ -2,10 +2,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnnouncementBar } from '../components/common/AnnouncementBar';
 import { SettingsPanel } from '../components/admin/SettingsPanel';
 import { PincodeEstimator } from '../components/ui/PincodeEstimator';
 import { CheckoutPage } from '../pages/CheckoutPage';
+import { HeroSection } from '../components/home/HeroSection';
 import { DEFAULT_SETTINGS, useSettingsStore } from '../store/useSettingsStore';
 import { useCartStore } from '../store/useCartStore';
 import { MOCK_PRODUCTS } from '../data/mockProducts';
@@ -173,6 +175,51 @@ describe('shop settings on the storefront and in the admin', () => {
       const [, init] = fetchMock.mock.calls[1];
       expect(JSON.parse(init.body).codEnabled).toBe(false);
       expect(useSettingsStore.getState().settings.codEnabled).toBe(false);
+    });
+
+    it('switches storefront appearance in Admin Settings and reflects it live on HeroSection', async () => {
+      const onMessage = vi.fn();
+      const saved = { ...stored, storefrontTheme: 'dark_drop' as const };
+      fetchMock
+        .mockResolvedValueOnce(ok(stored))
+        .mockResolvedValueOnce(ok({ message: 'Settings saved. They apply to new orders straight away.', settings: saved }));
+
+      render(<SettingsPanel token="secret" isReadOnly={false} onMessage={onMessage} />);
+
+      const bentoRadio = await screen.findByRole('radio', { name: /design 1 · bento atelier/i });
+      const darkDropRadio = screen.getByRole('radio', { name: /design 3 · dark hero drop/i });
+      expect(bentoRadio).toHaveAttribute('aria-checked', 'true');
+      expect(darkDropRadio).toHaveAttribute('aria-checked', 'false');
+
+      fireEvent.click(darkDropRadio);
+      expect(darkDropRadio).toHaveAttribute('aria-checked', 'true');
+
+      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
+      await waitFor(() => expect(onMessage).toHaveBeenCalled());
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body).storefrontTheme).toBe('dark_drop');
+      expect(useSettingsStore.getState().settings.storefrontTheme).toBe('dark_drop');
+
+      // Live HeroSection responds immediately across themes
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      fetchMock.mockResolvedValue(ok({ products: [] }));
+      const { rerender } = render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <HeroSection />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      expect(screen.getByRole('heading', { name: /crafted in shadow & patina/i })).toBeInTheDocument();
+
+      useSettingsStore.setState({ settings: { ...stored, storefrontTheme: 'bento' } });
+      rerender(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <HeroSection />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      expect(screen.getByRole('heading', { name: /the architectural shoe/i })).toBeInTheDocument();
     });
 
     it('says so when the settings cannot be loaded', async () => {

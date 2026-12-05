@@ -87,6 +87,7 @@ describe('Shop settings', () => {
         orderExpiryMinutes: expect.any(Number),
         returnWindowDays: expect.any(Number),
         codEnabled: expect.any(Boolean),
+        storefrontTheme: expect.stringMatching(/^(bento|dark_drop|classic)$/),
         announcement: { enabled: expect.any(Boolean), message: expect.any(String) },
       });
     });
@@ -122,6 +123,7 @@ describe('Shop settings', () => {
         [{ returnWindowDays: 0 }, /at least 1 day/i],
         [{ returnWindowDays: 400 }, /at most 60 days/i],
         [{ codEnabled: 'yes' }, /expected boolean|true or false/i],
+        [{ storefrontTheme: 'neon' }, /valid storefront appearance/i],
         [{ announcement: { message: '' } }, /needs a message/i],
         [{ announcement: { message: 'x'.repeat(161) } }, /under 160/i],
         [{ announcement: { code: 'bad code!' } }, /letters, numbers/i],
@@ -255,6 +257,20 @@ describe('Shop settings', () => {
         expect(cancelRes.body.refund).toBeNull();
       } finally {
         await request(app).put('/api/admin/settings').set(auth(adminToken)).send({ codEnabled: before.codEnabled });
+      }
+    });
+
+    it('lets admins switch the live storefront appearance without redeploying', async () => {
+      const before = (await request(app).get('/api/admin/settings').set(auth(adminToken))).body;
+      try {
+        const res = await request(app).put('/api/admin/settings').set(auth(adminToken)).send({ storefrontTheme: 'dark_drop' });
+        expect(res.status).toBe(200);
+        expect(res.body.settings.storefrontTheme).toBe('dark_drop');
+
+        const seen = await request(app).get('/api/settings');
+        expect(seen.body.storefrontTheme).toBe('dark_drop');
+      } finally {
+        await request(app).put('/api/admin/settings').set(auth(adminToken)).send({ storefrontTheme: before.storefrontTheme });
       }
     });
   });

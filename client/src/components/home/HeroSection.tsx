@@ -7,7 +7,7 @@ import { useProducts } from '@/hooks/useProducts';
 import { formatINR, optimizeImageUrl } from '@/lib/utils';
 
 export const HeroSection: React.FC = () => {
-  const { freeShippingThreshold, returnWindowDays } = useSettingsStore((s) => s.settings);
+  const { freeShippingThreshold, returnWindowDays, storefrontTheme } = useSettingsStore((s) => s.settings);
   const { data } = useProducts({ limit: 100 });
 
   const activeProducts = data?.products ?? [];
@@ -21,6 +21,243 @@ export const HeroSection: React.FC = () => {
   const heroImage =
     featuredShoe?.images?.[0] ||
     'https://images.unsplash.com/photo-1614252235316-8c857d38b5f4?auto=format&fit=crop&w=1200&q=85';
+
+  // Design 1: Bento Atelier (Storefront Twin of v62)
+  if (storefrontTheme === 'bento') {
+    return (
+      <section className="bg-[#ECEEEB] pt-4 pb-10 md:pb-14">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* Left Bento Editorial Card */}
+            <div className="lg:col-span-7 bg-white rounded-[28px] p-7 sm:p-10 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-7">
+              <div className="space-y-4">
+                <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-xs font-semibold">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Agra Leathercraft • Contemporary Design
+                </span>
+                <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#181A18] leading-[1.08]">
+                  The Architectural Shoe. Handcrafted in Agra, Designed for Now.
+                </h1>
+                <p className="text-sm sm:text-base text-[#5E635D] max-w-xl leading-relaxed">
+                  Full-grain leathers, anatomic memory footbeds, and geometric poise built for discerning modern India.
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    to="/shop"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#111311] text-white text-xs sm:text-sm font-medium hover:bg-[#2A2D2A] transition-colors shadow-sm"
+                  >
+                    Explore Footwear <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <Link
+                    to="/shop?badge=Artisan+Heritage"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-[#D4D9D2] bg-white text-[#181A18] text-xs sm:text-sm font-medium hover:bg-[#F5F7F4] transition-colors"
+                  >
+                    The Agra Heritage Series
+                  </Link>
+                </div>
+
+                <div className="pt-5 border-t border-[#ECEEEB] grid grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-xl sm:text-2xl font-semibold text-[#181A18]">100%</p>
+                    <p className="text-[11px] text-[#6E736D] mt-0.5">Full-Grain Leather</p>
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-semibold text-[#3B664A]">{formatINR(freeShippingThreshold)}+</p>
+                    <p className="text-[11px] text-[#6E736D] mt-0.5">Free Express Shipping</p>
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-semibold text-[#181A18]">{returnWindowDays} Days</p>
+                    <p className="text-[11px] text-[#6E736D] mt-0.5">Doorstep Exchange</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Bento Showcase Card with subtle v62 tilt */}
+            <div className="lg:col-span-5 bg-white rounded-[28px] p-5 sm:p-6 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] lg:rotate-[0.6deg] hover:rotate-0 transition-transform duration-300 flex flex-col justify-between gap-4 relative">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-3 py-1 rounded-full bg-[#F6EFE2] text-[#8E6F3E] text-[11px] font-semibold">
+                  Agra Origin • Mughal Atelier
+                </span>
+                {featuredShoe && (
+                  <span className="px-3 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-xs font-semibold">
+                    {formatINR(featuredShoe.price)}
+                  </span>
+                )}
+              </div>
+
+              <div className="aspect-[4/3] w-full rounded-[20px] bg-[#F4F6F3] flex items-center justify-center p-5 overflow-hidden group">
+                <img
+                  decoding="async"
+                  ref={(el) => el?.setAttribute('fetchpriority', 'high')}
+                  src={optimizeImageUrl(heroImage, 960)}
+                  alt={featuredShoe?.name || 'Footzi Handcrafted Agra Footwear'}
+                  className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-700"
+                />
+              </div>
+
+              {featuredShoe && (
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <div className="min-w-0">
+                    <span className="text-[10px] uppercase tracking-wider text-[#3B664A] font-semibold block">
+                      Featured Masterpiece
+                    </span>
+                    <p className="text-base font-semibold text-[#181A18] truncate">{featuredShoe.name}</p>
+                    <p className="text-xs text-[#6E736D] truncate">{featuredShoe.material}</p>
+                  </div>
+                  <Link
+                    to={`/product/${featuredShoe.slug}`}
+                    className="w-10 h-10 rounded-full bg-[#111311] text-white hover:bg-[#3B664A] flex items-center justify-center transition-colors shrink-0"
+                    aria-label={`View ${featuredShoe.name}`}
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
+              )}
+
+              {secondaryShoe && (
+                <Link
+                  to={`/product/${secondaryShoe.slug}`}
+                  className="mt-1 flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-[#F6F7F5] hover:bg-[#ECEEEB] transition-colors border border-[#E5E8E3]"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img
+                      decoding="async"
+                      loading="lazy"
+                      src={optimizeImageUrl(
+                        secondaryShoe.images?.[0] || 'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=400&q=80',
+                        240
+                      )}
+                      alt={secondaryShoe.name}
+                      className="w-10 h-10 rounded-xl object-contain bg-white p-1 shrink-0"
+                    />
+                    <span className="text-xs font-medium text-[#181A18] truncate">{secondaryShoe.name}</span>
+                  </div>
+                  <span className="text-xs font-semibold text-[#2F6242] shrink-0">{formatINR(secondaryShoe.price)}</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // Design 3: Dark Hero Drop (Obsidian Spotlight inside v62 Shell)
+  if (storefrontTheme === 'dark_drop') {
+    return (
+      <section className="bg-[#ECEEEB] pt-4 pb-10 md:pb-14">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+          {/* Obsidian Hero Card */}
+          <div className="bg-[#141714] text-white rounded-[30px] p-7 sm:p-10 lg:p-12 shadow-[0_12px_40px_rgba(0,0,0,0.12)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
+              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#24392C] text-[#98C19F] text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5" />
+                Agra Craft • Limited Atelier Release
+              </span>
+
+              <div className="space-y-3">
+                <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-white leading-[1.08]">
+                  The Architectural Shoe. Crafted in Shadow &amp; Patina.
+                </h1>
+                <p className="text-sm sm:text-base text-[#A9AEA8] max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                  Full-grain leathers, Blake-stitched durability, and memory footbeds engineered in Agra for modern India.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
+                <Link
+                  to="/shop"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#98C19F] text-[#0E1A12] text-xs sm:text-sm font-semibold hover:bg-[#B2D5B8] transition-colors"
+                >
+                  Explore Footwear <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  to="/shop?badge=Artisan+Heritage"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-[#343A34] text-[#D8DDD6] text-xs sm:text-sm font-medium hover:bg-[#1E231E] transition-colors"
+                >
+                  The Agra Heritage Series
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <div className="bg-[#1D221D] border border-[#2C332C] rounded-[24px] p-5 space-y-4">
+                <div className="aspect-[5/4] max-h-[380px] w-full rounded-2xl bg-[#252B25] flex items-center justify-center p-5 overflow-hidden group">
+                  <img
+                    decoding="async"
+                    ref={(el) => el?.setAttribute('fetchpriority', 'high')}
+                    src={optimizeImageUrl(heroImage, 960)}
+                    alt={featuredShoe?.name || 'Footzi Handcrafted Agra Footwear'}
+                    className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-700"
+                  />
+                </div>
+
+                {featuredShoe && (
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <div className="min-w-0">
+                      <span className="text-[10px] uppercase tracking-wider text-[#98C19F] font-semibold block">
+                        Featured Masterpiece
+                      </span>
+                      <p className="text-base font-semibold text-white truncate">{featuredShoe.name}</p>
+                      <p className="text-xs text-[#A9AEA8] truncate">
+                        {featuredShoe.material} • {formatINR(featuredShoe.price)}
+                      </p>
+                    </div>
+                    <Link
+                      to={`/product/${featuredShoe.slug}`}
+                      className="w-10 h-10 rounded-full bg-[#98C19F] text-[#0E1A12] hover:bg-white flex items-center justify-center transition-colors shrink-0"
+                      aria-label={`View ${featuredShoe.name}`}
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                )}
+
+                {secondaryShoe && (
+                  <Link
+                    to={`/product/${secondaryShoe.slug}`}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#141714] border border-[#2C332C] hover:border-[#98C19F]/60 transition-colors text-xs"
+                  >
+                    <span className="text-[#E4E7E3] truncate">{secondaryShoe.name}</span>
+                    <span className="text-[#98C19F] font-semibold shrink-0">{formatINR(secondaryShoe.price)}</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 3 Floating Pastel Value Pills below Dark Hero */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white rounded-[22px] p-4 border border-[#E5E8E3] shadow-xs sm:-rotate-[0.5deg] hover:rotate-0 transition-transform flex items-center gap-3.5">
+              <span className="w-10 h-10 rounded-full bg-[#E3F2E7] text-[#2F6242] font-bold text-sm flex items-center justify-center shrink-0">100%</span>
+              <div>
+                <p className="text-sm font-semibold text-[#181A18]">Full-Grain Leather</p>
+                <p className="text-xs text-[#6E736D]">Certified Agra craftsmanship</p>
+              </div>
+            </div>
+            <div className="bg-white rounded-[22px] p-4 border border-[#E5E8E3] shadow-xs flex items-center gap-3.5">
+              <span className="w-10 h-10 rounded-full bg-[#F5EFE0] text-[#8E6F3E] font-bold text-xs flex items-center justify-center shrink-0">₹</span>
+              <div>
+                <p className="text-sm font-semibold text-[#181A18]">Free Ship {formatINR(freeShippingThreshold)}+</p>
+                <p className="text-xs text-[#6E736D]">Insured Delhivery Express</p>
+              </div>
+            </div>
+            <div className="bg-white rounded-[22px] p-4 border border-[#E5E8E3] shadow-xs sm:rotate-[0.5deg] hover:rotate-0 transition-transform flex items-center gap-3.5">
+              <span className="w-10 h-10 rounded-full bg-[#ECEAF6] text-[#5B5896] font-bold text-sm flex items-center justify-center shrink-0">{returnWindowDays}d</span>
+              <div>
+                <p className="text-sm font-semibold text-[#181A18]">{returnWindowDays}-Day Size Swap</p>
+                <p className="text-xs text-[#6E736D]">Doorstep reverse pickup</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="relative overflow-hidden bg-ivory-100 border-b border-ivory-200">

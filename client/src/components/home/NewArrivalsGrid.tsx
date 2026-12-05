@@ -4,11 +4,14 @@ import { ArrowRight, Loader2, Sparkles } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { Button } from '@/components/ui/Button';
+import { useSettingsStore } from '@/store/useSettingsStore';
 
 const CATEGORIES = ['All', 'Sports', 'Sneakers', 'Oxfords', 'Boots'] as const;
 
 export const NewArrivalsGrid: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
+  const isV62 = storefrontTheme !== 'classic';
 
   // Share the homepage catalog query with HeroSection & FeaturedCollections so
   // initial load sends 1 product request instead of 2 and tab switches are instant.
@@ -22,30 +25,38 @@ export const NewArrivalsGrid: React.FC = () => {
   }, [data, selectedCategory]);
 
   return (
-    <section className="py-16 md:py-24 bg-ivory-100 border-b border-ivory-200">
+    <section className={isV62 ? 'py-12 md:py-16 bg-[#ECEEEB]' : 'py-16 md:py-24 bg-ivory-100 border-b border-ivory-200'}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header with Category Tabs */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
           <div>
-            <span className="text-[11px] uppercase tracking-widest text-sand-600 font-semibold block mb-1">
+            <span className={`text-[11px] uppercase tracking-widest font-semibold block mb-1 ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}>
               Seasonal Releases
             </span>
-            <h2 className="font-serif text-3xl sm:text-4xl font-medium text-charcoal-950">
+            <h2 className={isV62 ? 'text-2xl sm:text-4xl font-semibold text-[#181A18]' : 'font-serif text-3xl sm:text-4xl font-medium text-charcoal-950'}>
               The Curated Collection
             </h2>
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-2 border-b md:border-b-0 border-ivory-300 pb-2 md:pb-0">
+          <div className={`flex flex-wrap items-center gap-1.5 ${isV62 ? 'bg-white p-1.5 rounded-full border border-[#E5E8E3] shadow-xs' : 'border-b md:border-b-0 border-ivory-300 pb-2 md:pb-0 gap-2'}`}>
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2.5 text-xs uppercase tracking-wider font-medium rounded-xs transition-all ${
-                  selectedCategory === cat
-                    ? 'bg-charcoal-900 text-ivory-50 shadow-sm'
-                    : 'bg-ivory-200 text-charcoal-700 hover:bg-ivory-300 hover:text-charcoal-900'
-                }`}
+                className={
+                  isV62
+                    ? `px-4 py-1.5 text-xs font-medium rounded-full transition-all ${
+                        selectedCategory === cat
+                          ? 'bg-[#111311] text-white'
+                          : 'text-[#6E736D] hover:text-[#181A18] hover:bg-[#F3F5F2]'
+                      }`
+                    : `px-4 py-2.5 text-xs uppercase tracking-wider font-medium rounded-xs transition-all ${
+                        selectedCategory === cat
+                          ? 'bg-charcoal-900 text-ivory-50 shadow-sm'
+                          : 'bg-ivory-200 text-charcoal-700 hover:bg-ivory-300 hover:text-charcoal-900'
+                      }`
+                }
               >
                 {cat}
               </button>

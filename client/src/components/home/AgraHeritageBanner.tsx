@@ -2,15 +2,31 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Compass, Scissors, ShieldAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { useSettingsStore } from '@/store/useSettingsStore';
 
 export const AgraHeritageBanner: React.FC = () => {
+  const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
+  const isV62 = storefrontTheme !== 'classic';
   return (
-    <section id="heritage" className="py-20 md:py-28 bg-[#F4EFE6] relative overflow-hidden border-b border-ivory-300">
+    <section
+      id="heritage"
+      className={
+        isV62
+          ? 'py-14 md:py-20 bg-[#ECEEEB] relative overflow-hidden'
+          : 'py-20 md:py-28 bg-[#F4EFE6] relative overflow-hidden border-b border-ivory-300'
+      }
+    >
       {/* Background Jaali pattern */}
-      <div className="absolute inset-0 bg-agra-jaali opacity-30 pointer-events-none" />
+      {!isV62 && <div className="absolute inset-0 bg-agra-jaali opacity-30 pointer-events-none" />}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+        <div
+          className={
+            isV62
+              ? 'bg-white rounded-[30px] p-6 sm:p-10 lg:p-12 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center'
+              : 'grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center'
+          }
+        >
           
           {/* Left: Architectural Visual Composition */}
           <div className="lg:col-span-5 relative">

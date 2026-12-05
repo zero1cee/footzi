@@ -9,6 +9,8 @@ export interface IAnnouncement {
   code: string;
 }
 
+export type StorefrontTheme = 'bento' | 'dark_drop' | 'classic';
+
 export interface IShopSettings {
   /** Orders at or above this subtotal (rupees) ship free. 0 means everything ships free. */
   freeShippingThreshold: number;
@@ -20,6 +22,8 @@ export interface IShopSettings {
   returnWindowDays: number;
   /** Whether Cash on Delivery is available at checkout. */
   codEnabled: boolean;
+  /** Live visual appearance of the customer storefront. */
+  storefrontTheme: StorefrontTheme;
   announcement: IAnnouncement;
 }
 
@@ -38,6 +42,7 @@ const SettingSchema = new Schema<ISetting>(
     orderExpiryMinutes: { type: Number, min: 5, max: 1440 },
     returnWindowDays: { type: Number, min: 1, max: 60 },
     codEnabled: { type: Boolean },
+    storefrontTheme: { type: String, enum: ['bento', 'dark_drop', 'classic'] },
     announcement: {
       enabled: { type: Boolean },
       label: { type: String, maxlength: 40 },

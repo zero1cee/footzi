@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, ShoppingBag, Heart, User, Menu, X, ArrowRight, LogOut, Shield } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { SearchSuggest } from '@/components/common/SearchSuggest';
 
 export const Navbar: React.FC = () => {
@@ -15,6 +16,8 @@ export const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const { toggleCart, getTotalItemsCount, wishlist } = useCartStore();
   const { user, isAuthenticated, logout } = useAuthStore();
+  const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
+  const isV62 = storefrontTheme !== 'classic';
   const totalCartCount = getTotalItemsCount();
 
   useEffect(() => {
@@ -60,13 +63,19 @@ export const Navbar: React.FC = () => {
   return (
     <header
       className={`sticky top-0 z-40 w-full transition-all duration-300 ${
-        isScrolled
-          ? 'bg-ivory-100/95 backdrop-blur-md shadow-subtle border-b border-ivory-300/80 py-3.5'
-          : 'bg-ivory-100/90 backdrop-blur-sm border-b border-ivory-200 py-4'
+        isV62
+          ? `bg-[#ECEEEB]/90 backdrop-blur-md ${isScrolled ? 'py-2.5' : 'py-3.5'}`
+          : isScrolled
+            ? 'bg-ivory-100/95 backdrop-blur-md shadow-subtle border-b border-ivory-300/80 py-3.5'
+            : 'bg-ivory-100/90 backdrop-blur-sm border-b border-ivory-200 py-4'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between">
+        <div
+          className={`flex items-center justify-between ${
+            isV62 ? 'bg-white rounded-full px-4 sm:px-6 py-2 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#E5E8E3]' : ''
+          }`}
+        >
           {/* Mobile hamburger menu toggle */}
           <div className="flex items-center lg:hidden">
             <button
@@ -80,32 +89,65 @@ export const Navbar: React.FC = () => {
 
           {/* Brand Logo */}
           <div className="flex items-center">
-            <Link to="/" className="flex flex-col items-center group">
-              <span className="font-serif text-2xl sm:text-3xl font-semibold tracking-widest text-charcoal-900 group-hover:text-sand-600 transition-colors uppercase">
-                FOOTZI
-              </span>
-              <span className="text-[9px] tracking-ultra text-charcoal-500 uppercase -mt-1 font-light">
-                Agra • Atelier
-              </span>
+            <Link to="/" className="flex items-center gap-2.5 group">
+              {isV62 && (
+                <svg viewBox="0 0 40 40" className="w-7 h-7 shrink-0" aria-hidden="true">
+                  {Array.from({ length: 18 }, (_, i) => (
+                    <line
+                      key={i}
+                      x1="20"
+                      y1="20"
+                      x2="20"
+                      y2="3"
+                      stroke="#3B664A"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      transform={`rotate(${(i * 360) / 18} 20 20)`}
+                    />
+                  ))}
+                </svg>
+              )}
+              <div className="flex flex-col items-start">
+                <span
+                  className={`${
+                    isV62 ? 'text-xl sm:text-2xl tracking-[0.22em] text-[#181A18]' : 'font-serif text-2xl sm:text-3xl tracking-widest text-charcoal-900'
+                  } font-semibold group-hover:text-[#3B664A] transition-colors uppercase`}
+                >
+                  FOOTZI
+                </span>
+                {!isV62 && (
+                  <span className="text-[9px] tracking-ultra text-charcoal-500 uppercase -mt-1 font-light">
+                    Agra • Atelier
+                  </span>
+                )}
+              </div>
             </Link>
           </div>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center space-x-8">
+          <nav className={`hidden lg:flex items-center ${isV62 ? 'space-x-1.5' : 'space-x-8'}`}>
             {navLinks.map((link) => {
               const isActive = location.pathname + location.search === link.href;
               return (
                 <Link
                   key={link.name}
                   to={link.href}
-                  className={`text-xs uppercase tracking-widest font-medium transition-all duration-200 relative py-1 ${
-                    isActive
-                      ? 'text-charcoal-950 font-semibold'
-                      : 'text-charcoal-700 hover:text-charcoal-950'
-                  }`}
+                  className={
+                    isV62
+                      ? `px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 ${
+                          isActive
+                            ? 'bg-[#111311] text-white'
+                            : 'text-[#4A4E49] hover:text-[#181A18] hover:bg-[#F3F5F2]'
+                        }`
+                      : `text-xs uppercase tracking-widest font-medium transition-all duration-200 relative py-1 ${
+                          isActive
+                            ? 'text-charcoal-950 font-semibold'
+                            : 'text-charcoal-700 hover:text-charcoal-950'
+                        }`
+                  }
                 >
                   {link.name}
-                  {isActive && (
+                  {!isV62 && isActive && (
                     <span className="absolute bottom-0 left-0 w-full h-[1.5px] bg-charcoal-900" />
                   )}
                 </Link>
