@@ -153,11 +153,56 @@
     border-color: #3B664A;
   }
 
-  /* Haven v62 consistency for inner buttons, pills, and inputs inside Admin Control Deck */
+  /* Haven v62 consistency for inner buttons, pills, panels, and inputs inside Admin Control Deck */
+  .theme-v62-admin :is(h1, h2, h3, h4, .font-serif) {
+    font-family: var(--font-sans);
+    letter-spacing: -0.02em;
+  }
+
+  .theme-v62-admin .bg-ivory-50 {
+    background-color: #F6F7F5;
+  }
+
+  .theme-v62-admin .bg-ivory-100 {
+    background-color: #ECEEEB;
+  }
+
+  .theme-v62-admin .bg-ivory-200 {
+    background-color: #E3E7E1;
+  }
+
+  .theme-v62-admin :is(.border-ivory-200, .border-ivory-300) {
+    border-color: #DFE3DC;
+  }
+
+  .theme-v62-admin .bg-sand-100 {
+    background-color: #E3F2E7;
+  }
+
+  .theme-v62-admin .bg-sand-50 {
+    background-color: #F3F7F4;
+  }
+
+  .theme-v62-admin :is(.text-sand-600, .text-sand-700) {
+    color: #3B664A;
+  }
+
+  .theme-v62-admin :is(.border-sand-400, .border-sand-500) {
+    border-color: #3B664A;
+  }
+
+  .theme-v62-admin :is(form.rounded-xs, div.rounded-xs, fieldset.rounded-xs) {
+    border-radius: 16px;
+  }
+
   .theme-v62-admin button.rounded-xs,
   .theme-v62-admin a.rounded-xs,
   .theme-v62-admin span.rounded-xs {
     border-radius: 9999px;
+  }
+
+  .theme-v62-admin :is(input, select, textarea) {
+    accent-color: #3B664A;
   }
 
   .theme-v62-admin input.rounded-xs,
@@ -165,5 +210,9 @@
   .theme-v62-admin textarea.rounded-xs {
     border-radius: 12px;
     border-color: #DFE3DC;
+  }
+
+  .theme-v62-admin :is(input:focus, select:focus, textarea:focus) {
+    border-color: #3B664A;
   }
 }

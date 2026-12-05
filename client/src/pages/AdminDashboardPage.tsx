@@ -839,7 +839,7 @@ export const AdminDashboardPage: React.FC = () => {
                             <img decoding="async" loading="lazy"
                               src={product.images ? product.images[0] : ''}
                               alt={product.name}
-                              className="w-10 h-10 object-cover rounded-xs border border-ivory-300"
+                              className="w-10 h-10 object-contain rounded-xl border border-[#DFE3DC] bg-[#F4F6F3] p-0.5"
                             />
                             <div>
                               <p className="font-semibold text-charcoal-900">{product.name}</p>
@@ -1072,7 +1072,7 @@ export const AdminDashboardPage: React.FC = () => {
                             min={0}
                             value={editingStockVal}
                             onChange={(e) => setEditingStockVal(Number(e.target.value))}
-                            className="w-20 p-1 border border-charcoal-900 rounded-xs text-xs"
+                            className="w-20 px-2.5 py-1 border border-[#3B664A] rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#98C19F]/40"
                           />
                         ) : (
                           <span className={`font-semibold ${inv.availableStock <= 5 ? 'text-amber-700' : 'text-charcoal-900'}`}>

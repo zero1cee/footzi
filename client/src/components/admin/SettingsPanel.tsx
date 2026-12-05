@@ -103,7 +103,7 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
 
   if (!form) {
     return error ? (
-      <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xs">{error}</div>
+      <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-2xl">{error}</div>
     ) : (
       <p role="status" className="text-xs text-charcoal-500 py-10 text-center">Loading the settings…</p>
     );
@@ -155,7 +155,7 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
         <p className="text-xs text-charcoal-500 mt-0.5">The rules the shop runs by. New orders use changes straight away and the storefront follows within a couple of minutes. Existing orders keep what they were charged.</p>
       </div>
 
-      {error && <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xs">{error}</div>}
+      {error && <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-2xl">{error}</div>}
       {isReadOnly && <p className="text-[11px] text-charcoal-500">The read-only demo can look but not change settings.</p>}
 
       <section aria-labelledby="settings-shipping" className="space-y-4">
@@ -179,14 +179,14 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
 
       <section aria-labelledby="settings-payments" className="space-y-3">
         <h4 id="settings-payments" className="text-[11px] uppercase tracking-widest font-bold text-charcoal-700">Payments & Checkout</h4>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-ivory-50 border border-ivory-300 rounded-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-[#F6F7F5] border border-[#DFE3DC] rounded-2xl">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <label htmlFor="set-cod" className="text-xs font-semibold text-charcoal-900 cursor-pointer">
                 Cash on Delivery (COD)
               </label>
               <span
-                className={`text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-xs border ${
+                className={`text-[10px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full border ${
                   form.codEnabled
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                     : 'bg-amber-50 text-amber-800 border-amber-200'
@@ -208,7 +208,7 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
               checked={form.codEnabled}
               disabled={isReadOnly}
               onChange={(e) => set('codEnabled', e.target.checked)}
-              className="h-4 w-4 accent-charcoal-900 cursor-pointer disabled:cursor-not-allowed"
+              className="h-4 w-4 accent-[#3B664A] cursor-pointer disabled:cursor-not-allowed"
             />
             <span>{form.codEnabled ? 'Enabled' : 'Disabled'}</span>
           </label>
