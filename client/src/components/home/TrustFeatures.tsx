@@ -35,6 +35,13 @@ const REVIEWS = [
   },
 ];
 
+const ASSURANCE_PILLARS = [
+  { icon: PackageCheck, title: 'Workshop QA', subtitle: 'Inspected in Agra' },
+  { icon: Truck, title: 'Express Courier', subtitle: 'Insured AWB tracking' },
+  { icon: RefreshCcw, title: 'Doorstep Exchange', subtitleKey: 'exchange' as const },
+  { icon: ShieldCheck, title: 'Razorpay Secured', subtitle: 'UPI, Cards & NetBanking' },
+];
+
 export const TrustFeatures: React.FC = () => {
   const { returnWindowDays, storefrontTheme } = useSettingsStore((s) => s.settings);
   const isV62 = storefrontTheme !== 'classic';
@@ -69,7 +76,12 @@ export const TrustFeatures: React.FC = () => {
               <div>
                 <div className="flex items-center gap-1 mb-3">
                   {[...Array(review.rating)].map((_, r) => (
-                    <Star key={r} className="w-3.5 h-3.5 fill-sand-400 text-sand-400" />
+                    <Star
+                      key={r}
+                      className={`w-3.5 h-3.5 ${
+                        isV62 ? 'fill-[#3B664A] text-[#3B664A]' : 'fill-sand-400 text-sand-400'
+                      }`}
+                    />
                   ))}
                 </div>
 
@@ -82,7 +94,7 @@ export const TrustFeatures: React.FC = () => {
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-ivory-100 flex items-center justify-between">
+              <div className={`pt-4 border-t flex items-center justify-between ${isV62 ? 'border-[#ECEEEB]' : 'border-ivory-100'}`}>
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-semibold text-charcoal-900">{review.author}</span>
@@ -94,7 +106,7 @@ export const TrustFeatures: React.FC = () => {
                   </div>
                   <span className="text-[10px] text-charcoal-500">{review.location}</span>
                 </div>
-                <span className="text-[10px] text-sand-600 font-medium max-w-[100px] text-right truncate">
+                <span className={`text-[10px] font-medium max-w-[110px] text-right truncate ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}>
                   {review.productName}
                 </span>
               </div>
@@ -124,26 +136,24 @@ export const TrustFeatures: React.FC = () => {
             </div>
 
             <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-              <div className="bg-charcoal-800/80 p-4 rounded-xs border border-charcoal-700">
-                <PackageCheck className="w-6 h-6 text-sand-400 mx-auto mb-2" />
-                <p className="text-xs font-semibold text-ivory-100">Workshop QA</p>
-                <p className="text-[10px] text-charcoal-400 mt-1">Inspected in Agra</p>
-              </div>
-              <div className="bg-charcoal-800/80 p-4 rounded-xs border border-charcoal-700">
-                <Truck className="w-6 h-6 text-sand-400 mx-auto mb-2" />
-                <p className="text-xs font-semibold text-ivory-100">Express Courier</p>
-                <p className="text-[10px] text-charcoal-400 mt-1">Insured AWB tracking</p>
-              </div>
-              <div className="bg-charcoal-800/80 p-4 rounded-xs border border-charcoal-700">
-                <RefreshCcw className="w-6 h-6 text-sand-400 mx-auto mb-2" />
-                <p className="text-xs font-semibold text-ivory-100">Doorstep Exchange</p>
-                <p className="text-[10px] text-charcoal-400 mt-1">Size swap in {returnWindowDays} days</p>
-              </div>
-              <div className="bg-charcoal-800/80 p-4 rounded-xs border border-charcoal-700">
-                <ShieldCheck className="w-6 h-6 text-sand-400 mx-auto mb-2" />
-                <p className="text-xs font-semibold text-ivory-100">Razorpay Secured</p>
-                <p className="text-[10px] text-charcoal-400 mt-1">UPI, Cards & NetBanking</p>
-              </div>
+              {ASSURANCE_PILLARS.map((item) => {
+                const Icon = item.icon;
+                const sub = 'subtitleKey' in item ? `Size swap in ${returnWindowDays} days` : item.subtitle;
+                return (
+                  <div
+                    key={item.title}
+                    className={
+                      isV62
+                        ? 'bg-[#1D221D] p-4 rounded-[18px] border border-[#2C332C]'
+                        : 'bg-charcoal-800/80 p-4 rounded-xs border border-charcoal-700'
+                    }
+                  >
+                    <Icon className={`w-6 h-6 mx-auto mb-2 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
+                    <p className="text-xs font-semibold text-ivory-100">{item.title}</p>
+                    <p className="text-[10px] text-charcoal-400 mt-1">{sub}</p>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

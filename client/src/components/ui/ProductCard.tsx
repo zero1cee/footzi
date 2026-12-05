@@ -61,7 +61,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             </Badge>
           )}
           {product.discountPercent > 0 && (
-            <span className="text-[10px] font-semibold tracking-wider text-white bg-charcoal-900 px-2 py-0.5 rounded-xs w-max">
+            <span
+              className={`text-[10px] font-semibold tracking-wider px-2.5 py-0.5 w-max ${
+                isV62 ? 'bg-[#E3F2E7] text-[#2F6242] rounded-full' : 'text-white bg-charcoal-900 rounded-xs'
+              }`}
+            >
               -{product.discountPercent}%
             </span>
           )}
@@ -92,7 +96,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             setQuickViewProduct(product);
           }}
           aria-label={`Quick view ${product.name}`}
-          className="sm:hidden absolute bottom-3 right-3 z-10 w-9 h-9 rounded-full bg-white/95 backdrop-blur-sm flex items-center justify-center text-charcoal-800 shadow-md border border-ivory-300 hover:bg-charcoal-900 hover:text-white transition-colors"
+          className={`sm:hidden absolute bottom-3 right-3 z-10 w-9 h-9 rounded-full bg-white/95 backdrop-blur-sm flex items-center justify-center text-charcoal-800 shadow-md border hover:bg-charcoal-900 hover:text-white transition-colors ${
+            isV62 ? 'border-[#DFE3DC]' : 'border-ivory-300'
+          }`}
         >
           <Eye className="w-4 h-4" />
         </button>
@@ -172,7 +178,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         )}
 
         {/* Footer: Price & Sizes */}
-        <div className="mt-auto pt-3 border-t border-ivory-200/80 flex items-center justify-between">
+        <div className={`mt-auto pt-3 border-t flex items-center justify-between ${isV62 ? 'border-[#ECEEEB]' : 'border-ivory-200/80'}`}>
           <div className="flex items-baseline gap-2">
             <span className="font-sans font-semibold text-charcoal-900 text-sm">
               {formatINR(product.price)}

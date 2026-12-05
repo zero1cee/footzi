@@ -93,7 +93,11 @@ export const CraftsmanshipStory: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-ivory-100 flex items-center text-[10px] uppercase tracking-widest text-sand-600 font-medium">
+                <div
+                  className={`mt-6 pt-4 border-t flex items-center text-[10px] uppercase tracking-widest font-medium ${
+                    isV62 ? 'border-[#ECEEEB] text-[#3B664A]' : 'border-ivory-100 text-sand-600'
+                  }`}
+                >
                   Artisan Standard
                 </div>
               </div>

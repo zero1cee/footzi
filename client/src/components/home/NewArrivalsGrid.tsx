@@ -67,12 +67,16 @@ export const NewArrivalsGrid: React.FC = () => {
         {/* Product Grid */}
         {isLoading && !data ? (
           <div className="py-20 flex justify-center items-center">
-            <Loader2 className="w-8 h-8 animate-spin text-sand-500" />
+            <Loader2 className={`w-8 h-8 animate-spin ${isV62 ? 'text-[#3B664A]' : 'text-sand-500'}`} />
           </div>
         ) : displayedProducts.length === 0 ? (
-          <div className="bg-white border border-ivory-200 rounded-xs p-12 text-center space-y-3 max-w-xl mx-auto shadow-sm">
-            <Sparkles className="w-8 h-8 text-sand-500 mx-auto" />
-            <h3 className="font-serif text-xl font-medium text-charcoal-900">
+          <div
+            className={`bg-white border p-12 text-center space-y-3 max-w-xl mx-auto shadow-sm ${
+              isV62 ? 'border-[#E5E8E3]/80 rounded-[24px]' : 'border-ivory-200 rounded-xs'
+            }`}
+          >
+            <Sparkles className={`w-8 h-8 mx-auto ${isV62 ? 'text-[#3B664A]' : 'text-sand-500'}`} />
+            <h3 className={isV62 ? 'text-xl font-semibold text-[#181A18]' : 'font-serif text-xl font-medium text-charcoal-900'}>
               {selectedCategory === 'All'
                 ? 'New silhouettes are being curated'
                 : `No active ${selectedCategory.toLowerCase()} available right now`}
@@ -82,7 +86,12 @@ export const NewArrivalsGrid: React.FC = () => {
             </p>
             {selectedCategory !== 'All' && (
               <div className="pt-2">
-                <Button variant="outline" size="sm" onClick={() => setSelectedCategory('All')}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedCategory('All')}
+                  className={isV62 ? '!rounded-full' : ''}
+                >
                   View All Categories
                 </Button>
               </div>
@@ -100,7 +109,13 @@ export const NewArrivalsGrid: React.FC = () => {
         {displayedProducts.length > 0 && (
           <div className="mt-14 text-center">
             <Link to="/shop">
-              <Button variant="outline" size="lg" className="gap-2">
+              <Button
+                variant="outline"
+                size="lg"
+                className={`gap-2 ${
+                  isV62 ? '!rounded-full !bg-white !border-[#D4D9D2] hover:!bg-[#111311] hover:!text-white hover:!border-[#111311]' : ''
+                }`}
+              >
                 Explore All Footwear Styles <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>

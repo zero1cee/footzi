@@ -10,7 +10,6 @@ export const Navbar: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [quickSearch, setQuickSearch] = useState('');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   
   const location = useLocation();
@@ -158,38 +157,8 @@ export const Navbar: React.FC = () => {
 
           {/* Action Icons */}
           <div className="flex items-center space-x-0 sm:space-x-2">
-            {/* Inline Capsule Search Pill on Desktop for v62 */}
-            {isV62 && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const q = quickSearch.trim();
-                  if (q) {
-                    navigate(`/shop?search=${encodeURIComponent(q)}`);
-                    setQuickSearch('');
-                  } else {
-                    setSearchOpen(!searchOpen);
-                  }
-                }}
-                className="hidden md:flex items-center bg-[#F3F5F2] hover:bg-[#ECEEEB] rounded-full pl-3.5 pr-1 py-1 border border-[#E0E4DE] focus-within:border-[#3B664A] transition-colors mr-1"
-              >
-                <input
-                  type="search"
-                  value={quickSearch}
-                  onChange={(e) => setQuickSearch(e.target.value)}
-                  placeholder="Search shoes..."
-                  aria-label="Quick search footwear"
-                  className="w-24 lg:w-32 bg-transparent text-xs text-[#181A18] placeholder:text-[#6E736D] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  aria-label="Submit footwear search"
-                  className="w-7 h-7 rounded-full bg-[#111311] text-white flex items-center justify-center hover:bg-[#3B664A] transition-colors shrink-0"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-              </form>
-            )}
+            {/* Inline Capsule Search Pill with Live Type-Ahead on Desktop for v62 */}
+            {isV62 && <SearchSuggest variant="capsule" onDone={() => setSearchOpen(false)} />}
 
             {/* Search Toggle */}
             <button
@@ -209,7 +178,11 @@ export const Navbar: React.FC = () => {
               <div className="relative">
                 <Heart className="w-4 h-4 sm:w-5 sm:h-5" />
                 {wishlist.length > 0 && (
-                  <span className="absolute -top-1.5 -right-2 bg-sand-400 text-charcoal-950 text-[10px] font-bold min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center">
+                  <span
+                    className={`absolute -top-1.5 -right-2 text-[10px] font-bold min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center ${
+                      isV62 ? 'bg-[#3B664A] text-white' : 'bg-sand-400 text-charcoal-950'
+                    }`}
+                  >
                     {wishlist.length}
                   </span>
                 )}
@@ -224,7 +197,13 @@ export const Navbar: React.FC = () => {
                   className="flex items-center gap-1.5 p-1.5 text-charcoal-700 hover:text-charcoal-950 focus:outline-none"
                   aria-label="User profile menu"
                 >
-                  <div className="w-7 h-7 rounded-full bg-sand-200 text-charcoal-900 border border-sand-400/50 flex items-center justify-center text-[11px] font-bold">
+                  <div
+                    className={`w-7 h-7 rounded-full border flex items-center justify-center text-[11px] font-bold ${
+                      isV62
+                        ? 'bg-[#E3F2E7] text-[#2F6242] border-[#C5DEC9]'
+                        : 'bg-sand-200 text-charcoal-900 border-sand-400/50'
+                    }`}
+                  >
                     {user.name.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase()}
                   </div>
                 </button>
@@ -238,10 +217,12 @@ export const Navbar: React.FC = () => {
                       aria-hidden="true"
                     />
                     <div
-                      className="absolute right-0 mt-2 w-48 bg-white border border-ivory-300 rounded-xs shadow-xl py-1 z-50 animate-fade-in"
+                      className={`absolute right-0 mt-2 w-48 bg-white shadow-xl py-1.5 z-50 animate-fade-in ${
+                        isV62 ? 'border border-[#E5E8E3] rounded-2xl' : 'border border-ivory-300 rounded-xs'
+                      }`}
                       onMouseLeave={() => setUserMenuOpen(false)}
                     >
-                    <div className="px-3 py-2 border-b border-ivory-200">
+                    <div className={`px-3 py-2 border-b ${isV62 ? 'border-[#ECEEEB]' : 'border-ivory-200'}`}>
                       <p className="text-xs font-semibold text-charcoal-900 truncate">{user.name}</p>
                       <p className="text-[10px] text-charcoal-500 truncate">{user.email}</p>
                     </div>
@@ -249,7 +230,9 @@ export const Navbar: React.FC = () => {
                     <Link
                       to="/account"
                       onClick={() => setUserMenuOpen(false)}
-                      className="block px-3 py-2 text-xs text-charcoal-700 hover:bg-ivory-100 hover:text-charcoal-950"
+                      className={`block px-3 py-2 text-xs text-charcoal-700 hover:text-charcoal-950 ${
+                        isV62 ? 'hover:bg-[#F5F7F4]' : 'hover:bg-ivory-100'
+                      }`}
                     >
                       Account & Orders
                     </Link>
@@ -258,7 +241,11 @@ export const Navbar: React.FC = () => {
                       <Link
                         to="/admin"
                         onClick={() => setUserMenuOpen(false)}
-                        className="block px-3 py-2 text-xs text-sand-700 font-semibold hover:bg-sand-50"
+                        className={`block px-3 py-2 text-xs font-semibold ${
+                          isV62
+                            ? 'text-[#3B664A] hover:bg-[#E3F2E7]/60'
+                            : 'text-sand-700 hover:bg-sand-50'
+                        }`}
                       >
                         <span className="flex items-center gap-1.5">
                           <Shield className="w-3.5 h-3.5" /> Admin Control Deck
@@ -266,7 +253,7 @@ export const Navbar: React.FC = () => {
                       </Link>
                     )}
 
-                    <div className="border-t border-ivory-200">
+                    <div className={`border-t ${isV62 ? 'border-[#ECEEEB]' : 'border-ivory-200'}`}>
                       <button
                         onClick={() => {
                           logout();
@@ -330,41 +317,51 @@ export const Navbar: React.FC = () => {
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="lg:hidden fixed inset-x-0 top-full bg-ivory-100 border-b border-ivory-300 px-6 py-6 shadow-xl animate-fade-in z-40 max-h-[calc(100vh-80px)] overflow-y-auto">
-            <div className="flex flex-col space-y-4">
+          <div
+            className={
+              isV62
+                ? 'lg:hidden fixed inset-x-4 top-[calc(100%+8px)] bg-white border border-[#E5E8E3] rounded-[24px] px-5 py-5 shadow-xl animate-fade-in z-40 max-h-[calc(100vh-100px)] overflow-y-auto'
+                : 'lg:hidden fixed inset-x-0 top-full bg-ivory-100 border-b border-ivory-300 px-6 py-6 shadow-xl animate-fade-in z-40 max-h-[calc(100vh-80px)] overflow-y-auto'
+            }
+          >
+            <div className="flex flex-col space-y-2.5">
               {navLinks.map((link) => (
                 <Link
                   key={link.name}
                   to={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-sm font-medium uppercase tracking-widest text-charcoal-800 hover:text-charcoal-950 flex items-center justify-between py-2 border-b border-ivory-200"
+                  className={
+                    isV62
+                      ? 'text-sm font-medium text-[#181A18] hover:text-[#3B664A] hover:bg-[#F5F7F4] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors'
+                      : 'text-sm font-medium uppercase tracking-widest text-charcoal-800 hover:text-charcoal-950 flex items-center justify-between py-2 border-b border-ivory-200'
+                  }
                 >
                   <span>{link.name}</span>
-                  <ArrowRight className="w-4 h-4 text-charcoal-400" />
+                  <ArrowRight className={`w-4 h-4 ${isV62 ? 'text-[#3B664A]' : 'text-charcoal-400'}`} />
                 </Link>
               ))}
-              <div className="pt-2 flex flex-col gap-1.5">
+              <div className={`pt-3 flex flex-col gap-1.5 ${isV62 ? 'border-t border-[#ECEEEB]' : ''}`}>
                 {isAuthenticated && user ? (
                   <Link
                     to="/account"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="text-xs uppercase tracking-wider font-semibold text-charcoal-800 py-2 flex items-center gap-2"
+                    className={`text-xs uppercase tracking-wider font-semibold text-charcoal-800 py-2 flex items-center gap-2 ${isV62 ? 'px-3.5 rounded-xl hover:bg-[#F5F7F4]' : ''}`}
                   >
-                    <User className="w-4 h-4 text-sand-600" /> Account & Orders
+                    <User className={`w-4 h-4 ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`} /> Account & Orders
                   </Link>
                 ) : (
                   <Link
                     to="/login"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="text-xs uppercase tracking-wider font-semibold text-charcoal-800 py-2 flex items-center gap-2"
+                    className={`text-xs uppercase tracking-wider font-semibold text-charcoal-800 py-2 flex items-center gap-2 ${isV62 ? 'px-3.5 rounded-xl hover:bg-[#F5F7F4]' : ''}`}
                   >
-                    <User className="w-4 h-4 text-sand-600" /> Sign In / Register
+                    <User className={`w-4 h-4 ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`} /> Sign In / Register
                   </Link>
                 )}
                 <Link
                   to="/track-order"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-xs uppercase tracking-wider font-medium text-charcoal-600 py-1.5 flex items-center gap-2"
+                  className={`text-xs uppercase tracking-wider font-medium text-charcoal-600 py-1.5 flex items-center gap-2 ${isV62 ? 'px-3.5 rounded-xl hover:bg-[#F5F7F4]' : ''}`}
                 >
                   Track an Order
                 </Link>
@@ -372,7 +369,9 @@ export const Navbar: React.FC = () => {
                   <Link
                     to="/admin"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="text-xs uppercase tracking-wider font-semibold text-sand-600 py-2 flex items-center gap-2"
+                    className={`text-xs uppercase tracking-wider font-semibold py-2 flex items-center gap-2 ${
+                      isV62 ? 'px-3.5 rounded-xl text-[#3B664A] hover:bg-[#E3F2E7]/60' : 'text-sand-600'
+                    }`}
                   >
                     <Shield className="w-4 h-4" /> Admin Control Deck
                   </Link>
