@@ -73,32 +73,6 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   const navigate = useNavigate();
   const { addItem, toggleWishlist, isInWishlist } = useCartStore();
 
-  useDocumentMeta({
-    title: `${product.name} — Footzi`,
-    description: `${product.name}. ${product.description}`.replace(/\s+/g, ' ').slice(0, 160),
-    image: product.images?.[0] ? new URL(product.images[0], window.location.origin).href : undefined,
-    type: 'product',
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: product.name,
-      description: product.description,
-      image: (product.images || []).map((i) => new URL(i, window.location.origin).href),
-      sku: product.variants?.[0]?.sku,
-      category: product.category,
-      brand: { '@type': 'Brand', name: product.brand || 'Footzi Atelier' },
-      offers: {
-        '@type': 'Offer',
-        url: `${window.location.origin}/product/${product.slug}`,
-        priceCurrency: 'INR',
-        price: product.price,
-        availability: (product.variants || []).some((v) => v.stock > 0) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-        itemCondition: 'https://schema.org/NewCondition',
-      },
-      ...(product.reviewCount > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: product.rating, reviewCount: product.reviewCount } } : {}),
-    },
-  });
-
   const wishlisted = isInWishlist(product.id);
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -203,6 +177,94 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   );
   const availableStock = currentVariant ? currentVariant.stock : 0;
   const isOutOfStock = availableStock <= 0;
+  const activeSku = currentVariant?.sku || product.variants?.[0]?.sku;
+  const activePrice = currentVariant?.priceOverride ?? product.price;
+  const anyVariantInStock = (product.variants || []).some((v) => v.stock > 0);
+  const displayReviewCount = product.reviewCount > 0 ? product.reviewCount : reviewsList.length;
+
+  useDocumentMeta({
+    title: `${product.name} — Footzi`,
+    description: `Buy ${product.name} (${product.category}) online at Footzi India for ${formatINR(activePrice)}. ${product.description}`
+      .replace(/\s+/g, ' ')
+      .slice(0, 160),
+    canonicalUrl: `${window.location.origin}/product/${product.slug}`,
+    image: product.images?.[0] ? new URL(product.images[0], window.location.origin).href : `${window.location.origin}/og-image.png`,
+    type: 'product',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      description: product.description,
+      url: `${window.location.origin}/product/${product.slug}`,
+      image: (product.images || []).filter(Boolean).map((i) => new URL(i, window.location.origin).href),
+      ...(activeSku ? { sku: activeSku } : {}),
+      category: product.category,
+      ...(product.material ? { material: product.material } : {}),
+      brand: { '@type': 'Brand', name: product.brand || 'Footzi Atelier' },
+      offers: {
+        '@type': 'Offer',
+        url: `${window.location.origin}/product/${product.slug}`,
+        priceCurrency: 'INR',
+        price: activePrice,
+        availability: anyVariantInStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        itemCondition: 'https://schema.org/NewCondition',
+        seller: {
+          '@type': 'Organization',
+          name: 'Footzi',
+          url: `${window.location.origin}/`,
+        },
+      },
+      ...(displayReviewCount > 0 && product.rating > 0
+        ? {
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: product.rating,
+              reviewCount: displayReviewCount,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          }
+        : {}),
+      ...(reviewsList.length > 0
+        ? {
+            review: reviewsList.slice(0, 5).map((r) => ({
+              '@type': 'Review',
+              author: { '@type': 'Person', name: r.author },
+              reviewRating: {
+                '@type': 'Rating',
+                ratingValue: r.rating,
+                bestRating: 5,
+                worstRating: 1,
+              },
+              name: r.title,
+              reviewBody: r.comment,
+            })),
+          }
+        : {}),
+    },
+    extraJsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${window.location.origin}/` },
+          { '@type': 'ListItem', position: 2, name: 'Shop', item: `${window.location.origin}/shop` },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: product.category,
+            item: `${window.location.origin}/shop?category=${encodeURIComponent(product.category)}`,
+          },
+          {
+            '@type': 'ListItem',
+            position: 4,
+            name: product.name,
+            item: `${window.location.origin}/product/${product.slug}`,
+          },
+        ],
+      },
+    ],
+  });
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
@@ -272,15 +334,17 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-charcoal-400 mb-6">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs uppercase tracking-widest text-charcoal-400 mb-6">
           <Link to="/" className="hover:text-charcoal-900 transition-colors">Home</Link>
           <span>/</span>
-          <Link to={`/shop?category=${product.category}`} className="hover:text-charcoal-900 transition-colors">
+          <Link to="/shop" className="hover:text-charcoal-900 transition-colors">Shop</Link>
+          <span>/</span>
+          <Link to={`/shop?category=${encodeURIComponent(product.category)}`} className="hover:text-charcoal-900 transition-colors">
             {product.category}
           </Link>
           <span>/</span>
           <span className="text-charcoal-800 font-semibold truncate max-w-xs">{product.name}</span>
-        </div>
+        </nav>
 
         {/* Product Core Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
@@ -313,7 +377,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                       loading={idx === 0 ? 'eager' : 'lazy'}
                       ref={idx === 0 ? (el) => el?.setAttribute('fetchpriority', 'high') : undefined}
                       src={optimizeImageUrl(img, 1200)}
-                      alt={`${product.name}, view ${idx + 1}`}
+                      alt={`${product.name} — ${product.category} by ${product.brand || 'Footzi Atelier'} (View ${idx + 1})`}
                       style={{
                         transformOrigin:
                           isHoverZooming && activeImageIndex === idx
@@ -412,9 +476,11 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
           {/* Right Column: Buying Options & Details */}
           <div className="lg:col-span-6 flex flex-col justify-start space-y-6">
             <div>
-              {/* Origin badge */}
-              <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-sand-600 font-semibold mb-2">
+              {/* Origin & Brand badge */}
+              <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-widest text-sand-600 font-semibold mb-2">
                 <Sparkles className="w-3.5 h-3.5" />
+                <span>{product.brand || 'Footzi Atelier'}</span>
+                <span aria-hidden="true">•</span>
                 <span>{product.craftsmanshipLocation}</span>
               </div>
 
@@ -423,15 +489,31 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
               </h1>
               <p className="text-xs text-charcoal-500 mt-1">{product.subtitle}</p>
 
-              {/* Rating */}
-              <div className="flex items-center gap-2 mt-3">
-                <div className="flex items-center text-xs text-charcoal-800 font-semibold">
-                  <Star className="w-3.5 h-3.5 fill-sand-400 text-sand-400 mr-1" />
-                  {product.rating}
-                </div>
-                <span className="text-xs text-charcoal-400">
-                  • {reviewsList.length} patron chronicles
+              {/* Rating & Verified Stock / SKU Summary */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-xs">
+                {displayReviewCount > 0 ? (
+                  <div className="flex items-center gap-1.5">
+                    <span className="flex items-center text-charcoal-800 font-semibold">
+                      <Star className="w-3.5 h-3.5 fill-sand-400 text-sand-400 mr-1" />
+                      {product.rating}
+                    </span>
+                    <span className="text-charcoal-400">
+                      • {displayReviewCount} patron chronicles
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-charcoal-500">New Atelier Release</span>
+                )}
+                <span className="text-charcoal-300" aria-hidden="true">•</span>
+                <span className={anyVariantInStock ? 'text-emerald-700 font-semibold' : 'text-red-700 font-semibold'}>
+                  {anyVariantInStock ? 'In Stock' : 'Out of Stock'}
                 </span>
+                {activeSku && (
+                  <>
+                    <span className="text-charcoal-300" aria-hidden="true">•</span>
+                    <span className="text-charcoal-500 font-mono text-[11px]">SKU: {activeSku}</span>
+                  </>
+                )}
               </div>
 
               {/* Price */}
@@ -681,14 +763,24 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 </button>
                 {openAccordion === 'specs' && (
                   <div className="p-4 pt-0 text-xs text-charcoal-600 space-y-2 border-t border-ivory-100">
+                    <p><strong>Brand:</strong> {product.brand || 'Footzi Atelier'}</p>
+                    {activeSku && <p><strong>SKU:</strong> {activeSku}</p>}
                     <p><strong>Upper Material:</strong> {product.material}</p>
                     <p><strong>Sole Engineering:</strong> {product.sole}</p>
-                    <p><strong>Origin & Craft:</strong> {product.craftsmanshipLocation}</p>
+                    <p><strong>Origin &amp; Craft:</strong> {product.craftsmanshipLocation}</p>
                     <ul className="list-disc pl-4 space-y-1 mt-2 text-charcoal-500">
                       {product.features.map((feat, i) => (
                         <li key={i}>{feat}</li>
                       ))}
                     </ul>
+                    <div className="pt-2 flex flex-wrap gap-4 text-[11px] font-semibold">
+                      <Link to="/size-guide" className="text-sand-700 underline hover:text-charcoal-950">
+                        Indian Shoe Size Guide
+                      </Link>
+                      <Link to="/leather-care" className="text-sand-700 underline hover:text-charcoal-950">
+                        Leather &amp; Suede Care Rituals
+                      </Link>
+                    </div>
                   </div>
                 )}
               </div>

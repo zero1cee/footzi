@@ -197,7 +197,7 @@ export const createApp = (): Express => {
 
   app.get('/sitemap.xml', async (req: Request, res: Response) => {
     try {
-      res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(await buildSitemap(publicBaseUrl(req)));
+      res.type('application/xml').set('Cache-Control', 'public, max-age=300').send(await buildSitemap(publicBaseUrl(req)));
     } catch {
       res.status(503).type('text/plain').send('Sitemap temporarily unavailable');
     }
@@ -225,12 +225,13 @@ export const createApp = (): Express => {
     // Express 5 writes a catch-all as a named wildcard (it also matches the home page)
     app.get('/{*splat}', async (req: Request, res: Response, next: NextFunction) => {
       if (path.extname(req.path)) return next();
-      res.setHeader('Cache-Control', 'no-cache');
       try {
-        const { seo, status } = await seoForPath(req.path, publicBaseUrl(req));
+        const { seo, status } = await seoForPath(req.path, publicBaseUrl(req), req.query as Record<string, unknown>);
+        res.setHeader('Cache-Control', seo.noindex ? 'no-store' : 'no-cache');
         res.status(status).type('html').send(injectSeo(template, seo));
       } catch {
         // If the database is unavailable the plain page still loads
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(indexPath);
       }
     });

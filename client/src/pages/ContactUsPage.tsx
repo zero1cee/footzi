@@ -3,6 +3,7 @@ import { Mail, Phone, MapPin, Clock, Send, CheckCircle2, ShieldCheck } from 'luc
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Button } from '@/components/ui/Button';
 import { SUPPORT_EMAIL, GRIEVANCE_EMAIL } from '@/lib/utils';
+import { Breadcrumb } from '@/components/common/Breadcrumb';
 
 export const ContactUsPage: React.FC = () => {
   useDocumentMeta({
@@ -23,6 +24,8 @@ export const ContactUsPage: React.FC = () => {
   return (
     <div className="py-12 md:py-20 bg-ivory-100 min-h-[85vh]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Contact' }]} />
+
         {/* Header */}
         <div className="text-center space-y-3 border-b border-ivory-300 pb-8">
           <span className="text-[11px] uppercase tracking-ultra text-sand-600 font-semibold block">

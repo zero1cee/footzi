@@ -4,6 +4,7 @@ import { Sparkles, Droplets, Shield, Wind, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { SUPPORT_EMAIL } from '@/lib/utils';
+import { Breadcrumb } from '@/components/common/Breadcrumb';
 
 export const LeatherCarePage: React.FC = () => {
   useDocumentMeta({
@@ -56,6 +57,8 @@ export const LeatherCarePage: React.FC = () => {
   return (
     <div className="py-12 md:py-20 bg-ivory-100 min-h-[85vh]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Leather Care' }]} />
+
         {/* Header */}
         <div className="text-center space-y-3 border-b border-ivory-300 pb-8">
           <span className="text-[11px] uppercase tracking-ultra text-sand-600 font-semibold block">
@@ -115,11 +118,18 @@ export const LeatherCarePage: React.FC = () => {
               Reach our Agra Concierge at <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-sand-300 underline hover:text-sand-200">{SUPPORT_EMAIL}</a> for workshop refurbishments.
             </p>
           </div>
-          <Link to="/shop" className="shrink-0">
-            <Button variant="sand" size="md" className="gap-2">
-              Explore Footwear <ArrowRight className="w-4 h-4" />
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <Link to="/size-guide">
+              <Button variant="outline" size="md" className="border-charcoal-600 text-ivory-100 hover:bg-charcoal-800">
+                Indian Size Guide
+              </Button>
+            </Link>
+            <Link to="/shop">
+              <Button variant="sand" size="md" className="gap-2">
+                Explore Footwear <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

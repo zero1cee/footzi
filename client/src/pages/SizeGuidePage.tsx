@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Ruler, CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { Breadcrumb } from '@/components/common/Breadcrumb';
 
 const SIZE_CHART = [
   { uk: 'UK 6', eu: 'EU 40', us: 'US 7', cm: 24.5 },
@@ -29,6 +30,8 @@ export const SizeGuidePage: React.FC = () => {
   return (
     <div className="py-12 md:py-20 bg-ivory-100 min-h-[85vh]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Size Guide' }]} />
+
         {/* Header */}
         <div className="text-center space-y-3 border-b border-ivory-300 pb-8">
           <span className="text-[11px] uppercase tracking-ultra text-sand-600 font-semibold block">
@@ -156,11 +159,18 @@ export const SizeGuidePage: React.FC = () => {
               If your pair feels snug or loose, schedule a complimentary reverse pickup directly from your Patron Account.
             </p>
           </div>
-          <Link to="/shop" className="shrink-0">
-            <Button variant="sand" size="md" className="gap-2">
-              Shop Footwear <ArrowRight className="w-4 h-4" />
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <Link to="/leather-care">
+              <Button variant="outline" size="md" className="border-charcoal-600 text-ivory-100 hover:bg-charcoal-800">
+                Leather Care Guide
+              </Button>
+            </Link>
+            <Link to="/shop">
+              <Button variant="sand" size="md" className="gap-2">
+                Shop Footwear <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

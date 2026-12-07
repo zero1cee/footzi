@@ -81,6 +81,41 @@ describe('SEO', () => {
   });
 
   describe('page tags', () => {
+    it('gives homepage Organization and WebSite structured data plus semantic HTML', async () => {
+      const { seo, status } = await seoForPath('/', BASE);
+      expect(status).toBe(200);
+      expect(seo.title).toBe('Footzi – Trendy Sneakers & Footwear Online in India');
+      expect(seo.url).toBe(`${BASE}/`);
+      expect(seo.image).toBe(`${BASE}/og-image.png`);
+      expect(seo.noindex).toBeFalsy();
+      const ld = seo.jsonLd as any;
+      expect(Array.isArray(ld['@graph'])).toBe(true);
+      const org = ld['@graph'].find((item: any) => item['@type'] === 'Organization');
+      expect(org).toMatchObject({
+        name: 'Footzi',
+        legalName: 'FOOTZI LUXURY FOOTWEAR PRIVATE LIMITED',
+        email: 'customer@support.footzi.in',
+      });
+      expect(ld['@graph'].some((item: any) => item['@type'] === 'WebSite')).toBe(true);
+      expect(seo.bodyHtml).toContain('<h1');
+      expect(seo.bodyHtml).toContain('/shop?category=Sneakers');
+    });
+
+    it('gives category pages their own title, canonical URL and CollectionPage schema, while noindexing search', async () => {
+      const cat = await seoForPath('/shop', BASE, { category: 'Sneakers' });
+      expect(cat.status).toBe(200);
+      expect(cat.seo.url).toBe(`${BASE}/shop?category=Sneakers`);
+      expect(cat.seo.title).toContain('Sneakers');
+      expect(cat.seo.noindex).toBeFalsy();
+      expect((cat.seo.jsonLd as any)['@type']).toBe('CollectionPage');
+      expect(cat.seo.extraJsonLd?.[0]?.['@type']).toBe('BreadcrumbList');
+
+      const searched = await seoForPath('/shop', BASE, { search: 'loafer' });
+      expect(searched.status).toBe(200);
+      expect(searched.seo.noindex).toBe(true);
+      expect(searched.seo.url).toBe(`${BASE}/shop`);
+    });
+
     it('gives a product its own title, description, image, price and availability', async () => {
       const { seo, status } = await seoForPath(`/product/${slug}`, BASE);
       expect(status).toBe(200);
@@ -93,6 +128,8 @@ describe('SEO', () => {
       expect(ld.offers).toMatchObject({ priceCurrency: 'INR', price: 4200, availability: 'https://schema.org/InStock' });
       expect(ld.image).toEqual([`${BASE}/images/products/test.jpg`, 'https://cdn.example/second.jpg']);
       expect(ld.aggregateRating).toMatchObject({ ratingValue: 4.5, reviewCount: 3 });
+      expect(seo.extraJsonLd?.[0]?.['@type']).toBe('BreadcrumbList');
+      expect(seo.bodyHtml).toContain('In Stock');
     });
 
     it('reports a retired or unknown style as a real 404 that search engines should drop', async () => {
@@ -108,12 +145,12 @@ describe('SEO', () => {
       const { seo, status } = await seoForPath('/', BASE);
       expect(status).toBe(200);
       expect(seo.noindex).toBeFalsy();
-      expect(seo.image).toBe(`${BASE}/images/products/sneaker-retro-runner-tan.jpg`);
+      expect(seo.image).toBe(`${BASE}/og-image.png`);
       const graph = (seo.jsonLd as any)?.['@graph'] as any[];
       expect(Array.isArray(graph)).toBe(true);
       expect(graph.some((node) => node['@type'] === 'Organization' && node.name === 'Footzi')).toBe(true);
       const webSite = graph.find((node) => node['@type'] === 'WebSite');
-      expect(webSite?.potentialAction?.target).toBe(`${BASE}/shop?search={search_term_string}`);
+      expect(webSite?.potentialAction?.target?.urlTemplate).toBe(`${BASE}/shop?search={search_term_string}`);
     });
 
     it('keeps private pages out of search results and answers unknown addresses with 404', async () => {
@@ -134,7 +171,7 @@ describe('SEO', () => {
     it('lists the public pages and active products, never archived ones', async () => {
       const xml = await buildSitemap(BASE);
       expect(xml).toContain(`<loc>${BASE}/</loc>`);
-      for (const pub of ['/shop', '/contact', '/shipping-policy', '/refund-policy', '/privacy-policy', '/terms']) {
+      for (const pub of ['/shop', '/shop?category=Boots', '/size-guide', '/leather-care', '/contact', '/shipping-policy', '/refund-policy', '/privacy-policy', '/terms']) {
         expect(xml).toContain(`<loc>${BASE}${pub}</loc>`);
       }
       expect(xml).toContain(`<loc>${BASE}/product/${slug}</loc>`);
@@ -177,6 +214,7 @@ describe('SEO', () => {
       const cart = await request(app).get('/cart');
       expect(cart.status).toBe(200);
       expect(cart.text).toContain('content="noindex, nofollow"');
+      expect(cart.headers['cache-control']).toBe('no-store');
 
       const home = await request(app).get('/');
       expect(home.text).not.toContain('noindex');

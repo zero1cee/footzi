@@ -16,6 +16,33 @@ import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
 const CATEGORIES = ['All', 'Sports', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'];
+const CATEGORY_META: Record<string, { title: string; description: string }> = {
+  Sports: {
+    title: 'Sports & Running Footwear Online in India — Footzi',
+    description:
+      'Shop Footzi lightweight running trainers and athletic footwear in India. Cushioned midsoles, breathable uppers, and pan-India express shipping.',
+  },
+  Sneakers: {
+    title: 'Trendy Sneakers Online in India — Footzi',
+    description:
+      'Buy trendy sneakers for men and everyday minimalist court & terrace sneakers online in India. Handcrafted in Agra with memory foam comfort.',
+  },
+  Oxfords: {
+    title: 'Handcrafted Leather Oxfords & Monks — Footzi India',
+    description:
+      'Shop handcrafted full-grain leather oxfords, brogues, and double monk strap shoes in India by Footzi Atelier with complimentary doorstep size exchange.',
+  },
+  Boots: {
+    title: 'Leather Chelsea & Ankle Boots Online — Footzi India',
+    description:
+      'Explore Footzi handcrafted leather Chelsea and Jodhpur boots in India. Water-resistant nubuck, Blake-stitched soles, and express pan-India delivery.',
+  },
+  'Slip-ons': {
+    title: 'Casual Leather Slip-Ons & Loafers Online — Footzi India',
+    description:
+      'Discover casual footwear online at Footzi India: handcrafted leather loafers, driving mocs, and suede slip-on mules built for daily comfort.',
+  },
+};
 const BRANDS = ['All', 'Footzi Atelier', 'Footzi Studio', 'Footzi Performance'];
 const SIZES: ShoeSize[] = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
 
@@ -44,12 +71,44 @@ export const ProductListingPage: React.FC = () => {
   const maxPrice = searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : undefined;
   const currentPage = Number(searchParams.get('page')) || 1;
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://footzi.in';
+  const matchedCatMeta = selectedCategory !== 'All' ? CATEGORY_META[selectedCategory] : undefined;
+  const canonicalShopUrl =
+    selectedCategory !== 'All' && matchedCatMeta
+      ? `${origin}/shop?category=${encodeURIComponent(selectedCategory)}`
+      : `${origin}/shop`;
+
   useDocumentMeta({
-    title: selectedCategory !== 'All' ? `${selectedCategory} — Handcrafted in Agra | Footzi` : 'Shop Handcrafted Leather Footwear — Footzi',
+    title: matchedCatMeta?.title || 'Shop Sneakers & Handcrafted Footwear Online — Footzi India',
     description:
-      'Sports, sneakers, oxfords, boots and slip-ons handcrafted in Agra from full-grain leather. Free delivery on larger orders and easy size exchange.',
+      matchedCatMeta?.description ||
+      'Browse Footzi sneakers, sports shoes, leather loafers, oxfords, boots and slip-ons online in India. Handcrafted in Agra with express delivery & easy size exchange.',
+    canonicalUrl: canonicalShopUrl,
+    image: `${origin}/og-image.png`,
     // Internal search results are not worth indexing
     noindex: Boolean(searchQuery),
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: selectedCategory !== 'All' ? `${selectedCategory} Collection` : 'All Handcrafted Footwear',
+      description:
+        matchedCatMeta?.description ||
+        'Browse Footzi sneakers, sports shoes, leather loafers, oxfords, boots and slip-ons online in India.',
+      url: canonicalShopUrl,
+    },
+    extraJsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+          { '@type': 'ListItem', position: 2, name: 'Shop', item: `${origin}/shop` },
+          ...(selectedCategory !== 'All'
+            ? [{ '@type': 'ListItem', position: 3, name: selectedCategory, item: canonicalShopUrl }]
+            : []),
+        ],
+      },
+    ],
   });
 
   // React Query Hook
@@ -112,11 +171,19 @@ export const ProductListingPage: React.FC = () => {
         
         {/* Breadcrumb & Header */}
         <div className="mb-8">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-charcoal-400 mb-2">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs uppercase tracking-widest text-charcoal-400 mb-2">
             <Link to="/" className="hover:text-charcoal-900 transition-colors">Home</Link>
             <span>/</span>
-            <span className="text-charcoal-800 font-semibold">Footwear Catalog</span>
-          </div>
+            {selectedCategory !== 'All' ? (
+              <>
+                <Link to="/shop" className="hover:text-charcoal-900 transition-colors">Shop</Link>
+                <span>/</span>
+                <span className="text-charcoal-800 font-semibold">{selectedCategory}</span>
+              </>
+            ) : (
+              <span className="text-charcoal-800 font-semibold">Footwear Catalog</span>
+            )}
+          </nav>
 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
@@ -375,6 +442,30 @@ export const ProductListingPage: React.FC = () => {
                 onChange={(e) => updateParam('inStockOnly', e.target.checked ? 'true' : undefined)}
                 className="w-4 h-4 rounded text-charcoal-900 focus:ring-sand-400 cursor-pointer"
               />
+            </div>
+
+            {/* Sizing & Craft Guides (Internal SEO Links) */}
+            <div className="bg-white p-5 rounded-xs border border-ivory-200 shadow-sm space-y-2.5 text-xs">
+              <h3 className="font-serif text-sm font-semibold uppercase tracking-wider text-charcoal-900">
+                Fit &amp; Care Guides
+              </h3>
+              <ul className="space-y-2 text-charcoal-600">
+                <li>
+                  <Link to="/size-guide" className="underline hover:text-charcoal-950">
+                    Indian Shoe Size Guide (UK 6–11)
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/leather-care" className="underline hover:text-charcoal-950">
+                    Leather &amp; Suede Care Rituals
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/shipping-policy" className="underline hover:text-charcoal-950">
+                    Express Pan-India Shipping
+                  </Link>
+                </li>
+              </ul>
             </div>
 
           </aside>

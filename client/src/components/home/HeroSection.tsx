@@ -200,7 +200,7 @@ export const HeroSection: React.FC = () => {
                   The Architectural Shoe. Handcrafted in Agra, Designed for Now.
                 </h1>
                 <p className="text-xs sm:text-sm lg:text-base text-[#5E635D] max-w-xl leading-relaxed">
-                  Full-grain leathers, anatomic memory footbeds, and geometric poise built for discerning modern India.
+                  Footzi trendy sneakers, full-grain leather loafers, oxfords, and boots engineered with anatomic memory footbeds for discerning modern India.
                 </p>
               </div>
 

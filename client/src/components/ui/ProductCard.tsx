@@ -40,7 +40,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <Link to={`/product/${product.slug}`} className="flex items-center justify-center w-full h-full p-3 sm:p-4">
           <img
             src={optimizeImageUrl(displayImage, 600)}
-            alt={product.name}
+            alt={`${product.name} — ${product.category} footwear by ${product.brand || 'Footzi'}`}
             decoding="async"
             className={`w-full h-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-105 ${
               isV62 ? 'mix-blend-multiply' : ''

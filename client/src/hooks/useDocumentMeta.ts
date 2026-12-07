@@ -1,19 +1,23 @@
 import { useEffect } from 'react';
 
-const DEFAULT_TITLE = 'FOOTZI — Architectural Footwear & Leathercraft';
+const DEFAULT_TITLE = 'Footzi – Trendy Sneakers & Footwear Online in India';
 const DEFAULT_DESCRIPTION =
-  "Footzi — Premium handcrafted footwear inspired by modern minimalism and Agra's architectural heritage. Made for discerning modern India.";
+  'Shop Footzi trendy sneakers, loafers, oxfords & boots online in India. Handcrafted in Agra from full-grain leather with express delivery & size exchange.';
 
 export interface DocumentMeta {
   title: string;
   description?: string;
+  /** Optional explicit canonical URL (useful for canonicalizing category/filter queries). */
+  canonicalUrl?: string;
   /** Absolute or site-relative image used for link previews. */
   image?: string;
   /** Keeps private pages (bag, checkout, account) out of search results. */
   noindex?: boolean;
   type?: 'website' | 'product';
-  /** Structured data for search engines, e.g. a schema.org Product. */
+  /** Structured data for search engines, e.g. a schema.org Product or Organization graph. */
   jsonLd?: Record<string, unknown> | null;
+  /** Additional JSON-LD blocks (e.g. BreadcrumbList). */
+  extraJsonLd?: Record<string, unknown>[];
 }
 
 const head = () => document.head;
@@ -42,27 +46,41 @@ const upsertCanonical = (href: string) => {
   el.href = href;
 };
 
-const setJsonLd = (data: Record<string, unknown> | null | undefined) => {
-  const existing = document.getElementById('seo-jsonld');
+const writeJsonLdScript = (id: string, data: Record<string, unknown> | null | undefined) => {
+  const existing = document.getElementById(id);
   if (!data) {
     existing?.remove();
     return;
   }
   const el = existing ?? document.createElement('script');
-  el.id = 'seo-jsonld';
+  el.id = id;
   el.setAttribute('type', 'application/ld+json');
   // "<" is escaped so a product name can never close the script tag
   el.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
   if (!existing) head().appendChild(el);
 };
 
+const setExtraJsonLd = (extras?: Record<string, unknown>[]) => {
+  head()
+    .querySelectorAll('script[id="seo-breadcrumb-jsonld"], script[id^="seo-extra-jsonld-"]')
+    .forEach((node) => node.remove());
+  if (!extras?.length) return;
+  extras.forEach((doc, idx) => {
+    const id = idx === 0 ? 'seo-breadcrumb-jsonld' : `seo-extra-jsonld-${idx}`;
+    writeJsonLdScript(id, doc);
+  });
+};
+
 const apply = (meta: DocumentMeta) => {
   const description = meta.description ?? DEFAULT_DESCRIPTION;
-  const url = `${window.location.origin}${window.location.pathname.replace(/\/$/, '') || ''}`;
+  const fallbackUrl = `${window.location.origin}${window.location.pathname.replace(/\/$/, '') || ''}`;
+  const url = meta.canonicalUrl ?? (fallbackUrl || window.location.origin);
   document.title = meta.title;
   upsertMeta('name', 'description', description);
-  upsertCanonical(url || window.location.origin);
+  upsertCanonical(url);
   upsertMeta('name', 'robots', meta.noindex ? 'noindex, nofollow' : null);
+  upsertMeta('property', 'og:site_name', 'Footzi');
+  upsertMeta('property', 'og:locale', 'en_IN');
   upsertMeta('property', 'og:title', meta.title);
   upsertMeta('property', 'og:description', description);
   upsertMeta('property', 'og:type', meta.type ?? 'website');
@@ -72,7 +90,8 @@ const apply = (meta: DocumentMeta) => {
   upsertMeta('name', 'twitter:title', meta.title);
   upsertMeta('name', 'twitter:description', description);
   upsertMeta('name', 'twitter:image', meta.image ?? null);
-  setJsonLd(meta.jsonLd);
+  writeJsonLdScript('seo-jsonld', meta.jsonLd);
+  setExtraJsonLd(meta.extraJsonLd);
 };
 
 /**

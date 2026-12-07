@@ -139,6 +139,11 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/shop?category=Slip-ons" className="hover:text-ivory-100 transition-colors">
+                  Artisanal Slip-ons &amp; Loafers
+                </Link>
+              </li>
+              <li>
                 <Link to="/shop?badge=Artisan+Heritage" className="hover:text-ivory-100 transition-colors">
                   The Agra Heritage Edit
                 </Link>

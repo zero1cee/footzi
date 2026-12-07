@@ -1,0 +1,21 @@
+{
+  "name": "Footzi — Sneakers & Handcrafted Footwear India",
+  "short_name": "Footzi",
+  "description": "Shop Footzi trendy sneakers, loafers, oxfords, boots and slip-ons online in India. Handcrafted in Agra from full-grain leather.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ECEEEB",
+  "theme_color": "#111311",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

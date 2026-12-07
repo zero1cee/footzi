@@ -1,21 +1,18 @@
-# Footzi Luxury Footwear Robots Exclusion
+# Footzi Robots Exclusion & Crawl Directives
 User-agent: *
 Allow: /
-Allow: /shop
-Allow: /product/
-Allow: /size-guide
-Allow: /leather-care
-Allow: /privacy-policy
-Allow: /terms
-Allow: /shipping-policy
-Allow: /refund-policy
-Allow: /contact
-
-# Protect private shopper dashboards & checkout
+Disallow: /api/
+Disallow: /account
+Disallow: /order
+Disallow: /track-order
 Disallow: /admin
-Disallow: /account/
 Disallow: /checkout
+Disallow: /cart
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
 Disallow: /reset-password
-Disallow: /order/
+Disallow: /wishlist
+Disallow: /shop?*search=
 
 Sitemap: https://footzi.in/sitemap.xml

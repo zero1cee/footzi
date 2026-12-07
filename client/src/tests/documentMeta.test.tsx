@@ -11,12 +11,12 @@ const meta = (selector: string) => document.head.querySelector(selector)?.getAtt
 
 describe('useDocumentMeta', () => {
   afterEach(() => {
-    document.head.querySelectorAll('meta[name], meta[property], link[rel="canonical"], script#seo-jsonld').forEach((el) => el.remove());
+    document.head.querySelectorAll('meta[name], meta[property], link[rel="canonical"], script#seo-jsonld, script#seo-breadcrumb-jsonld, script[id^="seo-extra-jsonld-"]').forEach((el) => el.remove());
     document.title = '';
   });
 
   it('sets the title, description, share tags and canonical link for a page', () => {
-    render(<Page meta={{ title: 'Loafers — Footzi', description: 'Hand stitched loafers', image: 'https://cdn.example/a.jpg', type: 'product' }} />);
+    render(<Page meta={{ title: 'Loafers — Footzi', description: 'Hand stitched loafers', image: 'https://cdn.example/a.jpg', type: 'product', canonicalUrl: `${window.location.origin}/shop?category=Sneakers`, extraJsonLd: [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList' }] }} />);
 
     expect(document.title).toBe('Loafers — Footzi');
     expect(meta('meta[name="description"]')).toBe('Hand stitched loafers');
@@ -24,7 +24,8 @@ describe('useDocumentMeta', () => {
     expect(meta('meta[property="og:type"]')).toBe('product');
     expect(meta('meta[property="og:image"]')).toBe('https://cdn.example/a.jpg');
     expect(meta('meta[name="twitter:card"]')).toBe('summary_large_image');
-    expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href).toBe(`${window.location.origin}/`);
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href).toBe(`${window.location.origin}/shop?category=Sneakers`);
+    expect(document.getElementById('seo-breadcrumb-jsonld')?.textContent).toContain('BreadcrumbList');
   });
 
   it('keeps private pages out of search results, and only those', () => {

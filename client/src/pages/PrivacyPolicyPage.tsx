@@ -2,6 +2,7 @@ import React from 'react';
 import { ShieldCheck, Lock, Eye, FileText, Mail, Phone, MapPin } from 'lucide-react';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { SUPPORT_EMAIL, GRIEVANCE_EMAIL } from '@/lib/utils';
+import { Breadcrumb } from '@/components/common/Breadcrumb';
 
 export const PrivacyPolicyPage: React.FC = () => {
   useDocumentMeta({
@@ -12,6 +13,8 @@ export const PrivacyPolicyPage: React.FC = () => {
   return (
     <div className="py-12 md:py-20 bg-ivory-100 min-h-[85vh]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+        <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Privacy Policy' }]} />
+
         {/* Header */}
         <div className="text-center space-y-3 border-b border-ivory-300 pb-8">
           <span className="text-[11px] uppercase tracking-ultra text-sand-600 font-semibold block">
