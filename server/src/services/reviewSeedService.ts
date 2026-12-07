@@ -525,6 +525,12 @@ export interface PopulateReviewsOptions {
   refreshSeeded?: boolean;
 }
 
+/** Returns true in non-production environments or when `SEED_MISSING_REVIEWS=true` is explicitly configured. */
+export const shouldSeedMissingReviews = (
+  nodeEnv = process.env.NODE_ENV,
+  flag = process.env.SEED_MISSING_REVIEWS
+): boolean => nodeEnv !== 'production' || flag === 'true';
+
 /**
  * Adds a random 5–9 category-relevant reviews to styles missing reviews (or refreshes
  * sample reviews on styles without customer-authored reviews when `refreshSeeded` is true).

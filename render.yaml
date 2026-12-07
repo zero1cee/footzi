@@ -25,3 +25,5 @@ services:
       #   BREVO_API_KEY or RESEND_API_KEY, plus EMAIL_FROM   (order and password-reset emails)
       #   CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
       #   GOOGLE_CLIENT_ID                                (Google Sign-Up / Sign-In)
+      #   TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY        (Cloudflare Turnstile bot protection)
+      #   SOCIAL_LINKS                                    (Comma-separated social profile URLs for Organization.sameAs)

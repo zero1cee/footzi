@@ -1,25 +1,40 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Shield, Truck, RefreshCw, Award } from 'lucide-react';
-import { useSettingsStore } from '@/store/useSettingsStore';
+import { DEFAULT_SETTINGS, useSettingsStore } from '@/store/useSettingsStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToastStore';
 import { SUPPORT_EMAIL } from '@/lib/utils';
+import { inquiryService } from '@/services/inquiryService';
 import { BrandMark } from '@/components/common/BrandMark';
 
 export const Footer: React.FC = () => {
-  const { returnWindowDays, announcement, storefrontTheme } = useSettingsStore((s) => s.settings);
+  const { returnWindowDays, announcement, storefrontTheme, billing } = useSettingsStore((s) => s.settings);
+  const legal = billing ?? DEFAULT_SETTINGS.billing!;
   const isV62 = storefrontTheme !== 'classic';
   const { user } = useAuthStore();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [subscribeError, setSubscribeError] = useState<string | null>(null);
+  const [privilegeCode, setPrivilegeCode] = useState<string | null>(null);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) {
+    const trimmed = email.trim();
+    if (!trimmed || submitting) return;
+    setSubmitting(true);
+    setSubscribeError(null);
+    try {
+      const res = await inquiryService.subscribeNewsletter(trimmed);
+      setPrivilegeCode(res.privilegeCode);
       setSubscribed(true);
       setEmail('');
-      toast.success('Welcome to Footzi Privé.');
+      toast.success(res.alreadySubscribed ? 'You are already subscribed to Footzi Privé.' : 'Welcome to Footzi Privé.');
+    } catch (err: any) {
+      setSubscribeError(err.message || 'Could not subscribe right now.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -225,7 +240,7 @@ export const Footer: React.FC = () => {
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
                 <span>
                   Welcome to Footzi Privé. Enjoy 15% off your first order with privilege code{' '}
-                  <strong className="text-white tracking-wider">{announcement?.code || 'AGRAFIRST'}</strong>.
+                  <strong className="text-white tracking-wider">{privilegeCode || announcement?.code || 'AGRAFIRST'}</strong>.
                 </span>
               </div>
             ) : (
@@ -237,24 +252,31 @@ export const Footer: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email address"
+                    disabled={submitting}
                     className={
                       isV62
-                        ? 'w-full bg-[#1E231E] border border-[#2F352F] px-4 py-2.5 text-xs text-ivory-100 placeholder:text-charcoal-500 rounded-full focus:outline-none focus:border-[#98C19F]'
-                        : 'w-full bg-charcoal-900 border border-charcoal-700 px-3 py-2 text-xs text-ivory-100 placeholder:text-charcoal-500 rounded-xs focus:outline-none focus:border-sand-400'
+                        ? 'w-full bg-[#1E231E] border border-[#2F352F] px-4 py-2.5 text-xs text-ivory-100 placeholder:text-charcoal-500 rounded-full focus:outline-none focus:border-[#98C19F] disabled:opacity-60'
+                        : 'w-full bg-charcoal-900 border border-charcoal-700 px-3 py-2 text-xs text-ivory-100 placeholder:text-charcoal-500 rounded-xs focus:outline-none focus:border-sand-400 disabled:opacity-60'
                     }
                   />
                   <button
                     type="submit"
+                    disabled={submitting}
                     className={
                       isV62
-                        ? 'absolute right-1 top-1 bottom-1 px-3.5 bg-[#98C19F] text-[#0E1A12] hover:bg-white rounded-full flex items-center justify-center transition-colors'
-                        : 'absolute right-1 top-1 bottom-1 px-3 bg-sand-400 text-charcoal-950 hover:bg-sand-500 rounded-xs flex items-center justify-center transition-colors'
+                        ? 'absolute right-1 top-1 bottom-1 px-3.5 bg-[#98C19F] text-[#0E1A12] hover:bg-white rounded-full flex items-center justify-center transition-colors disabled:opacity-60'
+                        : 'absolute right-1 top-1 bottom-1 px-3 bg-sand-400 text-charcoal-950 hover:bg-sand-500 rounded-xs flex items-center justify-center transition-colors disabled:opacity-60'
                     }
                     aria-label="Subscribe"
                   >
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
+                {subscribeError && (
+                  <p role="alert" className="text-[11px] text-red-400">
+                    {subscribeError}
+                  </p>
+                )}
                 <p className="text-[10px] text-charcoal-500">
                   By subscribing, you agree to our Privacy Policy. Never spammed.
                 </p>
@@ -289,9 +311,9 @@ export const Footer: React.FC = () => {
 
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-charcoal-500">
             <div>
-              <p>© {new Date().getFullYear()} FOOTZI LUXURY FOOTWEAR PRIVATE LIMITED. All rights reserved.</p>
+              <p>© {new Date().getFullYear()} {legal.companyName}. All rights reserved.</p>
               <p className="text-[11px] text-charcoal-400/80 mt-0.5">
-                GSTIN: 09PRIPS9174K1ZF • HSN 6403 • Architecturally Conceived in Agra, Uttar Pradesh.
+                {legal.gstin ? `GSTIN: ${legal.gstin} • ` : ''}HSN {legal.hsnCode} • Architecturally Conceived in {legal.city}, {legal.state}.
               </p>
             </div>
 

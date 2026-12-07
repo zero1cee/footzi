@@ -3,7 +3,9 @@ import { Mail, Phone, MapPin, Clock, Send, CheckCircle2, ShieldCheck } from 'luc
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Button } from '@/components/ui/Button';
 import { SUPPORT_EMAIL, GRIEVANCE_EMAIL } from '@/lib/utils';
+import { inquiryService } from '@/services/inquiryService';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
+import { TurnstileWidget, useTurnstileSiteKey } from '@/components/common/TurnstileWidget';
 
 export const ContactUsPage: React.FC = () => {
   useDocumentMeta({
@@ -12,12 +14,41 @@ export const ContactUsPage: React.FC = () => {
   });
 
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [reference, setReference] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: 'Fit & Sizing Query', message: '' });
+  const turnstileSiteKey = useTurnstileSiteKey();
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.name && form.email && form.message) {
+    if (!form.name.trim() || !form.email.trim() || !form.message.trim() || submitting) return;
+    if (turnstileSiteKey && !turnstileToken) {
+      setSubmitError('Please complete the security verification check above.');
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await inquiryService.submitContactInquiry({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim() || undefined,
+        subject: form.subject,
+        message: form.message.trim(),
+        ...(turnstileToken ? { turnstileToken } : {}),
+      });
+      setReference(res.reference);
       setSubmitted(true);
+    } catch (err: any) {
+      setSubmitError(err.message || 'Could not submit your inquiry right now. Please try again.');
+      if (turnstileSiteKey) {
+        setTurnstileResetSignal((c) => c + 1);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -113,13 +144,14 @@ export const ContactUsPage: React.FC = () => {
                   <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
                   <h3 className="font-serif text-lg font-medium text-emerald-950">Inquiry Received at the Atelier</h3>
                   <p className="text-xs text-emerald-700 max-w-md mx-auto">
-                    Thank you, {form.name}. A senior footwear advisor has received your request and will reach out via {form.email} shortly.
+                    Thank you, {form.name}. A senior footwear advisor has received your request{reference ? ` (Reference: ${reference})` : ''} and will reach out via {form.email} shortly.
                   </p>
                   <Button
                     variant="outline"
                     className="text-xs mt-2"
                     onClick={() => {
                       setSubmitted(false);
+                      setReference(null);
                       setForm({ name: '', email: '', phone: '', subject: 'Fit & Sizing Query', message: '' });
                     }}
                   >
@@ -209,7 +241,19 @@ export const ContactUsPage: React.FC = () => {
                     />
                   </div>
 
-                  <Button type="submit" variant="primary" className="w-full text-xs uppercase tracking-widest py-3">
+                  <TurnstileWidget
+                    onTokenChange={setTurnstileToken}
+                    resetSignal={turnstileResetSignal}
+                    className="pt-1"
+                  />
+
+                  {submitError && (
+                    <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xs p-2.5">
+                      {submitError}
+                    </p>
+                  )}
+
+                  <Button type="submit" variant="primary" isLoading={submitting} className="w-full text-xs uppercase tracking-widest py-3">
                     <Send className="w-4 h-4 mr-2" />
                     Submit Inquiry to Atelier
                   </Button>

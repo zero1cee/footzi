@@ -97,14 +97,24 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     expect(screen.getAllByText(/Admin Control Deck/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('displays actionable AGRAFIRST code in Footer newsletter confirmation', () => {
+  it('displays actionable AGRAFIRST code in Footer newsletter confirmation', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ message: 'Subscribed', privilegeCode: 'AGRAFIRST', alreadySubscribed: false }), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
     renderWithProviders(<Footer />);
     const emailInput = screen.getByPlaceholderText(/Enter your email address/i);
     fireEvent.change(emailInput, { target: { value: 'patron@footzi.in' } });
     fireEvent.click(screen.getByLabelText(/Subscribe/i));
 
-    expect(screen.getByText(/Welcome to Footzi Privé/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Welcome to Footzi Privé/i)).toBeInTheDocument();
     expect(screen.getByText(/AGRAFIRST/)).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('ProductCard provides accessible swatch aria-labels and clean fallback when reviewCount is 0', () => {

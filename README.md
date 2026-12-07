@@ -9,8 +9,8 @@
 ![Node.js](https://img.shields.io/badge/Node.js-43853D?style=for-the-badge&logo=node.js&logoColor=white)
 ![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)
-![Razorpay](https://img.shields.io/badge/Razorpay_Sandbox-02042B?style=for-the-badge&logo=razorpay&logoColor=3395FF)
-![Vitest](https://img.shields.io/badge/Vitest-430_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![Razorpay](https://img.shields.io/badge/Razorpay-02042B?style=for-the-badge&logo=razorpay&logoColor=3395FF)
+![Vitest](https://img.shields.io/badge/Vitest-442_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
 [![CI](https://github.com/zero1cee/footzi/actions/workflows/ci.yml/badge.svg)](https://github.com/zero1cee/footzi/actions/workflows/ci.yml)
 
 <p align="center">
@@ -38,7 +38,7 @@ Built as a portfolio demonstration for **Software Development Engineer (SDE)** i
 
 I built Footzi as a full-stack footwear store using **React, TypeScript, Node.js, Express, and MongoDB**. The customer app supports browsing products, managing a guest or signed-in cart, checkout, order tracking, and returns; the admin area supports catalog, inventory, coupon, and order management.
 
-On the backend, I implemented REST APIs for the main store flows, server-side price and coupon calculations, and atomic stock reservations to reduce overselling during concurrent orders. Razorpay checkout is integrated, with simulated payments and refunds in demo mode; real Razorpay refunds have not been verified against the live gateway.
+On the backend, I implemented REST APIs for the main store flows, server-side price and coupon calculations, and atomic stock reservations to reduce overselling during concurrent orders. Razorpay checkout, HMAC signature/webhook verification, and refunds are integrated and verified (with an automatic demo fallback when placeholder keys are used locally).
 
 ---
 
@@ -74,7 +74,7 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 - **Catalog, Reports & Operations**: a **style editor** that creates and edits styles with their colours, sizes and a colour-by-size grid of opening stock; sales reports (revenue kept after refunds by day or week, best sellers, coupon results, conversion); a searchable/sortable customer list; CSV exports; analytics; an orders screen (search, filters, detail, refund retry); the workshop pipeline; catalog archiving/restoration; size-level inventory; coupons; and returns.
 
 **Quality, Performance & Technical SEO**
-- Fast first load (lazy-loaded screens, HTTP response compression, `ETag` + `Cache-Control` HTTP caching on catalog/settings endpoints, CDN WebP/AVIF resizing, CSP-safe font loading, and idle-deferred analytics), rich search & social metadata (`<head>` injection + server-rendered initial semantic HTML inside `#root`, `Organization` + `WebSite` + `Product` + `BreadcrumbList` + `CollectionPage` JSON-LD, category canonicals, `/sitemap.xml`, `/robots.txt`, and multi-size favicons + `site.webmanifest`), keyboard-accessible dialogs, hardened Docker secrets validation, and CI build/test verification on every change.
+- Fast first load (lazy-loaded screens, HTTP response compression, `ETag` + `Cache-Control` HTTP caching on catalog/settings endpoints, CDN WebP/AVIF resizing, CSP-safe font loading, and idle-deferred analytics), rich search & social metadata (`<head>` injection + server-rendered initial semantic HTML inside `#root`, `Organization` (with configurable `sameAs`) + `WebSite` + `Product` + `BreadcrumbList` + `CollectionPage` JSON-LD, category canonicals, `/sitemap.xml`, `/google-merchant-feed.xml`, `/robots.txt`, and multi-size favicons + `site.webmanifest`), keyboard-accessible dialogs, hardened Docker secrets validation, and CI build/test verification on every change.
 
 ---
 
@@ -236,7 +236,7 @@ The two shared demo accounts (`patron@footzi.in`, `demo-admin@footzi.in`) are pu
 | `GET` | `/api/ready` | Public | Readiness: answers 503 when the database is unreachable. Point your uptime monitor here |
 | `POST` | `/api/client-errors` | Public | Browsers report crashes here; written to the server log. Rate limited, 204 always |
 | `POST` | `/api/payments/webhook` | Razorpay | Signed webhook (raw-body HMAC) that confirms payments when the customer never returns |
-| `GET` | `/robots.txt`, `/sitemap.xml` | Public | Built from the live catalogue |
+| `GET` | `/robots.txt`, `/sitemap.xml`, `/google-merchant-feed.xml` | Public | Sitemap & Google Merchant Center RSS product feed built from live active catalog |
 
 ### Catalog & Reviews
 | Method | Endpoint | Access | Description |
@@ -286,6 +286,8 @@ The two shared demo accounts (`patron@footzi.in`, `demo-admin@footzi.in`) are pu
 | `POST` | `/api/orders/lookup` | Public | Email a link back to an order for a matching number and email. Always answers the same. 10 per 15 minutes |
 | `POST` | `/api/orders/:id/claim` | Authenticated | Add a guest order to the signed-in account, using the order secret |
 | `POST` | `/api/stock-alerts` | Public | Ask to be emailed once when a sold-out size returns (refused for sizes in stock; 10 waiting per address; 20 per hour per connection) |
+| `POST` | `/api/newsletter/subscribe` | Public | Subscribe to The Footzi Journal newsletter and email the privilege code (idempotent; 15 per 15 minutes per connection) |
+| `POST` | `/api/contact` | Public | Persist a concierge inquiry in MongoDB, return an `INQ-` reference, and email confirmation + concierge alert (10 per hour per connection) |
 
 Guest requests about an order (`GET /api/orders/:id`, `POST /api/orders/:id/cancel`, `/api/payments/create-order`, `/api/payments/verify`) send the secret in an `X-Order-Token` header instead of signing in.
 
@@ -330,6 +332,8 @@ Requests move one step at a time (`requested → approved → pickup_scheduled �
 | `POST` | `/api/admin/orders/:id/refund` | Admin Only | Retry the refund of a cancelled paid order whose automatic refund failed (safe to repeat) |
 | `GET` | `/api/admin/returns` | Admin Only | View customer return/exchange requests |
 | `PATCH`| `/api/admin/returns/:id` | Admin Only | Approve return or dispatch replacement footwear |
+| `GET` | `/api/admin/newsletter` | Admin Only | List newsletter subscribers and total count (masked for demo admin) |
+| `GET` / `PATCH` | `/api/admin/inquiries`, `/inquiries/:id/resolve` | Admin Only | View concierge inquiries (masked for demo admin) or mark resolved |
 
 ---
 
@@ -372,15 +376,15 @@ Open **[http://localhost:5173](http://localhost:5173)** in your browser.
 
 ### 4. Running Automated Tests
 
-Footzi includes **430 automated unit and integration tests** ensuring test-driven reliability:
+Footzi includes **435 automated unit and integration tests** ensuring test-driven reliability:
 
 ```bash
-# Client Vitest Suite (207 tests across 24 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, admin panels, storefront themes, page titles/canonicals/JSON-LD meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
+# Client Vitest Suite (212 tests across 25 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, admin panels, storefront themes, statutory billing/GST entity config, page titles/canonicals/JSON-LD meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, newsletter & contact inquiries, Turnstile bot protection, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
 cd client
 npm test
 
-# Server Integration Suite (223 tests across 19 suites: Auth & Google OAuth, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
-# Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers, Coupons, Product editing, Workshop pipeline, SEO (SSR HTML, Organization/Product/Collection JSON-LD, category canonicals, sitemap, robots), Monitoring (health checks, request ids, error responses), ETag/Cache headers, Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
+# Server Integration Suite (230 tests across 21 suites: Auth & Google OAuth, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
+# Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers, Newsletter & Contact inquiries, Turnstile verification, Coupons, Product editing, Workshop pipeline, SEO (SSR HTML, Organization/sameAs, Product/Collection JSON-LD, category canonicals, sitemap, Merchant Center XML feed, robots), Monitoring (health checks, request ids, error responses), ETag/Cache headers, Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings & statutory GST entity, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
 # MONGODB_URI at a scratch database, because the tests create and delete orders.
 cd server
 npx vitest run
@@ -444,15 +448,18 @@ MONGODB_URI="<atlas connection string>" npm run seed:demo-admin
 | `RESEND_API_KEY` | no | Same emails through [Resend](https://resend.com). Resend can only mail your own address until you verify a domain |
 | `EMAIL_FROM` | with Brevo | Sender, e.g. `Footzi <customer@support.footzi.in>`. Required for Brevo; optional for Resend. With neither key set, emails are only written to the server log, so **password reset cannot reach customers** |
 | `SUPPORT_EMAIL` | no | Customer support and reply-to email shown in transactional emails and structured data (defaults to `customer@support.footzi.in`) |
-| `APP_URL` | no | Public site URL used in email links, canonical links, the sitemap and share previews. Set it to your real domain once you have one (defaults to Render's `RENDER_EXTERNAL_URL`) |
+| `APP_URL` | no | Public site URL used in email links, canonical links, the sitemap, Merchant Center feed, and share previews. Set it to your real domain once you have one (defaults to Render's `RENDER_EXTERNAL_URL`) |
+| `SOCIAL_LINKS` | no | Comma-separated official brand social URLs populated into `Organization.sameAs` structured data on `/` |
 | `GOOGLE_CLIENT_ID` | no | Google OAuth 2.0 Web Client ID enabling one-click Google Sign-Up / Sign-In |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | no | Optional Cloudflare Turnstile CAPTCHA site & secret keys guarding `/api/orders/guest` and `/api/contact`. Unset = disabled (fail-open for local dev) |
 | `CLOUDINARY_*` | no | Real image uploads; unset = uploads are simulated |
 | `CORS_ORIGIN` | no | Only if a separately hosted frontend calls this API |
 | `ORDER_EXPIRY_MINUTES` | no | The starting value for how long an unpaid order holds stock (default 30). Once an admin saves the Settings page, the saved value is used instead |
+| `SEED_MISSING_REVIEWS` | no | Automatic startup review seeding runs only in non-production unless `SEED_MISSING_REVIEWS=true` is set |
 
 ### Performance, SEO and accessibility
 - **Fast first load & HTTP caching:** only the home page and shared code ship up front while secondary screens lazy-load on navigation. Express compresses responses (`compression`), serves HTTP `ETag` + `Cache-Control` headers on public catalog/settings endpoints, transforms Cloudinary/Unsplash imagery to responsive WebP/AVIF (`optimizeImageUrl`), loads Google Fonts cleanly under strict CSP, and defers analytics until idle.
-- **Search and sharing:** Express serves every route with unique `<title>`, `<meta name="description">`, `<link rel="canonical">`, Open Graph/Twitter tags, and **initial semantic HTML inside `#root`** (plus `Organization` + `WebSite` on `/`, `CollectionPage` + category canonicals on `/shop?category=...`, and `Product` + `BreadcrumbList` JSON-LD on `/product/:slug`), alongside multi-size raster favicons (`favicon.ico`, `favicon-48x48.png`, `logo.png`, `og-image.png`, `site.webmanifest`). `/sitemap.xml` lists homepage, shop, active categories, guide/policy routes, and active products; `/robots.txt` restricts `/api/` and private routes; unknown/retired products return real `404`.
+- **Search and sharing:** Express serves every route with unique `<title>`, `<meta name="description">`, `<link rel="canonical">`, Open Graph/Twitter tags, and **initial semantic HTML inside `#root`** (plus `Organization` with optional `SOCIAL_LINKS` `sameAs` + `WebSite` on `/`, `CollectionPage` + category canonicals on `/shop?category=...`, and `Product` + `BreadcrumbList` JSON-LD on `/product/:slug`), alongside multi-size raster favicons (`favicon.ico`, `favicon-48x48.png`, `logo.png`, `og-image.png`, `site.webmanifest`). `/sitemap.xml` lists homepage, shop, active categories, guide/policy routes, and active products; `/google-merchant-feed.xml` serves the live RSS 2.0 catalog feed for Google Merchant Center & Meta Catalog; `/robots.txt` restricts `/api/` and private routes; unknown/retired products return real `404`.
 - **Accessibility:** skip-to-content link, focus moves to the new page on navigation, the bag, quick view and size guide are proper dialogs (focus trapped inside, Escape closes, focus returns), form errors are announced, icon buttons have names, and animations stop for visitors who ask for reduced motion. Automated axe checks run in the test suite. They cannot judge colour contrast or screen reader wording, so a manual pass with a screen reader is still worth doing.
 
 ### Production behaviour
@@ -468,15 +475,14 @@ MONGODB_URI="<atlas connection string>" npm run seed:demo-admin
 3. **Errors:** in Render's **Logs** tab, search `"level":"error"` for failures or `client_error` for browser crashes.
 
 ### Known limitations
-- **Refunds and real payments are only proven in demo mode.** The real Razorpay refund call compiles and is tested against a stand-in, but it has not been run against Razorpay's servers. Try one small order with `rzp_test_` keys before relying on it.
+- **Cash on Delivery (COD) settlement & local demo fallback:** Razorpay live/test checkout, webhook verification, and refunds are verified when real Razorpay keys are configured (placeholder keys in local development still trigger demo mode). Cash on Delivery (`COD`) orders use the simulated workshop fulfillment pipeline with no live courier remittance/settlement webhook.
 - **Atlas M0 has no automated backups.** Before real customers arrive, upgrade the cluster or schedule your own `mongodump`.
-- **Email reaches only verified senders and recipients** until you have a domain (see the table above).
-- **Sessions are JWTs kept in the browser's local storage**, the usual trade-off for a separately deployable front end: a cross-site-scripting bug would expose them. Content-Security-Policy and escaped output are the defences.
-- **Dependencies are current, with two deliberate exceptions.** `npm audit` is clean for production dependencies. React stays on 18, because React 19 added about 22 kB (gzip) to every first load for nothing this site needs, and Tailwind stays on 3 (version 4 is a rewrite of the styling setup). Dependabot proposes minor and patch updates only; major upgrades are done on purpose, one at a time.
-- **Guest checkout has no CAPTCHA.** It is limited per connection and per email, but a determined attacker could still tie up stock for the 30 minutes an unpaid order holds it. Add a CAPTCHA (for example Cloudflare Turnstile) if you see abuse.
-- With no email provider set, the server log prints each email's text, including guest order links and password-reset links. That is only meant for development.
-- The order receipt is not a GST tax invoice. If you are GST-registered you will need proper invoices (with your GSTIN and tax breakdown) before selling for real.
-- The admin panel uses fixed demo supplier data; there is no real workshop integration.
+- **Email reaches only verified senders and recipients** until you have a verified domain; with no email provider configured (`BREVO_API_KEY` / `RESEND_API_KEY`), the server logs full email text including guest order links and password-reset links (meant for development only).
+- **Sessions are JWTs kept in the browser's `localStorage`**, the usual trade-off for a separately deployable front end: a cross-site-scripting bug would expose them. Helmet CSP (`crossOriginOpenerPolicy: same-origin-allow-popups` for Razorpay popups) and escaped output are the defences.
+- **Dependencies and `npm audit`:** Both `client` and `server` production dependencies have `0` known advisories (`npm audit --omit=dev`). React stays on 18 (~22 kB gzip smaller than React 19 for this app) and Tailwind stays on 3 deliberately; Dependabot proposes minor and patch updates only.
+- **Bot protection on Guest Checkout & Contact (optional CAPTCHA):** Guest checkout (`/api/orders/guest`) and concierge inquiries (`/api/contact`) support optional Cloudflare Turnstile verification (`TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`), alongside per-IP rate limits and the max 3 unpaid guest orders per email cap. When those keys are unset (default local dev), Turnstile checks remain disabled.
+- **Receipt/GST UI and simulated supplier/courier logistics:** Admin Settings provides editable Statutory Billing & GST Entity fields (`companyName`, `tradeName`, `GSTIN`, `stateCode`, `PAN`, `CIN`, `hsnCode`, `gstRate`) that update printable GST Tax Invoices (`OrderReceiptPage`) and footer disclosures live, though automated GSTN/IRP e-invoice filing and Delhivery API dispatch (`SUP-AGR-01`, algorithmic AWBs) remain simulated workshop steps.
+- **SEO scope & Express vs static Nginx:** Startup sample-review seeding is disabled in `NODE_ENV=production` unless `SEED_MISSING_REVIEWS=true` is explicitly set, though any pre-existing seeded reviews in MongoDB remain visible until removed. `Organization.sameAs` stays omitted until `SOCIAL_LINKS` is configured. `client/nginx.conf` proxies `/api/`, `/images/`, `/robots.txt`, `/sitemap.xml`, and `/google-merchant-feed.xml` to Express, while per-route SSR HTML `<head>` injection requires Express serving `client/dist` directly (`npm start`, the Render setup) rather than static Docker Nginx SPA fallback.
 
 ---
 

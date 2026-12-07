@@ -17,12 +17,14 @@ import couponRoutes from './routes/couponRoutes.js';
 import wishlistRoutes from './routes/wishlistRoutes.js';
 import stockAlertRoutes from './routes/stockAlertRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
+import newsletterRoutes from './routes/newsletterRoutes.js';
+import contactRoutes from './routes/contactRoutes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requestContext } from './middleware/requestContext.js';
 import { reportClientError } from './controllers/clientErrorController.js';
 import mongoose from 'mongoose';
 import { getCorsOrigins, isProduction } from './config/env.js';
-import { buildSitemap, injectSeo, publicBaseUrl, robotsTxt, seoForPath } from './services/seoService.js';
+import { buildMerchantFeed, buildSitemap, injectSeo, publicBaseUrl, robotsTxt, seoForPath } from './services/seoService.js';
 import { workerRegistry } from './utils/workerRunner.js';
 
 // Resolved from this file rather than process.cwd(), so the server works
@@ -52,12 +54,12 @@ export const createApp = (): Express => {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", 'https://checkout.razorpay.com', 'https://accounts.google.com'],
+          scriptSrc: ["'self'", 'https://checkout.razorpay.com', 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://accounts.google.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
           imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-          connectSrc: ["'self'", 'https://api.razorpay.com', 'https://lumberjack.razorpay.com', 'https://accounts.google.com'],
-          frameSrc: ['https://api.razorpay.com', 'https://checkout.razorpay.com', 'https://accounts.google.com'],
+          connectSrc: ["'self'", 'https://api.razorpay.com', 'https://lumberjack.razorpay.com', 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
+          frameSrc: ['https://api.razorpay.com', 'https://checkout.razorpay.com', 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
           objectSrc: ["'none'"],
         },
       },
@@ -161,6 +163,14 @@ export const createApp = (): Express => {
       rateLimit({ ...limiterDefaults, windowMs: 60 * 60 * 1000, limit: 20, message: { error: 'Too many requests. Please try again later.' } })
     );
     app.use(
+      '/api/newsletter',
+      rateLimit({ ...limiterDefaults, windowMs: 15 * 60 * 1000, limit: 15, message: { error: 'Too many subscription attempts. Please try again later.' } })
+    );
+    app.use(
+      '/api/contact',
+      rateLimit({ ...limiterDefaults, windowMs: 60 * 60 * 1000, limit: 10, message: { error: 'Too many contact submissions. Please try again later.' } })
+    );
+    app.use(
       '/api/client-errors',
       rateLimit({ ...limiterDefaults, windowMs: 15 * 60 * 1000, limit: 30, message: { error: 'Too many reports.' } })
     );
@@ -184,6 +194,8 @@ export const createApp = (): Express => {
   app.use('/api/wishlist', wishlistRoutes);
   app.use('/api/stock-alerts', stockAlertRoutes);
   app.use('/api/settings', settingsRoutes);
+  app.use('/api/newsletter', newsletterRoutes);
+  app.use('/api/contact', contactRoutes);
   app.use('/api/admin', adminRoutes);
 
   // Unknown API routes are always JSON 404s
@@ -200,6 +212,14 @@ export const createApp = (): Express => {
       res.type('application/xml').set('Cache-Control', 'public, max-age=300').send(await buildSitemap(publicBaseUrl(req)));
     } catch {
       res.status(503).type('text/plain').send('Sitemap temporarily unavailable');
+    }
+  });
+
+  app.get('/google-merchant-feed.xml', async (req: Request, res: Response) => {
+    try {
+      res.type('application/xml').set('Cache-Control', 'public, max-age=300').send(await buildMerchantFeed(publicBaseUrl(req)));
+    } catch {
+      res.status(503).type('text/plain').send('Merchant feed temporarily unavailable');
     }
   });
 

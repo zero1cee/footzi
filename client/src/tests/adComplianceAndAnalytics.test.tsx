@@ -1,6 +1,6 @@
 import React from 'react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { PrivacyPolicyPage } from '@/pages/PrivacyPolicyPage';
 import { TermsPage } from '@/pages/TermsPage';
@@ -80,6 +80,58 @@ describe('Ad Compliance & Legal Policies (Meta / Google Ad Readiness)', () => {
     expect(grievanceLink).toHaveAttribute('href', '/contact');
 
     expect(screen.getByRole('link', { name: /customer@support\.footzi\.in/i })).toHaveAttribute('href', 'mailto:customer@support.footzi.in');
+  });
+
+  it('submits Footer newsletter subscription to /api/newsletter/subscribe and reveals privilege code', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ message: 'Subscribed', privilegeCode: 'AGRAFIRST', alreadySubscribed: false }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <BrowserRouter>
+        <Footer />
+      </BrowserRouter>
+    );
+
+    fireEvent.change(screen.getByPlaceholderText(/enter your email address/i), {
+      target: { value: 'patron@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /subscribe/i }));
+
+    await waitFor(() => expect(screen.getByText(/Welcome to Footzi Privé/i)).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/newsletter/subscribe',
+      expect.objectContaining({ method: 'POST' })
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it('submits ContactUsPage inquiry to /api/contact and displays returned reference ID', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ message: 'Logged', reference: 'INQ-A1B2C3' }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<ContactUsPage />);
+
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Vikram Rathore' } });
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'vikram@example.com' } });
+    fireEvent.change(screen.getByLabelText(/message/i), { target: { value: 'Looking for sizing advice on Chelsea boots.' } });
+    fireEvent.click(screen.getByRole('button', { name: /submit inquiry to atelier/i }));
+
+    await waitFor(() => expect(screen.getByText(/INQ-A1B2C3/i)).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/contact',
+      expect.objectContaining({ method: 'POST' })
+    );
+    vi.unstubAllGlobals();
   });
 });
 

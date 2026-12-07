@@ -23,6 +23,7 @@ import {
 import { listCouponsAdmin, createCouponAdmin, updateCouponAdmin } from '../controllers/couponController.js';
 import { getSalesReport, getCustomers, exportOrdersCsv, exportCustomersCsv } from '../controllers/reportController.js';
 import { getSettingsAdmin, updateSettingsAdmin } from '../controllers/settingsController.js';
+import { listInquiriesAdmin, listNewsletterAdmin, resolveInquiryAdmin } from '../controllers/inquiryController.js';
 import { authenticate, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
@@ -71,5 +72,10 @@ router.put('/coupons/:id', updateCouponAdmin);
 // Returns & Exchanges Management
 router.get('/returns', getAllReturnsAdmin);
 router.patch('/returns/:id', updateReturnStatusAdmin);
+
+// Newsletter & Concierge Inquiries
+router.get('/newsletter', listNewsletterAdmin);
+router.get('/inquiries', listInquiriesAdmin);
+router.patch('/inquiries/:id/resolve', resolveInquiryAdmin);
 
 export default router;

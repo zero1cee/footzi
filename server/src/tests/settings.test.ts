@@ -128,6 +128,9 @@ describe('Shop settings', () => {
         [{ announcement: { message: 'x'.repeat(161) } }, /under 160/i],
         [{ announcement: { code: 'bad code!' } }, /letters, numbers/i],
         [{ announcement: { message: 'Use {code} today', code: '' } }, /enter a coupon code/i],
+        [{ billing: { gstin: 'bad-gstin' } }, /valid 15-character gstin/i],
+        [{ billing: { gstRate: 50 } }, /exceed 28%/i],
+        [{ billing: { stateCode: '9' } }, /2-digit gst state code/i],
       ];
       for (const [body, message] of bad) {
         const res = await put(body);
@@ -155,6 +158,41 @@ describe('Shop settings', () => {
         expect(await Setting.countDocuments({ key: 'shop' })).toBe(1); // still one document
       } finally {
         await put({ announcement: before.announcement });
+      }
+    });
+
+    it('stores statutory billing & GST entity details and serves them cleanly via public /api/settings', async () => {
+      const before = (await request(app).get('/api/admin/settings').set(auth(adminToken))).body;
+      try {
+        const res = await put({
+          billing: {
+            companyName: 'ATELIER FOOTZI COMMERCE PVT LTD',
+            gstin: '27AAACT2727Q1ZW',
+            state: 'Maharashtra',
+            stateCode: '27',
+            city: 'Mumbai',
+            pincode: '400001',
+            hsnCode: '6403',
+            gstRate: 12,
+          },
+        });
+        expect(res.status).toBe(200);
+        expect(res.body.settings.billing).toMatchObject({
+          companyName: 'ATELIER FOOTZI COMMERCE PVT LTD',
+          gstin: '27AAACT2727Q1ZW',
+          stateCode: '27',
+          gstRate: 12,
+        });
+
+        const pub = await request(app).get('/api/settings');
+        expect(pub.status).toBe(200);
+        expect(pub.body.billing).toMatchObject({
+          companyName: 'ATELIER FOOTZI COMMERCE PVT LTD',
+          gstin: '27AAACT2727Q1ZW',
+          stateCode: '27',
+        });
+      } finally {
+        await put({ billing: before.billing });
       }
     });
   });

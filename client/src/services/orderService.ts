@@ -21,6 +21,7 @@ export interface CreateOrderPayload {
   };
   couponCode?: string;
   paymentMethod?: 'razorpay' | 'cod';
+  turnstileToken?: string;
 }
 
 /** How a request proves it may use an order: an account's sign-in token, or a guest's order secret. */

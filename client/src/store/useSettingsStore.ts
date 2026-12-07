@@ -2,6 +2,22 @@ import { create } from 'zustand';
 
 export type StorefrontTheme = 'bento' | 'dark_drop' | 'classic';
 
+export interface BillingEntity {
+  companyName: string;
+  tradeName: string;
+  addressLine1: string;
+  city: string;
+  state: string;
+  pincode: string;
+  gstin: string;
+  stateCode: string;
+  pan: string;
+  cin: string;
+  phone: string;
+  hsnCode: string;
+  gstRate: number;
+}
+
 export interface ShopSettings {
   freeShippingThreshold: number;
   shippingFee: number;
@@ -10,6 +26,9 @@ export interface ShopSettings {
   codEnabled: boolean;
   storefrontTheme: StorefrontTheme;
   announcement: { enabled: boolean; label: string; message: string; code: string };
+  billing?: BillingEntity;
+  turnstileSiteKey?: string | null;
+  socialLinks?: string[];
 }
 
 /** What the shop does until the server says otherwise; identical to the server's own starting values. */
@@ -21,6 +40,22 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   codEnabled: true,
   storefrontTheme: 'bento',
   announcement: { enabled: true, label: 'Festive Privilege:', message: 'Use code {code} for 15% off first order', code: 'AGRAFIRST' },
+  billing: {
+    companyName: 'FOOTZI LUXURY FOOTWEAR PRIVATE LIMITED',
+    tradeName: 'Footzi Atelier',
+    addressLine1: 'Plot 14, Taj Crafts Enclave, Fatehabad Road',
+    city: 'Agra',
+    state: 'Uttar Pradesh',
+    pincode: '282001',
+    gstin: '09PRIPS9174K1ZF',
+    stateCode: '09',
+    pan: 'PRIPS9174K',
+    cin: 'U19201UP2026PTC184920',
+    phone: '+91 562 284 1122',
+    hsnCode: '6403',
+    gstRate: 18,
+  },
+  turnstileSiteKey: null,
 };
 
 interface SettingsState {
@@ -75,7 +110,14 @@ export const useSettingsStore = create<SettingsState>()((set) => ({
       if (valid(body)) {
         const storefrontTheme = body.storefrontTheme || DEFAULT_SETTINGS.storefrontTheme;
         writeCachedTheme(storefrontTheme);
-        set({ settings: { ...DEFAULT_SETTINGS, ...body, storefrontTheme } });
+        set({
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...body,
+            storefrontTheme,
+            billing: { ...DEFAULT_SETTINGS.billing!, ...(body.billing || {}) },
+          },
+        });
       }
     } catch {
       // Offline or the server is down: keep what we have

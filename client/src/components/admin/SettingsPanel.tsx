@@ -17,6 +17,19 @@ interface Form {
   label: string;
   message: string;
   code: string;
+  companyName: string;
+  tradeName: string;
+  addressLine1: string;
+  city: string;
+  state: string;
+  pincode: string;
+  gstin: string;
+  stateCode: string;
+  pan: string;
+  cin: string;
+  phone: string;
+  hsnCode: string;
+  gstRate: string;
 }
 
 const THEME_OPTIONS: {
@@ -65,18 +78,34 @@ const THEME_OPTIONS: {
   },
 ];
 
-const toForm = (s: ShopSettings): Form => ({
-  freeShippingThreshold: String(s.freeShippingThreshold),
-  shippingFee: String(s.shippingFee),
-  orderExpiryMinutes: String(s.orderExpiryMinutes),
-  returnWindowDays: String(s.returnWindowDays),
-  codEnabled: s.codEnabled ?? true,
-  storefrontTheme: s.storefrontTheme ?? 'bento',
-  enabled: s.announcement.enabled,
-  label: s.announcement.label,
-  message: s.announcement.message,
-  code: s.announcement.code,
-});
+const toForm = (s: ShopSettings): Form => {
+  const b = { ...DEFAULT_SETTINGS.billing!, ...(s.billing || {}) };
+  return {
+    freeShippingThreshold: String(s.freeShippingThreshold),
+    shippingFee: String(s.shippingFee),
+    orderExpiryMinutes: String(s.orderExpiryMinutes),
+    returnWindowDays: String(s.returnWindowDays),
+    codEnabled: s.codEnabled ?? true,
+    storefrontTheme: s.storefrontTheme ?? 'bento',
+    enabled: s.announcement.enabled,
+    label: s.announcement.label,
+    message: s.announcement.message,
+    code: s.announcement.code,
+    companyName: b.companyName,
+    tradeName: b.tradeName,
+    addressLine1: b.addressLine1,
+    city: b.city,
+    state: b.state,
+    pincode: b.pincode,
+    gstin: b.gstin,
+    stateCode: b.stateCode,
+    pan: b.pan,
+    cin: b.cin,
+    phone: b.phone,
+    hsnCode: b.hsnCode,
+    gstRate: String(b.gstRate),
+  };
+};
 
 interface Props {
   token: string;
@@ -125,6 +154,21 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
           codEnabled: form.codEnabled,
           storefrontTheme: form.storefrontTheme,
           announcement: { enabled: form.enabled, label: form.label.trim(), message: form.message.trim(), code: form.code.trim() },
+          billing: {
+            companyName: form.companyName.trim(),
+            tradeName: form.tradeName.trim(),
+            addressLine1: form.addressLine1.trim(),
+            city: form.city.trim(),
+            state: form.state.trim(),
+            pincode: form.pincode.trim(),
+            gstin: form.gstin.trim().toUpperCase(),
+            stateCode: form.stateCode.trim(),
+            pan: form.pan.trim().toUpperCase(),
+            cin: form.cin.trim().toUpperCase(),
+            phone: form.phone.trim(),
+            hsnCode: form.hsnCode.trim(),
+            gstRate: Number(form.gstRate),
+          },
         },
         token
       );
@@ -140,13 +184,25 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
   };
 
   const [before, after] = form.message.split('{code}');
-  const field = (id: string, label: string, key: keyof Form, hint: string, props: Record<string, unknown> = {}) => (
-    <div>
-      <label htmlFor={id} className="block text-xs font-semibold text-charcoal-700 mb-1">{label}</label>
-      <input id={id} type="number" min={0} className={inputClass} disabled={isReadOnly} value={form[key] as string} onChange={(e) => set(key, e.target.value as never)} {...props} />
-      <p className="text-[11px] text-charcoal-500 mt-1">{hint}</p>
-    </div>
-  );
+  const field = (id: string, label: string, key: keyof Form, hint: string, props: Record<string, unknown> = {}) => {
+    const inputType = (props.type as string) || 'number';
+    return (
+      <div>
+        <label htmlFor={id} className="block text-xs font-semibold text-charcoal-700 mb-1">{label}</label>
+        <input
+          id={id}
+          type={inputType}
+          {...(inputType === 'number' ? { min: 0 } : {})}
+          className={inputClass}
+          disabled={isReadOnly}
+          value={form[key] as string}
+          onChange={(e) => set(key, e.target.value as never)}
+          {...props}
+        />
+        <p className="text-[11px] text-charcoal-500 mt-1">{hint}</p>
+      </div>
+    );
+  };
 
   return (
     <form onSubmit={save} className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-8">
@@ -319,6 +375,32 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
           ) : (
             <span className="text-charcoal-400">The bar is hidden.</span>
           )}
+        </div>
+      </section>
+
+      <section aria-labelledby="settings-billing" className="space-y-4">
+        <div>
+          <h4 id="settings-billing" className="text-[11px] uppercase tracking-widest font-bold text-charcoal-700">
+            Statutory Billing &amp; GST Invoice Entity
+          </h4>
+          <p className="text-[11px] text-charcoal-500 mt-0.5">
+            Printed on customer GST Tax Invoices and footer statutory notices. Leave GSTIN, PAN, or CIN blank if not applicable.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {field('set-bill-company', 'Legal entity name', 'companyName', 'Registered company or proprietor name.', { type: 'text', required: true })}
+          {field('set-bill-trade', 'Trade / brand name', 'tradeName', 'Shown on simplified customer receipts.', { type: 'text', required: true })}
+          {field('set-bill-gstin', 'GSTIN (optional)', 'gstin', '15-character GSTIN, or leave blank.', { type: 'text', maxLength: 20 })}
+          {field('set-bill-address', 'Registered address', 'addressLine1', 'Street or enclave address on invoices.', { type: 'text', required: true })}
+          {field('set-bill-city', 'City', 'city', 'City of dispatch / atelier.', { type: 'text', required: true })}
+          {field('set-bill-state', 'State', 'state', 'Used to determine intra-state vs inter-state GST.', { type: 'text', required: true })}
+          {field('set-bill-pin', 'PIN code', 'pincode', '6-digit Indian postal PIN code.', { type: 'text', required: true, maxLength: 6 })}
+          {field('set-bill-state-code', 'GST state code', 'stateCode', '2-digit state code (e.g. 09 for Uttar Pradesh).', { type: 'text', required: true, maxLength: 2 })}
+          {field('set-bill-pan', 'PAN (optional)', 'pan', '10-character Permanent Account Number.', { type: 'text', maxLength: 10 })}
+          {field('set-bill-cin', 'CIN (optional)', 'cin', 'Corporate Identification Number if registered.', { type: 'text', maxLength: 30 })}
+          {field('set-bill-phone', 'Invoice support phone', 'phone', 'Displayed on invoice correspondence.', { type: 'text', maxLength: 30 })}
+          {field('set-bill-hsn', 'Footwear HSN code', 'hsnCode', 'Default 6403 for leather footwear.', { type: 'text', required: true, maxLength: 12 })}
+          {field('set-bill-gst-rate', 'GST rate (%)', 'gstRate', 'Tax rate included in product prices (e.g. 18).', { type: 'number', min: 0, max: 28, required: true })}
         </div>
       </section>
 

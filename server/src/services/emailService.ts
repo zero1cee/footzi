@@ -285,4 +285,40 @@ export const emailService = {
       text: `${headline}. ${detail} Reference: ${returnRequest.returnNumber}`,
     });
   },
+
+  newsletterWelcome(to: string, privilegeCode: string) {
+    return this.send({
+      to,
+      subject: 'Welcome to Footzi Privé — Your Atelier Privilege Code',
+      html: layout(
+        'Welcome to Footzi Privé',
+        `<p>Thank you for joining The Footzi Journal. You will receive early access to limited Agra batch drops and craftsmanship notes.</p><p>Enjoy 15% off your first order with privilege code <strong style="letter-spacing:2px">${esc(privilegeCode)}</strong> at checkout.</p>${button(`${appUrl()}/shop`, 'Explore Footwear')}`
+      ),
+      text: `Welcome to Footzi Privé. Use privilege code ${privilegeCode} on your first order at ${appUrl()}/shop`,
+    });
+  },
+
+  contactInquiryConfirmation(inquiry: { to: string; name: string; reference: string; subject: string }) {
+    return this.send({
+      to: inquiry.to,
+      subject: `Inquiry received (${inquiry.reference}) — Footzi Atelier`,
+      html: layout(
+        'We received your inquiry',
+        `<p>Dear ${esc(inquiry.name)},</p><p>Our footwear specialists at the Agra atelier have received your message regarding <strong>${esc(inquiry.subject)}</strong>.</p><p>Reference number: <strong>${esc(inquiry.reference)}</strong>. We respond within 4 business hours (Monday – Saturday, 10:00 AM – 7:00 PM IST).</p>${button(`${appUrl()}/shop`, 'Continue Browsing')}`
+      ),
+      text: `Dear ${inquiry.name}, we received your Footzi inquiry (${inquiry.reference}) regarding ${inquiry.subject}. Our concierge team will respond within 4 business hours.`,
+    });
+  },
+
+  contactInquiryAlert(inquiry: { reference: string; name: string; email: string; phone?: string; subject: string; message: string }) {
+    return this.send({
+      to: supportEmail(),
+      subject: `[Concierge ${inquiry.reference}] ${inquiry.subject}`,
+      html: layout(
+        `New Inquiry: ${inquiry.reference}`,
+        `<p><strong>From:</strong> ${esc(inquiry.name)} (${esc(inquiry.email)})${inquiry.phone ? ` · ${esc(inquiry.phone)}` : ''}</p><p><strong>Subject:</strong> ${esc(inquiry.subject)}</p><p style="white-space:pre-line;background:#f7f3ec;padding:12px;border:1px solid #e8e0d2">${esc(inquiry.message)}</p>`
+      ),
+      text: `Inquiry ${inquiry.reference} from ${inquiry.name} <${inquiry.email}>${inquiry.phone ? ` (${inquiry.phone})` : ''}\nSubject: ${inquiry.subject}\n\n${inquiry.message}`,
+    });
+  },
 };

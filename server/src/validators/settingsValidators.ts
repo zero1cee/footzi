@@ -19,6 +19,37 @@ export const updateSettingsSchema = z
         code: z.string().trim().toUpperCase().max(24, 'Keep the code under 24 characters').regex(/^[A-Z0-9_-]*$/, 'Use letters, numbers, dashes or underscores'),
       })
       .partial(),
+    billing: z
+      .object({
+        companyName: z.string().trim().min(2, 'Enter a legal entity name').max(120),
+        tradeName: z.string().trim().min(2, 'Enter a trade name').max(80),
+        addressLine1: z.string().trim().min(3, 'Enter the registered street address').max(180),
+        city: z.string().trim().min(2, 'Enter the registered city').max(60),
+        state: z.string().trim().min(2, 'Enter the registered state').max(60),
+        pincode: z.string().trim().regex(/^[0-9]{6}$/, 'Enter a 6-digit PIN code'),
+        gstin: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .max(20)
+          .refine((v) => v === '' || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v), {
+            message: 'Enter a valid 15-character GSTIN or leave it blank',
+          }),
+        stateCode: z.string().trim().regex(/^[0-9]{2}$/, 'Use a 2-digit GST state code (e.g. 09)'),
+        pan: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .max(16)
+          .refine((v) => v === '' || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v), {
+            message: 'Enter a valid 10-character PAN or leave it blank',
+          }),
+        cin: z.string().trim().toUpperCase().max(30),
+        phone: z.string().trim().max(30),
+        hsnCode: z.string().trim().min(2, 'Enter an HSN code').max(12).regex(/^[0-9]+$/, 'HSN code must contain digits only'),
+        gstRate: z.number({ error: 'GST rate must be a number' }).min(0, 'GST rate cannot be negative').max(28, 'GST rate cannot exceed 28%'),
+      })
+      .partial(),
   })
   .partial()
   .refine((d) => Object.keys(d).length > 0, { message: 'Nothing to update' })

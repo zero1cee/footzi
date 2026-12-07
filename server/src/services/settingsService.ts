@@ -15,6 +15,21 @@ export const defaultSettings = (): IShopSettings => ({
     message: 'Use code {code} for 15% off first order',
     code: 'AGRAFIRST',
   },
+  billing: {
+    companyName: 'FOOTZI LUXURY FOOTWEAR PRIVATE LIMITED',
+    tradeName: 'Footzi Atelier',
+    addressLine1: 'Plot 14, Taj Crafts Enclave, Fatehabad Road',
+    city: 'Agra',
+    state: 'Uttar Pradesh',
+    pincode: '282001',
+    gstin: '09PRIPS9174K1ZF',
+    stateCode: '09',
+    pan: 'PRIPS9174K',
+    cin: 'U19201UP2026PTC184920',
+    phone: '+91 562 284 1122',
+    hsnCode: '6403',
+    gstRate: 18,
+  },
 });
 
 const CACHE_MS = 30_000;
@@ -41,19 +56,43 @@ export class SettingsService {
         message: stored?.announcement?.message ?? defaults.announcement.message,
         code: stored?.announcement?.code ?? defaults.announcement.code,
       },
+      billing: {
+        companyName: stored?.billing?.companyName ?? defaults.billing.companyName,
+        tradeName: stored?.billing?.tradeName ?? defaults.billing.tradeName,
+        addressLine1: stored?.billing?.addressLine1 ?? defaults.billing.addressLine1,
+        city: stored?.billing?.city ?? defaults.billing.city,
+        state: stored?.billing?.state ?? defaults.billing.state,
+        pincode: stored?.billing?.pincode ?? defaults.billing.pincode,
+        gstin: stored?.billing?.gstin ?? defaults.billing.gstin,
+        stateCode: stored?.billing?.stateCode ?? defaults.billing.stateCode,
+        pan: stored?.billing?.pan ?? defaults.billing.pan,
+        cin: stored?.billing?.cin ?? defaults.billing.cin,
+        phone: stored?.billing?.phone ?? defaults.billing.phone,
+        hsnCode: stored?.billing?.hsnCode ?? defaults.billing.hsnCode,
+        gstRate: stored?.billing?.gstRate ?? defaults.billing.gstRate,
+      },
     };
     this.cache = { value, at: Date.now() };
     return value;
   }
 
-  /** Saves only the fields given, so editing the banner never resets the shipping rules. */
-  async update(patch: Partial<Omit<IShopSettings, 'announcement'>> & { announcement?: Partial<IShopSettings['announcement']> }, updatedBy?: string): Promise<IShopSettings> {
+  /** Saves only the fields given, so editing the banner or billing entity never resets the shipping rules. */
+  async update(
+    patch: Partial<Omit<IShopSettings, 'announcement' | 'billing'>> & {
+      announcement?: Partial<IShopSettings['announcement']>;
+      billing?: Partial<IShopSettings['billing']>;
+    },
+    updatedBy?: string
+  ): Promise<IShopSettings> {
     const $set: Record<string, unknown> = { updatedBy };
     for (const key of ['freeShippingThreshold', 'shippingFee', 'orderExpiryMinutes', 'returnWindowDays', 'codEnabled', 'storefrontTheme'] as const) {
       if (patch[key] !== undefined) $set[key] = patch[key];
     }
     for (const [key, value] of Object.entries(patch.announcement ?? {})) {
       if (value !== undefined) $set[`announcement.${key}`] = value;
+    }
+    for (const [key, value] of Object.entries(patch.billing ?? {})) {
+      if (value !== undefined) $set[`billing.${key}`] = value;
     }
     await Setting.updateOne({ key: 'shop' }, { $set, $setOnInsert: { key: 'shop' } }, { upsert: true });
     this.cache = null;

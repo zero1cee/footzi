@@ -6,33 +6,16 @@ import { orderService } from '@/services/orderService';
 import { formatINR, numberToIndianWords, getIndianStateCode, SUPPORT_EMAIL } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { DEFAULT_SETTINGS, useSettingsStore } from '@/store/useSettingsStore';
 
 const formatDate = (value: string | Date) =>
   new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-const ATELIER_SUPPLIER = {
-  companyName: 'FOOTZI LUXURY ATELIER PVT. LTD.',
-  tradeName: 'Footzi Atelier',
-  addressLine1: 'Plot 14, Taj Crafts Enclave, Fatehabad Road',
-  city: 'Agra',
-  state: 'Uttar Pradesh',
-  pincode: '282001',
-  country: 'India',
-  gstin: '09PRIPS9174K1ZF',
-  stateCode: '09',
-  pan: 'PRIPS9174K',
-  cin: 'U19201UP2026PTC184920',
-  email: SUPPORT_EMAIL,
-  phone: '+91 562 284 1122',
-};
-
-const HSN_CODE = '6403'; // Footwear with outer soles of rubber/plastics/leather and uppers of leather
-const GST_RATE = 18; // 18% standard GST rate for luxury leather footwear (> ₹1,000)
 
 export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mode = 'account' }) => {
   useDocumentMeta({ title: 'GST Tax Invoice & Receipt — Footzi', noindex: true });
   const { id } = useParams<{ id: string }>();
   const { auth, bearer, orderToken } = useOrderAccess(id, mode);
+  const billing = useSettingsStore((s) => s.settings.billing) ?? DEFAULT_SETTINGS.billing!;
   const base = mode === 'guest' ? '/order' : '/account/orders';
   const [order, setOrder] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,15 +64,19 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
   const paidAt = order.paymentDetails?.paidAt || order.createdAt;
   const invoiceNumber = `INV/2026-27/FTZ-${order.orderNumber.replace(/[^0-9]/g, '').slice(-6) || '100001'}`;
 
-  // Indian GST Calculations
-  const buyerState = order.shippingAddress.state || 'Uttar Pradesh';
+  // Indian GST Calculations driven by Admin Billing Settings
+  const gstRate = typeof billing.gstRate === 'number' && billing.gstRate >= 0 ? billing.gstRate : 18;
+  const hsnCode = billing.hsnCode || '6403';
+  const buyerState = order.shippingAddress.state || billing.state;
   const buyerStateCode = getIndianStateCode(buyerState);
-  const isIntraState = buyerStateCode === '09' || buyerState.toLowerCase().includes('uttar pradesh');
+  const isIntraState =
+    buyerStateCode === billing.stateCode ||
+    buyerState.toLowerCase().includes(billing.state.toLowerCase());
 
   // Items Tax Calculation (Prices in India are GST-inclusive)
   const itemsTaxData = (order.items || []).map((item: any) => {
     const grossTotal = item.lineTotal;
-    const taxableValue = Math.round((grossTotal / (1 + GST_RATE / 100)) * 100) / 100;
+    const taxableValue = Math.round((grossTotal / (1 + gstRate / 100)) * 100) / 100;
     const totalGst = Math.round((grossTotal - taxableValue) * 100) / 100;
     const cgst = isIntraState ? Math.round((totalGst / 2) * 100) / 100 : 0;
     const sgst = isIntraState ? Math.round((totalGst / 2) * 100) / 100 : 0;
@@ -97,7 +84,7 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
 
     return {
       ...item,
-      hsn: HSN_CODE,
+      hsn: hsnCode,
       taxableValue,
       totalGst,
       cgst,
@@ -238,26 +225,35 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
               {/* Seller / Supplier */}
               <div className="p-3.5 bg-white border border-ivory-300 rounded-xs space-y-1">
                 <p className="text-[10px] uppercase font-bold tracking-wider text-sand-600 border-b border-ivory-200 pb-1 mb-2">
-                  SUPPLIER / CONSIGNOR (AGRA ATELIER)
+                  SUPPLIER / CONSIGNOR ({billing.tradeName.toUpperCase()})
                 </p>
-                <p className="font-bold text-charcoal-950">{ATELIER_SUPPLIER.companyName}</p>
+                <p className="font-bold text-charcoal-950">{billing.companyName}</p>
                 <p className="text-charcoal-600 leading-relaxed text-[11px]">
-                  {ATELIER_SUPPLIER.addressLine1}
+                  {billing.addressLine1}
                   <br />
-                  {ATELIER_SUPPLIER.city}, {ATELIER_SUPPLIER.state} - {ATELIER_SUPPLIER.pincode}
+                  {billing.city}, {billing.state} - {billing.pincode}
                 </p>
                 <div className="pt-1.5 font-mono text-[11px] space-y-0.5 text-charcoal-700">
+                  {billing.gstin && (
+                    <p>
+                      <strong>GSTIN:</strong> {billing.gstin}
+                    </p>
+                  )}
                   <p>
-                    <strong>GSTIN:</strong> {ATELIER_SUPPLIER.gstin}
+                    {billing.pan ? (
+                      <>
+                        <strong>PAN:</strong> {billing.pan} |{' '}
+                      </>
+                    ) : null}
+                    <strong>State Code:</strong> {billing.stateCode}
                   </p>
-                  <p>
-                    <strong>PAN:</strong> {ATELIER_SUPPLIER.pan} | <strong>State:</strong> UP ({ATELIER_SUPPLIER.stateCode})
-                  </p>
-                  <p className="text-[10px] text-charcoal-500">
-                    <strong>CIN:</strong> {ATELIER_SUPPLIER.cin}
-                  </p>
+                  {billing.cin && (
+                    <p className="text-[10px] text-charcoal-500">
+                      <strong>CIN:</strong> {billing.cin}
+                    </p>
+                  )}
                   <p className="text-[10px] text-charcoal-500 font-sans">
-                    <strong>Support:</strong> {ATELIER_SUPPLIER.email}
+                    <strong>Support:</strong> {SUPPORT_EMAIL}{billing.phone ? ` • ${billing.phone}` : ''}
                   </p>
                 </div>
               </div>
@@ -353,7 +349,7 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
               {/* Left Column: Tax Summary Breakdown */}
               <div className="space-y-3">
                 <p className="text-[10px] uppercase font-bold tracking-wider text-charcoal-700">
-                  GST TAX STRUCTURE ANALYSIS (HSN 6403)
+                  GST TAX STRUCTURE ANALYSIS (HSN {hsnCode})
                 </p>
                 <div className="p-3 bg-ivory-50 border border-ivory-300 rounded-xs space-y-1 font-mono text-[11px]">
                   <div className="flex justify-between">
@@ -363,17 +359,17 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
                   {isIntraState ? (
                     <>
                       <div className="flex justify-between">
-                        <span className="text-charcoal-600">Central Tax (CGST @ 9%):</span>
+                        <span className="text-charcoal-600">Central Tax (CGST @ {gstRate / 2}%):</span>
                         <span>{formatINR(totalCgst)}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-charcoal-600">State Tax (SGST @ 9%):</span>
+                        <span className="text-charcoal-600">State Tax (SGST @ {gstRate / 2}%):</span>
                         <span>{formatINR(totalSgst)}</span>
                       </div>
                     </>
                   ) : (
                     <div className="flex justify-between">
-                      <span className="text-charcoal-600">Integrated Tax (IGST @ 18%):</span>
+                      <span className="text-charcoal-600">Integrated Tax (IGST @ {gstRate}%):</span>
                       <span>{formatINR(totalIgst)}</span>
                     </div>
                   )}
@@ -462,7 +458,9 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
             <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-ivory-300">
               <div>
                 <p className="font-serif text-2xl font-semibold tracking-wide text-charcoal-950">FOOTZI</p>
-                <p className="text-xs text-charcoal-500 mt-1">Footzi Atelier, Agra, Uttar Pradesh, India</p>
+                <p className="text-xs text-charcoal-500 mt-1">
+                  {billing.tradeName}, {billing.city}, {billing.state}, India
+                </p>
               </div>
               <div className="sm:text-right">
                 <h1 className="text-sm uppercase tracking-widest font-bold text-charcoal-900">Order Receipt</h1>

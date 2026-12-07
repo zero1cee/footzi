@@ -5,6 +5,7 @@ import { createApp } from '../app.js';
 import { connectDB } from '../config/db.js';
 import { Product } from '../models/Product.js';
 import { Inventory } from '../models/Inventory.js';
+import { shouldSeedMissingReviews } from '../services/reviewSeedService.js';
 
 const app = createApp();
 const stamp = Date.now();
@@ -257,6 +258,13 @@ describe('Product variants: colours, sizes and their opening stock', () => {
         .send({ productIds: [style._id] });
       expect(second.status).toBe(200);
       expect(second.body.updatedCount).toBe(0);
+    });
+
+    it('gates automatic startup review seeding in production unless SEED_MISSING_REVIEWS=true', () => {
+      expect(shouldSeedMissingReviews('development', undefined)).toBe(true);
+      expect(shouldSeedMissingReviews('production', undefined)).toBe(false);
+      expect(shouldSeedMissingReviews('production', 'false')).toBe(false);
+      expect(shouldSeedMissingReviews('production', 'true')).toBe(true);
     });
   });
 });

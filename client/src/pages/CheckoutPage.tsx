@@ -17,6 +17,7 @@ import {
   normalizeIndianState,
 } from '@/lib/indiaGeo';
 import { Button } from '@/components/ui/Button';
+import { TurnstileWidget, useTurnstileSiteKey } from '@/components/common/TurnstileWidget';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { trackInitiateCheckout, trackPurchase } from '@/lib/analytics';
 
@@ -63,6 +64,9 @@ export const CheckoutPage: React.FC = () => {
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const turnstileSiteKey = useTurnstileSiteKey();
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
   const [completedOrderData, setCompletedOrderData] = useState<{
     orderNumber: string;
     trackingNumber: string;
@@ -216,6 +220,11 @@ export const CheckoutPage: React.FC = () => {
       return;
     }
 
+    if (!token && turnstileSiteKey && !turnstileToken) {
+      setErrorMessage('Please complete the security verification check before placing your order.');
+      return;
+    }
+
     setIsProcessing(true);
 
     try {
@@ -247,6 +256,7 @@ export const CheckoutPage: React.FC = () => {
         },
         couponCode: couponCode || undefined,
         paymentMethod: selectedMethod,
+        ...(!token && turnstileToken ? { turnstileToken } : {}),
       };
 
       let createdOrder: any = null;
@@ -345,6 +355,9 @@ export const CheckoutPage: React.FC = () => {
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Payment initiation failed. Please check your bag and try again.');
+      if (!token && turnstileSiteKey) {
+        setTurnstileResetSignal((c) => c + 1);
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -982,6 +995,15 @@ export const CheckoutPage: React.FC = () => {
                   <span className="text-xl text-charcoal-950">{formatINR(total)}</span>
                 </div>
               </div>
+
+              {/* Optional Guest Turnstile Verification */}
+              {!token && (
+                <TurnstileWidget
+                  onTokenChange={setTurnstileToken}
+                  resetSignal={turnstileResetSignal}
+                  className="pt-1 flex justify-center"
+                />
+              )}
 
               {/* Submit Button */}
               <Button

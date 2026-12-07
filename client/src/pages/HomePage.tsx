@@ -7,9 +7,22 @@ import { CraftsmanshipStory } from '@/components/home/CraftsmanshipStory';
 import { TrustFeatures } from '@/components/home/TrustFeatures';
 import { useDocumentMeta, DEFAULT_TITLE, DEFAULT_DESCRIPTION } from '@/hooks/useDocumentMeta';
 import { SUPPORT_EMAIL } from '@/lib/utils';
+import { useSettingsStore } from '@/store/useSettingsStore';
+
+const parseEnvSocialLinks = (raw: unknown): string[] => {
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  return raw
+    .split(/[,\s]+/)
+    .map((u) => u.trim())
+    .filter((u) => /^https?:\/\//i.test(u));
+};
 
 export const HomePage: React.FC = () => {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://footzi.in';
+  const storeSocialLinks = useSettingsStore((s) => s.settings.socialLinks);
+  const sameAs = storeSocialLinks?.length
+    ? storeSocialLinks
+    : parseEnvSocialLinks((import.meta as any).env?.VITE_SOCIAL_LINKS);
 
   useDocumentMeta({
     title: DEFAULT_TITLE,
@@ -36,6 +49,7 @@ export const HomePage: React.FC = () => {
             'Footzi is an Indian footwear brand crafting trendy sneakers, loafers, oxfords, boots and slip-ons from full-grain leather in Agra.',
           email: SUPPORT_EMAIL,
           telephone: '+91-562-284-9000',
+          ...(sameAs.length ? { sameAs } : {}),
           address: {
             '@type': 'PostalAddress',
             streetAddress: 'Taj Nagari Phase II, Fatehabad Road',

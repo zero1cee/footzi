@@ -2,6 +2,7 @@ import { Request } from 'express';
 import { Product } from '../models/Product.js';
 import { cacheService } from '../utils/cache.js';
 import { supportEmail } from './emailService.js';
+import { settingsService } from './settingsService.js';
 
 /** Public origin of the site. APP_URL wins, then Render's URL, then sanitized request host. */
 export const publicBaseUrl = (req: Request): string => {
@@ -88,8 +89,30 @@ const CATEGORY_SEO: Record<string, { title: string; heading: string; description
   },
 };
 
+/** Parses SOCIAL_LINKS into deduplicated http(s) URLs for Schema.org Organization.sameAs. */
+export const configuredSocialLinks = (raw = process.env.SOCIAL_LINKS): string[] => {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[,\s]+/)) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && !seen.has(parsed.href)) {
+        seen.add(parsed.href);
+        out.push(parsed.href);
+      }
+    } catch {
+      // Ignore malformed social URLs configured in env
+    }
+  }
+  return out;
+};
+
 export const buildOrganizationAndWebsiteJsonLd = (base: string): Record<string, unknown> => {
   const contactEmail = supportEmail();
+  const sameAs = configuredSocialLinks();
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -109,6 +132,7 @@ export const buildOrganizationAndWebsiteJsonLd = (base: string): Record<string, 
           'Footzi is an Indian footwear brand crafting trendy sneakers, loafers, oxfords, boots and slip-ons from full-grain leather in Agra.',
         email: contactEmail,
         telephone: '+91-562-284-9000',
+        ...(sameAs.length ? { sameAs } : {}),
         address: {
           '@type': 'PostalAddress',
           streetAddress: 'Taj Nagari Phase II, Fatehabad Road',
@@ -589,7 +613,8 @@ ${renderShellFooter()}`,
 
   // /brand-story is a redirect to the home page's heritage section
   if (pathname === '/' || pathname === '' || pathname === '/brand-story') {
-    const cacheKey = `products:seo:home:${base}`;
+    const socialKey = configuredSocialLinks().join(',');
+    const cacheKey = `products:seo:home:${base}:${socialKey}`;
     const cached = cacheService.get<SeoResult>(cacheKey);
     if (cached) return cached;
 
@@ -646,7 +671,92 @@ export const robotsTxt = (base: string): string =>
     '',
   ].join('\n');
 
-const xml = (s: string): string => escapeHtml(s);
+const xml = (s: unknown): string =>
+  String(s ?? '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
+
+export const buildMerchantFeed = async (base: string): Promise<string> => {
+  const cacheKey = `products:merchant-feed:${base}`;
+  const cached = cacheService.get<string>(cacheKey);
+  if (cached) return cached;
+
+  const [products, settings] = await Promise.all([
+    Product.find({ isActive: true, price: { $gt: 0 } })
+      .select('name slug description category brand price originalPrice images colors sizes variants updatedAt')
+      .sort({ updatedAt: -1 })
+      .limit(5000)
+      .lean(),
+    settingsService.get(),
+  ]);
+
+  const validProducts = products.filter(
+    (p) => typeof p.slug === 'string' && /^[a-z0-9-]+$/i.test(p.slug) && Array.isArray(p.images) && p.images.length > 0
+  );
+
+  const itemsXml = validProducts
+    .map((p: any) => {
+      const id = String(p.variants?.[0]?.sku || p._id);
+      const groupId = String(p._id);
+      const link = `${base}/product/${p.slug}`;
+      const primaryImage = absolute(base, p.images[0]);
+      const additionalImages = (p.images as string[])
+        .slice(1, 10)
+        .map((img) => `      <g:additional_image_link>${xml(absolute(base, img))}</g:additional_image_link>`)
+        .join('\n');
+
+      const inStock = Array.isArray(p.variants) && p.variants.some((v: any) => Number(v.stock) > 0);
+      const hasDiscount = typeof p.originalPrice === 'number' && p.originalPrice > p.price;
+      const listPrice = hasDiscount ? p.originalPrice : p.price;
+      const shippingFee = p.price >= settings.freeShippingThreshold ? 0 : settings.shippingFee;
+      const primaryColor = p.colors?.[0]?.name;
+      const sizeList = Array.isArray(p.sizes) && p.sizes.length ? p.sizes.join(', ') : '';
+
+      return [
+        '    <item>',
+        `      <g:id>${xml(id)}</g:id>`,
+        `      <g:item_group_id>${xml(groupId)}</g:item_group_id>`,
+        `      <g:title>${xml(trimTo(String(p.name || ''), 150))}</g:title>`,
+        `      <g:description>${xml(trimTo(String(p.description || ''), 5000))}</g:description>`,
+        `      <g:link>${xml(link)}</g:link>`,
+        `      <g:image_link>${xml(primaryImage)}</g:image_link>`,
+        ...(additionalImages ? [additionalImages] : []),
+        `      <g:availability>${inStock ? 'in_stock' : 'out_of_stock'}</g:availability>`,
+        `      <g:price>${Number(listPrice).toFixed(2)} INR</g:price>`,
+        ...(hasDiscount ? [`      <g:sale_price>${Number(p.price).toFixed(2)} INR</g:sale_price>`] : []),
+        '      <g:condition>new</g:condition>',
+        `      <g:brand>${xml(p.brand || SITE_NAME)}</g:brand>`,
+        '      <g:google_product_category>187</g:google_product_category>',
+        `      <g:product_type>${xml(`Footwear > ${p.category}`)}</g:product_type>`,
+        '      <g:identifier_exists>no</g:identifier_exists>',
+        ...(primaryColor ? [`      <g:color>${xml(primaryColor)}</g:color>`] : []),
+        ...(sizeList ? [`      <g:size>${xml(sizeList)}</g:size>`] : []),
+        '      <g:shipping>',
+        '        <g:country>IN</g:country>',
+        '        <g:service>Pan-India Express</g:service>',
+        `        <g:price>${Number(shippingFee).toFixed(2)} INR</g:price>`,
+        '      </g:shipping>',
+        '    </item>',
+      ].join('\n');
+    })
+    .join('\n');
+
+  const out = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">',
+    '  <channel>',
+    `    <title>${xml(`${SITE_NAME} Product Catalog`)}</title>`,
+    `    <link>${xml(`${base}/`)}</link>`,
+    '    <description>Handcrafted leather footwear and trendy sneakers crafted in Agra, India.</description>',
+    ...(itemsXml ? [itemsXml] : []),
+    '  </channel>',
+    '</rss>',
+    '',
+  ].join('\n');
+
+  cacheService.set(cacheKey, out, 120);
+  return out;
+};
 
 export const buildSitemap = async (base: string): Promise<string> => {
   const cacheKey = `products:sitemap:${base}`;

@@ -6,7 +6,17 @@ import mongoose from 'mongoose';
 import { createApp } from '../app.js';
 import { connectDB } from '../config/db.js';
 import { Product } from '../models/Product.js';
-import { buildSitemap, escapeHtml, injectSeo, renderSeoBlock, robotsTxt, safeJson, seoForPath } from '../services/seoService.js';
+import {
+  buildMerchantFeed,
+  buildSitemap,
+  configuredSocialLinks,
+  escapeHtml,
+  injectSeo,
+  renderSeoBlock,
+  robotsTxt,
+  safeJson,
+  seoForPath,
+} from '../services/seoService.js';
 
 const app = createApp();
 const stamp = Date.now();
@@ -192,6 +202,49 @@ describe('SEO', () => {
       expect(sitemap.status).toBe(200);
       expect(sitemap.headers['content-type']).toMatch(/application\/xml/);
       expect(sitemap.text).toContain(`/product/${slug}`);
+
+      const feed = await request(app).get('/google-merchant-feed.xml').set('Host', 'shop.example');
+      expect(feed.status).toBe(200);
+      expect(feed.headers['content-type']).toMatch(/application\/xml/);
+      expect(feed.text).toContain('xmlns:g="http://base.google.com/ns/1.0"');
+      expect(feed.text).toMatch(new RegExp(`<g:link>https?://shop\\.example/product/${slug}</g:link>`));
+      expect(feed.text).toContain('<g:price>5000.00 INR</g:price>');
+      expect(feed.text).toContain('<g:sale_price>4200.00 INR</g:sale_price>');
+      expect(feed.text).toContain('<g:availability>in_stock</g:availability>');
+      expect(feed.text).not.toContain(hostileName);
+      expect(feed.text).not.toContain(archivedSlug);
+    });
+
+    it('populates Organization.sameAs and public settings when SOCIAL_LINKS is configured', async () => {
+      const prevSocial = process.env.SOCIAL_LINKS;
+      try {
+        delete process.env.SOCIAL_LINKS;
+        expect(configuredSocialLinks()).toEqual([]);
+        const withoutSocial = (await seoForPath('/', BASE)).seo.jsonLd as any;
+        const orgWithout = withoutSocial['@graph'].find((n: any) => n['@type'] === 'Organization');
+        expect(orgWithout.sameAs).toBeUndefined();
+
+        process.env.SOCIAL_LINKS = 'https://www.instagram.com/footzi.in, not-a-url, https://www.linkedin.com/company/footzi';
+        const withSocial = (await seoForPath('/', BASE)).seo.jsonLd as any;
+        const orgWith = withSocial['@graph'].find((n: any) => n['@type'] === 'Organization');
+        expect(orgWith.sameAs).toEqual([
+          'https://www.instagram.com/footzi.in',
+          'https://www.linkedin.com/company/footzi',
+        ]);
+
+        const settingsRes = await request(app).get('/api/settings');
+        expect(settingsRes.status).toBe(200);
+        expect(settingsRes.body.socialLinks).toEqual([
+          'https://www.instagram.com/footzi.in',
+          'https://www.linkedin.com/company/footzi',
+        ]);
+
+        const directFeed = await buildMerchantFeed(BASE);
+        expect(directFeed).toContain('<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">');
+      } finally {
+        if (prevSocial === undefined) delete process.env.SOCIAL_LINKS;
+        else process.env.SOCIAL_LINKS = prevSocial;
+      }
     });
 
     it.skipIf(!hasClient)('delivers each page with its own tags in the very first response', async () => {

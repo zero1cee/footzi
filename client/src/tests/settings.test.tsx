@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnnouncementBar } from '../components/common/AnnouncementBar';
 import { SettingsPanel } from '../components/admin/SettingsPanel';
 import { PincodeEstimator } from '../components/ui/PincodeEstimator';
 import { CheckoutPage } from '../pages/CheckoutPage';
+import { OrderReceiptPage } from '../pages/OrderReceiptPage';
 import { HeroSection } from '../components/home/HeroSection';
 import { MainLayout } from '../layouts/MainLayout';
 import { DEFAULT_SETTINGS, THEME_STORAGE_KEY, useSettingsStore } from '../store/useSettingsStore';
@@ -267,6 +268,73 @@ describe('shop settings on the storefront and in the admin', () => {
         </QueryClientProvider>
       );
       expect(container.querySelector('.theme-v62')).not.toBeInTheDocument();
+    });
+
+    it('updates statutory billing entity details in Admin Settings and reflects them on OrderReceiptPage', async () => {
+      const onMessage = vi.fn();
+      const customBilling = {
+        ...DEFAULT_SETTINGS.billing!,
+        companyName: 'CUSTOM HERITAGE FOOTWEAR LLP',
+        gstin: '27AAACT2727Q1ZW',
+        state: 'Maharashtra',
+        stateCode: '27',
+        city: 'Mumbai',
+        pincode: '400001',
+        hsnCode: '6403',
+        gstRate: 12,
+      };
+      const saved = { ...stored, billing: customBilling };
+      fetchMock
+        .mockResolvedValueOnce(ok(stored))
+        .mockResolvedValueOnce(ok({ message: 'Settings saved.', settings: saved }));
+
+      render(<SettingsPanel token="secret" isReadOnly={false} onMessage={onMessage} />);
+
+      fireEvent.change(await screen.findByLabelText('Legal entity name'), { target: { value: 'CUSTOM HERITAGE FOOTWEAR LLP' } });
+      fireEvent.change(screen.getByLabelText('GSTIN (optional)'), { target: { value: '27AAACT2727Q1ZW' } });
+      fireEvent.change(screen.getByLabelText('GST state code'), { target: { value: '27' } });
+      fireEvent.change(screen.getByLabelText('GST rate (%)'), { target: { value: '12' } });
+      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
+
+      await waitFor(() => expect(onMessage).toHaveBeenCalledWith('Settings saved.'));
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body).billing).toMatchObject({
+        companyName: 'CUSTOM HERITAGE FOOTWEAR LLP',
+        gstin: '27AAACT2727Q1ZW',
+        stateCode: '27',
+        gstRate: 12,
+      });
+
+      fetchMock.mockResolvedValueOnce(
+        ok({
+          _id: 'ord-gst',
+          orderNumber: 'FTZ-BOM-100001',
+          isGuest: true,
+          createdAt: '2026-12-01T10:00:00.000Z',
+          orderStatus: 'confirmed',
+          paymentStatus: 'paid',
+          subtotal: 2240,
+          discount: 0,
+          shippingFee: 0,
+          total: 2240,
+          items: [{ sku: 'S1', name: 'Mumbai Loafer', size: 'UK 8', color: 'Tan', quantity: 1, lineTotal: 2240, image: 'x.jpg' }],
+          shippingAddress: { name: 'Riya', phone: '9876543210', addressLine: 'Marine Drive', city: 'Mumbai', state: 'Maharashtra', pincode: '400001' },
+          paymentDetails: { method: 'razorpay', gatewayPaymentId: 'pay_gst1' },
+        })
+      );
+
+      render(
+        <MemoryRouter initialEntries={[`/order/ord-gst/receipt#t=${'a1'.repeat(32)}`]}>
+          <Routes>
+            <Route path="/order/:id/receipt" element={<OrderReceiptPage mode="guest" />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      fireEvent.click(await screen.findByRole('button', { name: /tax invoice \(gst\)/i }));
+      expect(screen.getByText('CUSTOM HERITAGE FOOTWEAR LLP')).toBeInTheDocument();
+      expect(screen.getByText('27AAACT2727Q1ZW')).toBeInTheDocument();
+      expect(screen.getByText(/CGST @ 6%/i)).toBeInTheDocument();
+      expect(screen.getByText(/SGST @ 6%/i)).toBeInTheDocument();
     });
 
     it('says so when the settings cannot be loaded', async () => {

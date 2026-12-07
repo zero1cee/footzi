@@ -3,12 +3,19 @@ import { AuthRequest } from '../middleware/auth.js';
 import { settingsService } from '../services/settingsService.js';
 import { updateSettingsSchema } from '../validators/settingsValidators.js';
 import { cacheService } from '../utils/cache.js';
+import { configuredSocialLinks } from '../services/seoService.js';
 
 /** What the storefront needs: shipping rules, the return window, the banner. Public, and cached for a minute with ETag support. */
 export const getPublicSettings = async (req: Request, res: Response): Promise<void> => {
   try {
     const settings = await settingsService.get();
-    const etag = cacheService.generateETag(settings);
+    const socialLinks = configuredSocialLinks();
+    const publicPayload = {
+      ...settings,
+      turnstileSiteKey: process.env.TURNSTILE_SITE_KEY?.trim() || null,
+      ...(socialLinks.length ? { socialLinks } : {}),
+    };
+    const etag = cacheService.generateETag(publicPayload);
 
     res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     res.setHeader('ETag', etag);
@@ -18,7 +25,7 @@ export const getPublicSettings = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    res.status(200).json(settings);
+    res.status(200).json(publicPayload);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

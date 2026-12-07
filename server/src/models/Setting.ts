@@ -11,6 +11,22 @@ export interface IAnnouncement {
 
 export type StorefrontTheme = 'bento' | 'dark_drop' | 'classic';
 
+export interface IBillingEntity {
+  companyName: string;
+  tradeName: string;
+  addressLine1: string;
+  city: string;
+  state: string;
+  pincode: string;
+  gstin: string;
+  stateCode: string;
+  pan: string;
+  cin: string;
+  phone: string;
+  hsnCode: string;
+  gstRate: number;
+}
+
 export interface IShopSettings {
   /** Orders at or above this subtotal (rupees) ship free. 0 means everything ships free. */
   freeShippingThreshold: number;
@@ -25,6 +41,8 @@ export interface IShopSettings {
   /** Live visual appearance of the customer storefront. */
   storefrontTheme: StorefrontTheme;
   announcement: IAnnouncement;
+  /** Legal / tax registration fields displayed on printable GST invoices and footer notices. */
+  billing: IBillingEntity;
 }
 
 export interface ISetting extends Document, IShopSettings {
@@ -48,6 +66,21 @@ const SettingSchema = new Schema<ISetting>(
       label: { type: String, maxlength: 40 },
       message: { type: String, maxlength: 160 },
       code: { type: String, maxlength: 24 },
+    },
+    billing: {
+      companyName: { type: String, maxlength: 120 },
+      tradeName: { type: String, maxlength: 80 },
+      addressLine1: { type: String, maxlength: 180 },
+      city: { type: String, maxlength: 60 },
+      state: { type: String, maxlength: 60 },
+      pincode: { type: String, maxlength: 12 },
+      gstin: { type: String, maxlength: 20 },
+      stateCode: { type: String, maxlength: 4 },
+      pan: { type: String, maxlength: 16 },
+      cin: { type: String, maxlength: 30 },
+      phone: { type: String, maxlength: 30 },
+      hsnCode: { type: String, maxlength: 12 },
+      gstRate: { type: Number, min: 0, max: 28 },
     },
     updatedBy: { type: String },
   },

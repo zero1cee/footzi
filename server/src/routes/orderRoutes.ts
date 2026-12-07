@@ -10,11 +10,12 @@ import {
 } from '../controllers/orderController.js';
 import { authenticate, optionalAuthenticate } from '../middleware/auth.js';
 import { resolveOrderActor } from '../middleware/orderActor.js';
+import { requireTurnstileIfConfigured } from '../middleware/turnstile.js';
 
 const router = Router();
 
 // Public: place an order without an account, or ask for a link back to one
-router.post('/guest', createGuestOrder);
+router.post('/guest', requireTurnstileIfConfigured, createGuestOrder);
 router.post('/lookup', lookupOrder);
 
 // Signed-in customers
