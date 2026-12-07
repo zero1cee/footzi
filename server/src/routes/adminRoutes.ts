@@ -22,7 +22,7 @@ import {
 } from '../controllers/returnController.js';
 import { listCouponsAdmin, createCouponAdmin, updateCouponAdmin } from '../controllers/couponController.js';
 import { getSalesReport, getCustomers, exportOrdersCsv, exportCustomersCsv } from '../controllers/reportController.js';
-import { getSettingsAdmin, updateSettingsAdmin } from '../controllers/settingsController.js';
+import { getSettingsAdmin, updateSettingsAdmin, getEmailStatusAdmin, sendTestEmailAdmin } from '../controllers/settingsController.js';
 import { listInquiriesAdmin, listNewsletterAdmin, resolveInquiryAdmin } from '../controllers/inquiryController.js';
 import { authenticate, requireAdmin } from '../middleware/auth.js';
 
@@ -37,9 +37,11 @@ router.get('/orders', getAllOrdersAdmin);
 router.post('/orders/:id/refund', refundCancelledOrderAdmin);
 router.delete('/orders/:id', deleteOrderAdmin);
 
-// Shop settings (shipping rules, expiry, return window, announcement banner)
+// Shop settings (shipping rules, expiry, return window, announcement banner, email status)
 router.get('/settings', getSettingsAdmin);
 router.put('/settings', updateSettingsAdmin);
+router.get('/email-status', getEmailStatusAdmin);
+router.post('/email-test', sendTestEmailAdmin);
 
 // Sales reports, customers and spreadsheet exports
 router.get('/reports/sales', getSalesReport);

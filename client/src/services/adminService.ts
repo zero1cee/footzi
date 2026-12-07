@@ -239,4 +239,13 @@ export const adminService = {
     });
     return parseApiJson(res, 'Failed to save the settings');
   },
+
+  async sendTestEmail(to: string | undefined, token: string) {
+    const res = await fetch('/api/admin/email-test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(to ? { to } : {}),
+    });
+    return parseApiJson<{ message: string; emailStatus?: any }>(res, 'Email delivery check failed');
+  },
 };

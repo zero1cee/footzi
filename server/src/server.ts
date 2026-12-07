@@ -11,6 +11,7 @@ import { populateMissingProductReviews, shouldSeedMissingReviews } from './servi
 import { logEvent } from './middleware/errorHandler.js';
 import { stockAlertService } from './services/stockAlertService.js';
 import { workerRegistry } from './utils/workerRunner.js';
+import { getEmailDeliveryStatus } from './services/emailService.js';
 
 const PORT = process.env.PORT || 5001;
 
@@ -32,6 +33,15 @@ const startServer = async () => {
   const server = app.listen(PORT, () => {
     console.log(`[Footzi Server] Listening on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`);
     console.log(`[Footzi Server] Health check available at http://localhost:${PORT}/api/health`);
+
+    const emailStatus = getEmailDeliveryStatus();
+    if (emailStatus.ready) {
+      console.log(`[Footzi Email] Active provider: ${emailStatus.provider} (${emailStatus.senderEmail})`);
+    } else if (process.env.NODE_ENV === 'production') {
+      console.warn(`[Footzi Email] Delivery not fully ready (${emailStatus.provider}): ${emailStatus.issues.join(' ')}`);
+    } else {
+      console.log(`[Footzi Email] Local dev mode (${emailStatus.provider}): ${emailStatus.issues.join(' ')}`);
+    }
   });
 
   // Release stock held by checkouts that were abandoned before payment (with overlap lock)

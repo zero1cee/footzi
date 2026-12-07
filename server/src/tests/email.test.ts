@@ -1,8 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { deliver, parseSender, activeProvider } from '../services/emailService.js';
+import {
+  deliver,
+  deliverWithDiagnostics,
+  parseSender,
+  activeProvider,
+  getEmailDeliveryStatus,
+  clearLastEmailError,
+} from '../services/emailService.js';
 
 const message = { to: 'customer@example.com', subject: 'Hello', html: '<p>Hi</p>', text: 'Hi' };
-const KEYS = ['BREVO_API_KEY', 'RESEND_API_KEY', 'EMAIL_FROM', 'SUPPORT_EMAIL'] as const;
+const KEYS = ['BREVO_API_KEY', 'RESEND_API_KEY', 'EMAIL_FROM', 'SUPPORT_EMAIL', 'NODE_ENV'] as const;
 
 describe('email providers', () => {
   const fetchMock = vi.fn();
@@ -11,11 +18,13 @@ describe('email providers', () => {
   beforeEach(() => {
     for (const k of KEYS) {
       saved[k] = process.env[k];
-      delete process.env[k];
+      if (k !== 'NODE_ENV') delete process.env[k];
     }
+    clearLastEmailError();
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
     vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -97,7 +106,65 @@ describe('email providers', () => {
     expect(await deliver(message)).toBe(false);
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('brevo rejected'));
 
-    fetchMock.mockRejectedValueOnce(new Error('network down'));
+    fetchMock.mockRejectedValue(new Error('network down'));
     expect(await deliver(message)).toBe(false);
+    expect(getEmailDeliveryStatus().lastError).toMatchObject({ provider: 'brevo', message: 'network down' });
+  });
+
+  it('redacts sensitive email bodies/recipients from stdout logs when unconfigured in production', async () => {
+    process.env.NODE_ENV = 'production';
+    expect(
+      await deliver({
+        to: 'customer@example.com',
+        subject: 'Reset your Footzi password',
+        html: '<p>Reset</p>',
+        text: 'Link: https://footzi.in/reset-password?token=secret-reset-token-123',
+      })
+    ).toBe(false);
+    expect(console.log).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Delivery skipped'));
+    const warnArg = String((console.warn as any).mock.calls[0][0]);
+    expect(warnArg).not.toContain('secret-reset-token-123');
+    expect(warnArg).not.toContain('customer@example.com');
+  });
+
+  it('flags unverified Resend sandbox or free-webmail senders and clears lastError after a verified send', async () => {
+    expect(getEmailDeliveryStatus()).toMatchObject({ provider: 'none', configured: false, ready: false, sandboxOnly: false });
+
+    process.env.RESEND_API_KEY = 're_test';
+    expect(getEmailDeliveryStatus()).toMatchObject({
+      provider: 'resend',
+      configured: true,
+      ready: false,
+      sandboxOnly: true,
+      senderEmail: 'onboarding@resend.dev',
+    });
+
+    process.env.EMAIL_FROM = 'Footzi <owner@gmail.com>';
+    expect(getEmailDeliveryStatus()).toMatchObject({
+      provider: 'resend',
+      ready: false,
+      sandboxOnly: false,
+      senderDomain: 'gmail.com',
+    });
+
+    process.env.EMAIL_FROM = 'Footzi <orders@footzi.in>';
+    expect(getEmailDeliveryStatus()).toMatchObject({
+      provider: 'resend',
+      ready: true,
+      sandboxOnly: false,
+      senderDomain: 'footzi.in',
+      issues: [],
+    });
+
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 403, text: async () => 'Domain not verified' });
+    const rejected = await deliverWithDiagnostics(message);
+    expect(rejected).toMatchObject({ ok: false, provider: 'resend', status: 403 });
+    expect(getEmailDeliveryStatus().lastError?.status).toBe(403);
+
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, text: async () => '' });
+    const accepted = await deliverWithDiagnostics(message);
+    expect(accepted).toMatchObject({ ok: true, provider: 'resend' });
+    expect(getEmailDeliveryStatus().lastError).toBeNull();
   });
 });

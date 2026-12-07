@@ -337,6 +337,45 @@ describe('shop settings on the storefront and in the admin', () => {
       expect(screen.getByText(/SGST @ 6%/i)).toBeInTheDocument();
     });
 
+    it('renders email domain readiness diagnostics and runs an admin test email check', async () => {
+      const withEmail = {
+        ...stored,
+        emailStatus: {
+          provider: 'resend' as const,
+          configured: true,
+          ready: false,
+          sandboxOnly: true,
+          senderEmail: 'onboarding@resend.dev',
+          senderDomain: 'resend.dev',
+          issues: ['Resend is using the onboarding@resend.dev sandbox sender.'],
+          lastError: null,
+        },
+      };
+      fetchMock
+        .mockResolvedValueOnce(ok(withEmail))
+        .mockResolvedValueOnce(
+          ok({
+            message: 'Test email sent to qa@footzi.in via resend.',
+            emailStatus: { ...withEmail.emailStatus, ready: true, sandboxOnly: false, issues: [] },
+          })
+        );
+
+      render(<SettingsPanel token="secret" isReadOnly={false} onMessage={vi.fn()} />);
+
+      expect(await screen.findByText(/Sandbox Only · resend/i)).toBeInTheDocument();
+      expect(screen.getByText(/onboarding@resend\.dev sandbox sender/i)).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText(/test email recipient/i), { target: { value: 'qa@footzi.in' } });
+      fireEvent.click(screen.getByRole('button', { name: /send test email/i }));
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Test email sent to qa@footzi.in via resend.');
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/admin/email-test',
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ to: 'qa@footzi.in' }) })
+      );
+      expect(screen.getByText(/Verified · resend/i)).toBeInTheDocument();
+    });
+
     it('says so when the settings cannot be loaded', async () => {
       fetchMock.mockResolvedValue(fail(500, 'Failed'));
       render(<SettingsPanel token="t" isReadOnly={false} onMessage={vi.fn()} />);

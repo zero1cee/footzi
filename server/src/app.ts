@@ -25,6 +25,7 @@ import { reportClientError } from './controllers/clientErrorController.js';
 import mongoose from 'mongoose';
 import { getCorsOrigins, isProduction } from './config/env.js';
 import { buildMerchantFeed, buildSitemap, injectSeo, publicBaseUrl, robotsTxt, seoForPath } from './services/seoService.js';
+import { getEmailDeliveryStatus } from './services/emailService.js';
 import { workerRegistry } from './utils/workerRunner.js';
 
 // Resolved from this file rather than process.cwd(), so the server works
@@ -105,6 +106,7 @@ export const createApp = (): Express => {
 
   // Liveness: the process is up. Render's health check uses this, so a database blip never restarts the server.
   app.get('/api/health', (_req: Request, res: Response) => {
+    const emailStatus = getEmailDeliveryStatus();
     res.status(200).json({
       status: 'online',
       service: 'Footzi Luxury Footwear API',
@@ -112,6 +114,11 @@ export const createApp = (): Express => {
       environment: process.env.NODE_ENV || 'development',
       uptimeSeconds: Math.round(process.uptime()),
       workers: workerRegistry.getStatus(),
+      email: {
+        provider: emailStatus.provider,
+        ready: emailStatus.ready,
+        sandboxOnly: emailStatus.sandboxOnly,
+      },
     });
   });
 

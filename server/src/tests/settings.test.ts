@@ -195,6 +195,52 @@ describe('Shop settings', () => {
         await put({ billing: before.billing });
       }
     });
+
+    it('reports email domain diagnostics on /api/health & /api/admin/email-status and tests delivery cleanly', async () => {
+      const prevBrevo = process.env.BREVO_API_KEY;
+      const prevResend = process.env.RESEND_API_KEY;
+      const prevFrom = process.env.EMAIL_FROM;
+      try {
+        delete process.env.BREVO_API_KEY;
+        delete process.env.RESEND_API_KEY;
+        delete process.env.EMAIL_FROM;
+
+        const healthOff = await request(app).get('/api/health');
+        expect(healthOff.status).toBe(200);
+        expect(healthOff.body.email).toEqual({ provider: 'none', ready: false, sandboxOnly: false });
+
+        const noProviderTest = await request(app).post('/api/admin/email-test').set(auth(adminToken)).send({});
+        expect(noProviderTest.status).toBe(400);
+        expect(noProviderTest.body.error).toMatch(/no email provider/i);
+
+        const demoTest = await request(app).post('/api/admin/email-test').set(auth(demoToken)).send({});
+        expect(demoTest.status).toBe(403);
+
+        process.env.BREVO_API_KEY = 'xkeysib-admin-test';
+        process.env.EMAIL_FROM = 'Footzi Owner <owner@footzi.in>';
+
+        const adminStatus = await request(app).get('/api/admin/email-status').set(auth(adminToken));
+        expect(adminStatus.status).toBe(200);
+        expect(adminStatus.body).toMatchObject({ provider: 'brevo', ready: true, senderEmail: 'owner@footzi.in' });
+
+        const demoStatus = await request(app).get('/api/admin/email-status').set(auth(demoToken));
+        expect(demoStatus.status).toBe(200);
+        expect(demoStatus.body.senderEmail).toBe('o***@footzi.in');
+
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ messageId: 'm1' }), { status: 201 })));
+        const okTest = await request(app).post('/api/admin/email-test').set(auth(adminToken)).send({ to: 'verify@footzi.in' });
+        expect(okTest.status).toBe(200);
+        expect(okTest.body.message).toContain('verify@footzi.in');
+      } finally {
+        vi.unstubAllGlobals();
+        if (prevBrevo === undefined) delete process.env.BREVO_API_KEY;
+        else process.env.BREVO_API_KEY = prevBrevo;
+        if (prevResend === undefined) delete process.env.RESEND_API_KEY;
+        else process.env.RESEND_API_KEY = prevResend;
+        if (prevFrom === undefined) delete process.env.EMAIL_FROM;
+        else process.env.EMAIL_FROM = prevFrom;
+      }
+    });
   });
 
   describe('being used', () => {

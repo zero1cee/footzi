@@ -107,6 +107,17 @@ const toForm = (s: ShopSettings): Form => {
   };
 };
 
+interface EmailStatus {
+  provider: 'brevo' | 'resend' | 'none';
+  configured: boolean;
+  ready: boolean;
+  sandboxOnly: boolean;
+  senderEmail: string | null;
+  senderDomain: string | null;
+  issues: string[];
+  lastError: { at: string; provider: string; status?: number; message: string } | null;
+}
+
 interface Props {
   token: string;
   isReadOnly: boolean;
@@ -116,6 +127,10 @@ interface Props {
 /** The rules the shop runs by. Saved changes apply to new orders straight away. */
 export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }) => {
   const [form, setForm] = useState<Form | null>(null);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus | null>(null);
+  const [testRecipient, setTestRecipient] = useState('');
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [testEmailResult, setTestEmailResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -123,7 +138,11 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
     let active = true;
     adminService
       .getSettings(token)
-      .then((s) => active && setForm(toForm(s)))
+      .then((s) => {
+        if (!active) return;
+        setForm(toForm(s));
+        if (s?.emailStatus) setEmailStatus(s.emailStatus);
+      })
       .catch((err) => active && setError(err.message || 'Could not load the settings'));
     return () => {
       active = false;
@@ -180,6 +199,21 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
       setError(err.message || 'Could not save the settings');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    if (testingEmail || isReadOnly) return;
+    setTestingEmail(true);
+    setTestEmailResult(null);
+    try {
+      const res = await adminService.sendTestEmail(testRecipient.trim() || undefined, token);
+      if (res.emailStatus) setEmailStatus(res.emailStatus);
+      setTestEmailResult({ ok: true, text: res.message });
+    } catch (err: any) {
+      setTestEmailResult({ ok: false, text: err.message || 'Email delivery check failed.' });
+    } finally {
+      setTestingEmail(false);
     }
   };
 
@@ -403,6 +437,104 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
           {field('set-bill-gst-rate', 'GST rate (%)', 'gstRate', 'Tax rate included in product prices (e.g. 18).', { type: 'number', min: 0, max: 28, required: true })}
         </div>
       </section>
+
+      {emailStatus && (
+        <section aria-labelledby="settings-email-health" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 id="settings-email-health" className="text-[11px] uppercase tracking-widest font-bold text-charcoal-700">
+                Transactional Email &amp; Domain Readiness
+              </h4>
+              <p className="text-[11px] text-charcoal-500 mt-0.5">
+                Runtime check of `BREVO_API_KEY` / `RESEND_API_KEY` and sender domain verification.
+              </p>
+            </div>
+            <span
+              className={`text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-full border ${
+                emailStatus.ready
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : emailStatus.sandboxOnly
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
+              }`}
+            >
+              {emailStatus.ready
+                ? `Verified · ${emailStatus.provider}`
+                : emailStatus.sandboxOnly
+                  ? `Sandbox Only · ${emailStatus.provider}`
+                  : emailStatus.configured
+                    ? `Attention · ${emailStatus.provider}`
+                    : 'Not Configured'}
+            </span>
+          </div>
+
+          <div className="p-4 rounded-2xl border border-[#E5E8E3] bg-[#F7F8F6] space-y-3 text-xs">
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-charcoal-700">
+              <span>
+                <strong>Provider:</strong> {emailStatus.provider === 'none' ? 'Disabled (dev console only)' : emailStatus.provider.toUpperCase()}
+              </span>
+              <span>
+                <strong>Sender:</strong> {emailStatus.senderEmail || 'Unset'}
+              </span>
+            </div>
+
+            {emailStatus.issues.length > 0 && (
+              <ul className="list-disc pl-4 space-y-1 text-[11px] text-amber-800">
+                {emailStatus.issues.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            )}
+
+            {emailStatus.lastError && (
+              <p className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                <strong>Last provider rejection ({emailStatus.lastError.provider}):</strong> {emailStatus.lastError.message}
+              </p>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <div className="flex-1">
+                <label htmlFor="set-test-email" className="sr-only">
+                  Test email recipient
+                </label>
+                <input
+                  id="set-test-email"
+                  type="email"
+                  disabled={isReadOnly || testingEmail}
+                  value={testRecipient}
+                  onChange={(e) => setTestRecipient(e.target.value)}
+                  placeholder="Optional recipient (defaults to your admin email)"
+                  className={inputClass}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="!rounded-full shrink-0"
+                isLoading={testingEmail}
+                disabled={isReadOnly}
+                onClick={handleTestEmail}
+              >
+                Send Test Email
+              </Button>
+            </div>
+
+            {testEmailResult && (
+              <p
+                role={testEmailResult.ok ? 'status' : 'alert'}
+                className={`text-[11px] px-3 py-2 rounded-xl border ${
+                  testEmailResult.ok
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
+                }`}
+              >
+                {testEmailResult.text}
+              </p>
+            )}
+          </div>
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-2 pt-4 border-t border-[#ECEEEB]">
         <a

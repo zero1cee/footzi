@@ -67,34 +67,134 @@ export const parseSender = (from: string): { name?: string; email: string } => {
 
 type Provider = 'brevo' | 'resend' | 'none';
 
+const FREE_WEBMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'yahoo.co.in',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'icloud.com',
+  'proton.me',
+  'protonmail.com',
+]);
+
+export interface EmailDeliveryError {
+  at: string;
+  provider: Provider;
+  status?: number;
+  message: string;
+}
+
+export interface EmailDeliveryStatus {
+  provider: Provider;
+  configured: boolean;
+  ready: boolean;
+  sandboxOnly: boolean;
+  senderEmail: string | null;
+  senderDomain: string | null;
+  issues: string[];
+  lastError: EmailDeliveryError | null;
+}
+
+export interface DeliverResult {
+  ok: boolean;
+  provider: Provider;
+  status?: number;
+  error?: string;
+}
+
+let lastDeliveryError: EmailDeliveryError | null = null;
+
+export const clearLastEmailError = (): void => {
+  lastDeliveryError = null;
+};
+
 /** Brevo wins when both keys are set; with neither, emails are only logged. */
 export const activeProvider = (): Provider =>
-  process.env.BREVO_API_KEY ? 'brevo' : process.env.RESEND_API_KEY ? 'resend' : 'none';
+  process.env.BREVO_API_KEY?.trim() ? 'brevo' : process.env.RESEND_API_KEY?.trim() ? 'resend' : 'none';
 
-/** Hands one message to the configured provider with exponential backoff retries. Never throws. */
-export const deliver = async (message: OutgoingEmail): Promise<boolean> => {
+/** Inspects active email credentials and sender domain readiness without making network calls. */
+export const getEmailDeliveryStatus = (): EmailDeliveryStatus => {
   const provider = activeProvider();
+  const rawFrom = process.env.EMAIL_FROM?.trim();
+  const parsedFrom = rawFrom ? parseSender(rawFrom) : null;
+  const senderEmail = parsedFrom?.email || (provider === 'resend' ? 'onboarding@resend.dev' : null);
+  const senderDomain = senderEmail && senderEmail.includes('@') ? senderEmail.split('@')[1].toLowerCase() : null;
+  const issues: string[] = [];
+  let sandboxOnly = false;
 
   if (provider === 'none') {
-    console.log(`[Footzi Email] (no BREVO_API_KEY or RESEND_API_KEY, not sent) To: ${message.to} | ${message.subject}\n${message.text}`);
-    return false;
+    issues.push('Neither BREVO_API_KEY nor RESEND_API_KEY is configured; outbound customer emails will not be sent.');
+  } else if (provider === 'brevo') {
+    if (!rawFrom) {
+      issues.push('EMAIL_FROM is not set. Brevo requires a sender address verified in your Brevo account.');
+    }
+  } else if (provider === 'resend') {
+    if (!rawFrom || senderDomain === 'resend.dev') {
+      sandboxOnly = true;
+      issues.push(
+        'Resend is using the onboarding@resend.dev sandbox sender, which can only deliver to your own Resend account email until EMAIL_FROM uses a verified custom domain.'
+      );
+    } else if (senderDomain && FREE_WEBMAIL_DOMAINS.has(senderDomain)) {
+      issues.push(
+        `EMAIL_FROM (${senderEmail}) uses a free webmail domain. Verify a custom domain in Resend so DKIM/SPF checks pass.`
+      );
+    }
   }
 
-  if (provider === 'brevo' && !process.env.EMAIL_FROM) {
-    console.error('[Footzi Email] EMAIL_FROM is not set. With Brevo it must be a sender you verified there, e.g. Footzi <customer@support.footzi.in>.');
-    return false;
+  return {
+    provider,
+    configured: provider !== 'none',
+    ready: provider !== 'none' && issues.length === 0,
+    sandboxOnly,
+    senderEmail,
+    senderDomain,
+    issues,
+    lastError: lastDeliveryError,
+  };
+};
+
+/** Hands one message to the configured provider with exponential backoff retries. Never throws. */
+export const deliverWithDiagnostics = async (message: OutgoingEmail): Promise<DeliverResult> => {
+  const provider = activeProvider();
+  const rawFrom = process.env.EMAIL_FROM?.trim();
+
+  if (provider === 'none') {
+    if (process.env.NODE_ENV === 'production') {
+      // Never write reset links, guest order tokens, or recipient addresses to production logs
+      console.warn(`[Footzi Email] Delivery skipped (no BREVO_API_KEY or RESEND_API_KEY configured) for "${message.subject}"`);
+    } else {
+      console.log(`[Footzi Email] (no BREVO_API_KEY or RESEND_API_KEY, not sent) To: ${message.to} | ${message.subject}\n${message.text}`);
+    }
+    return {
+      ok: false,
+      provider,
+      error: 'No email provider key (BREVO_API_KEY or RESEND_API_KEY) is configured.',
+    };
+  }
+
+  if (provider === 'brevo' && !rawFrom) {
+    const errMsg = '[Footzi Email] EMAIL_FROM is not set. With Brevo it must be a sender you verified there, e.g. Footzi <customer@support.footzi.in>.';
+    console.error(errMsg);
+    lastDeliveryError = { at: new Date().toISOString(), provider, message: errMsg };
+    return { ok: false, provider, error: errMsg };
   }
 
   try {
-    return await withRetry(
+    let rejectedStatus: number | undefined;
+    let rejectedText: string | undefined;
+
+    const ok = await withRetry(
       async () => {
         let res: Response;
         if (provider === 'brevo') {
           res = await fetch('https://api.brevo.com/v3/smtp/email', {
             method: 'POST',
-            headers: { 'api-key': process.env.BREVO_API_KEY!, 'Content-Type': 'application/json', Accept: 'application/json' },
+            headers: { 'api-key': process.env.BREVO_API_KEY!.trim(), 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({
-              sender: parseSender(process.env.EMAIL_FROM!),
+              sender: parseSender(rawFrom!),
               replyTo: { email: supportEmail() },
               to: [{ email: message.to }],
               subject: message.subject,
@@ -105,9 +205,9 @@ export const deliver = async (message: OutgoingEmail): Promise<boolean> => {
         } else {
           res = await fetch('https://api.resend.com/emails', {
             method: 'POST',
-            headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+            headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              from: process.env.EMAIL_FROM || 'Footzi <onboarding@resend.dev>',
+              from: rawFrom || 'Footzi <onboarding@resend.dev>',
               reply_to: supportEmail(),
               to: [message.to],
               subject: message.subject,
@@ -119,14 +219,18 @@ export const deliver = async (message: OutgoingEmail): Promise<boolean> => {
 
         if (!res.ok) {
           const text = await res.text();
+          rejectedStatus = res.status;
+          rejectedText = text;
           if (res.status === 429 || res.status >= 500) {
             const err: any = new Error(`${provider} rejected "${message.subject}" (${res.status}): ${text}`);
             err.status = res.status;
             throw err;
           }
           console.error(`[Footzi Email] ${provider} rejected "${message.subject}" (${res.status}): ${text}`);
+          lastDeliveryError = { at: new Date().toISOString(), provider, status: res.status, message: text || `HTTP ${res.status}` };
           return false;
         }
+        lastDeliveryError = null;
         return true;
       },
       {
@@ -134,10 +238,22 @@ export const deliver = async (message: OutgoingEmail): Promise<boolean> => {
         baseDelayMs: isTest() ? 5 : 250,
       }
     );
+
+    if (!ok) {
+      return { ok: false, provider, status: rejectedStatus, error: rejectedText || `${provider} rejected message` };
+    }
+    return { ok: true, provider };
   } catch (error: any) {
     console.error(`[Footzi Email] Could not send "${message.subject}":`, error.message);
-    return false;
+    lastDeliveryError = { at: new Date().toISOString(), provider, status: error.status, message: error.message };
+    return { ok: false, provider, status: error.status, error: error.message };
   }
+};
+
+/** Hands one message to the configured provider with exponential backoff retries. Never throws. */
+export const deliver = async (message: OutgoingEmail): Promise<boolean> => {
+  const result = await deliverWithDiagnostics(message);
+  return result.ok;
 };
 
 export const emailService = {
