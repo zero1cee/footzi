@@ -50,6 +50,8 @@ export const createApp = (): Express => {
       // opened it. Helmet's default (same-origin) cuts that link, so the popup is blank and the payment fails.
       // same-origin-allow-popups keeps every other protection and lets payment popups reconnect.
       crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+      // Allow Google Favicon proxy, social link-preview crawlers, and CDN fetches on public icons/images
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
       // Sends only our origin (never a full URL) to other sites, which payment providers expect to see
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       contentSecurityPolicy: {
@@ -240,6 +242,8 @@ export const createApp = (): Express => {
           // Vite fingerprints everything under /assets, so it is safe to cache forever
           if (filePath.includes(`${path.sep}assets${path.sep}`)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (/\.(?:ico|png|svg|webp|jpg|jpeg|webmanifest)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
           }
         },
       })

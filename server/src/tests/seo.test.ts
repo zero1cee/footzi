@@ -272,6 +272,12 @@ describe('SEO', () => {
       const home = await request(app).get('/');
       expect(home.text).not.toContain('noindex');
       expect(home.text).toContain('rel="canonical"');
+      expect(home.text).toContain('href="/favicon-48x48.png"');
+
+      const fav = await request(app).get('/favicon-48x48.png');
+      expect(fav.status).toBe(200);
+      expect(fav.headers['cross-origin-resource-policy']).toBe('cross-origin');
+      expect(fav.headers['cache-control']).toBe('public, max-age=86400');
     });
 
     it('keeps unknown API routes as JSON 404s, not HTML', async () => {
