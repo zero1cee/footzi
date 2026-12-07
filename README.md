@@ -10,7 +10,7 @@
 ![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Razorpay_Sandbox-02042B?style=for-the-badge&logo=razorpay&logoColor=3395FF)
-![Vitest](https://img.shields.io/badge/Vitest-321_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-430_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
 [![CI](https://github.com/zero1cee/footzi/actions/workflows/ci.yml/badge.svg)](https://github.com/zero1cee/footzi/actions/workflows/ci.yml)
 
 <p align="center">
@@ -45,7 +45,8 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 ## 1. Core Platform Features
 
 **Shopping**
-- **Artisanal Footwear Catalog**: 16 handcrafted silhouettes across 5 categories: *Loafers*, *Sneakers*, *Oxfords*, *Boots* and *Slip-ons*, with filters, reviews, a recently viewed row, and search with type-ahead suggestions (keyboard accessible).
+- **Artisanal Footwear Catalog**: 16 handcrafted silhouettes across 5 categories: *Sports*, *Sneakers*, *Oxfords*, *Boots* and *Slip-ons*, with filters, reviews, a recently viewed row, and search with type-ahead suggestions (keyboard accessible).
+- **Interactive Product Inspection & Brand Identity**: Custom Kinetic Wing `F` monogram (`BrandMark` & multi-size favicons), fully clickable Hero Spotlight cards, a vertical snap-scroll gallery in Quick View, and a horizontal roll-over snap-scroll gallery with cursor hover zoom and a fullscreen `Inspect` lightbox on product pages.
 - **Wishlist that follows the account**: hearts are kept in the browser for guests and saved to the account when signed in. On sign-in the two lists are merged (a union, so nothing is lost), the heart reverts if the server refuses a change, and the list is cleared on sign-out.
 - **Indian Sizing Matrix**: `UK 6` to `UK 11` variants, each with its own SKU and live stock enforcement.
 - **Guest and signed-in bags**: a guest bag lives in the browser (Zustand). On sign-in it is merged into the saved bag in MongoDB (the larger quantity wins, so repeating it is safe), and it is cleared on sign-out so the next person on a shared device never sees it.
@@ -57,7 +58,7 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 - Safeguards: one email can hold at most three unpaid guest orders, guest ordering is rate limited, and first-order and per-customer coupon limits follow the email address, so a guest order counts toward a later account.
 
 **Payments and orders**
-- **Razorpay**: gateway orders in paise, HMAC-SHA256 signature verification, an authenticated webhook for customers who close the tab before returning, and idempotent confirmation (a payment can only confirm an order once). With placeholder keys the app runs in **demo mode** with a sandbox payment sheet and simulated refunds; with real keys only a genuine signature is accepted.
+- **Razorpay & Cash on Delivery (COD)**: gateway orders in paise, HMAC-SHA256 signature verification, an authenticated webhook for customers who close the tab before returning, and idempotent confirmation (a payment can only confirm an order once). With placeholder keys the app runs in **demo mode** with a sandbox payment sheet and simulated refunds; with real keys only a genuine signature is accepted. Supports **Cash on Delivery (COD)** controlled in real time from Admin Settings, reflecting live availability across checkout and product pages.
 - **Stock safety**: stock is reserved atomically when an order is created, deducted on payment, and released when payment fails, the order is cancelled, or it goes unpaid for 30 minutes.
 - **Cancellation and refunds**: customers can cancel before dispatch for a full refund. Completing a return refunds through Razorpay. A genuine payment that arrives after an order expired is refunded automatically. Every refund is idempotent, so retries can never pay twice.
 - **Order pages and email**: an order detail page with tracking and history, a printable receipt (print or save as PDF; it is a receipt, not a GST tax invoice), and email for welcome, order confirmation, shipping, delivery, cancellation, refunds, return updates and password reset (Brevo or Resend).
@@ -66,13 +67,14 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 
 **Accounts**
 - **Back-in-stock alerts**: a sold-out size offers "tell me when it's back". One email is sent, once, when the size returns (a background sweep every five minutes, plus right away when an admin adds stock). Requests are capped per address and deleted automatically after sending or after six months.
-- Registration, sign-in, forgot and reset password (single-use emailed link), change password (signs out other devices), profile and address management, and role-based access (`customer`, `admin`, and a read-only `demo_admin` with customer contact details masked).
+- Registration, sign-in, **Google Sign-Up / Sign-In**, forgot and reset password (single-use emailed link), change password (signs out other devices), profile and address management, and role-based access (`customer`, `admin`, and a read-only `demo_admin` with customer contact details masked).
 
 **Operations deck (`/admin`)**
-- **Settings** (free-shipping threshold, shipping fee, how long unpaid orders hold stock, the return window, and the announcement bar) saved in the database and applied to new orders at once, and a **style editor** that creates and edits styles with their colours, sizes and a colour-by-size grid of opening stock. Sales reports (revenue kept after refunds by day or week, best sellers, coupon results, conversion), a customer list (members and guests, searchable and sortable), CSV exports, analytics, an orders screen (search, filters, detail, refund retry), the workshop pipeline, a catalogue editor (create, edit, archive and restore styles, images), size-level inventory, coupons, and returns.
+- **Settings & Storefront Appearance** (free-shipping threshold, shipping fee, how long unpaid orders hold stock, the return window, the announcement bar, a live **Cash on Delivery (COD)** toggle, and a **Storefront Appearance** switcher supporting *Bento Atelier*, *Dark Hero Drop*, and *Classic* themes with flash-free hydration) saved in the database and applied immediately.
+- **Catalog, Reports & Operations**: a **style editor** that creates and edits styles with their colours, sizes and a colour-by-size grid of opening stock; sales reports (revenue kept after refunds by day or week, best sellers, coupon results, conversion); a searchable/sortable customer list; CSV exports; analytics; an orders screen (search, filters, detail, refund retry); the workshop pipeline; catalog archiving/restoration; size-level inventory; coupons; and returns.
 
-**Quality**
-- Fast first load (lazy-loaded screens, compression), search and link-preview tags served by the server, a sitemap, keyboard-accessible dialogs, and a continuous-integration pipeline that builds and tests every change.
+**Quality, Performance & Technical SEO**
+- Fast first load (lazy-loaded screens, HTTP response compression, `ETag` + `Cache-Control` HTTP caching on catalog/settings endpoints, CDN WebP/AVIF resizing, CSP-safe font loading, and idle-deferred analytics), rich search & social metadata (`<head>` injection + server-rendered initial semantic HTML inside `#root`, `Organization` + `WebSite` + `Product` + `BreadcrumbList` + `CollectionPage` JSON-LD, category canonicals, `/sitemap.xml`, `/robots.txt`, and multi-size favicons + `site.webmanifest`), keyboard-accessible dialogs, hardened Docker secrets validation, and CI build/test verification on every change.
 
 ---
 
@@ -249,6 +251,7 @@ The two shared demo accounts (`patron@footzi.in`, `demo-admin@footzi.in`) are pu
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/register` | Public | Register new customer account |
 | `POST` | `/api/auth/login` | Public | Authenticate patron/admin and obtain JWT |
+| `POST` | `/api/auth/google` | Public | Verify Google Sign-In ID token and sign in or create patron account |
 | `GET` | `/api/auth/me` | Authenticated | Retrieve sanitized profile of logged-in user |
 | `PATCH` | `/api/auth/profile` | Authenticated | Edit name and mobile number |
 | `POST` | `/api/auth/addresses` | Authenticated | Save a delivery address (the first one becomes the default) |
@@ -369,15 +372,15 @@ Open **[http://localhost:5173](http://localhost:5173)** in your browser.
 
 ### 4. Running Automated Tests
 
-Footzi includes **321 automated unit and integration tests** ensuring test-driven reliability:
+Footzi includes **430 automated unit and integration tests** ensuring test-driven reliability:
 
 ```bash
-# Client Vitest Suite (140 tests: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, admin panels, page titles and meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, back-in-stock form, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
+# Client Vitest Suite (207 tests across 24 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, admin panels, storefront themes, page titles/canonicals/JSON-LD meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
 cd client
 npm test
 
-# Server Integration Suite (181 tests: Auth, Cart, Orders, Razorpay HMAC and webhook, Dropship Pipeline,
-# Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers, Coupons, Product editing, Workshop pipeline, SEO (page tags, sitemap, robots), Monitoring (health checks, request ids, error responses), Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
+# Server Integration Suite (223 tests across 19 suites: Auth & Google OAuth, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
+# Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers, Coupons, Product editing, Workshop pipeline, SEO (SSR HTML, Organization/Product/Collection JSON-LD, category canonicals, sitemap, robots), Monitoring (health checks, request ids, error responses), ETag/Cache headers, Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
 # MONGODB_URI at a scratch database, because the tests create and delete orders.
 cd server
 npx vitest run
@@ -440,14 +443,16 @@ MONGODB_URI="<atlas connection string>" npm run seed:demo-admin
 | `BREVO_API_KEY` | no | Sends order, shipping, refund and password-reset emails through [Brevo](https://www.brevo.com) (free: 300/day). Needs `EMAIL_FROM` set to a sender you verified in Brevo, which can be a plain Gmail address. Used first when both keys are set |
 | `RESEND_API_KEY` | no | Same emails through [Resend](https://resend.com). Resend can only mail your own address until you verify a domain |
 | `EMAIL_FROM` | with Brevo | Sender, e.g. `Footzi <customer@support.footzi.in>`. Required for Brevo; optional for Resend. With neither key set, emails are only written to the server log, so **password reset cannot reach customers** |
+| `SUPPORT_EMAIL` | no | Customer support and reply-to email shown in transactional emails and structured data (defaults to `customer@support.footzi.in`) |
 | `APP_URL` | no | Public site URL used in email links, canonical links, the sitemap and share previews. Set it to your real domain once you have one (defaults to Render's `RENDER_EXTERNAL_URL`) |
+| `GOOGLE_CLIENT_ID` | no | Google OAuth 2.0 Web Client ID enabling one-click Google Sign-Up / Sign-In |
 | `CLOUDINARY_*` | no | Real image uploads; unset = uploads are simulated |
 | `CORS_ORIGIN` | no | Only if a separately hosted frontend calls this API |
 | `ORDER_EXPIRY_MINUTES` | no | The starting value for how long an unpaid order holds stock (default 30). Once an admin saves the Settings page, the saved value is used instead |
 
 ### Performance, SEO and accessibility
-- **Fast first load:** only the home page and shared code ship up front. Every other screen (admin, checkout, account...) is fetched when opened. The first load fell from 555 kB to 353 kB (145 kB to 107 kB compressed), the server compresses text responses (the shared React file goes from 165 kB to 54 kB), and images below the fold load lazily.
-- **Search and sharing:** the server sends every page with its own title, description, canonical link and Open Graph/Twitter tags in the very first response, plus schema.org `Product` data (price, stock, rating) on product pages, so Google and link previews (WhatsApp, Slack) do not depend on running JavaScript. `/sitemap.xml` is built from the live catalogue, and `/robots.txt` keeps the API, cart, checkout, account and admin pages out of search. Retired or unknown products return a real 404.
+- **Fast first load & HTTP caching:** only the home page and shared code ship up front while secondary screens lazy-load on navigation. Express compresses responses (`compression`), serves HTTP `ETag` + `Cache-Control` headers on public catalog/settings endpoints, transforms Cloudinary/Unsplash imagery to responsive WebP/AVIF (`optimizeImageUrl`), loads Google Fonts cleanly under strict CSP, and defers analytics until idle.
+- **Search and sharing:** Express serves every route with unique `<title>`, `<meta name="description">`, `<link rel="canonical">`, Open Graph/Twitter tags, and **initial semantic HTML inside `#root`** (plus `Organization` + `WebSite` on `/`, `CollectionPage` + category canonicals on `/shop?category=...`, and `Product` + `BreadcrumbList` JSON-LD on `/product/:slug`), alongside multi-size raster favicons (`favicon.ico`, `favicon-48x48.png`, `logo.png`, `og-image.png`, `site.webmanifest`). `/sitemap.xml` lists homepage, shop, active categories, guide/policy routes, and active products; `/robots.txt` restricts `/api/` and private routes; unknown/retired products return real `404`.
 - **Accessibility:** skip-to-content link, focus moves to the new page on navigation, the bag, quick view and size guide are proper dialogs (focus trapped inside, Escape closes, focus returns), form errors are announced, icon buttons have names, and animations stop for visitors who ask for reduced motion. Automated axe checks run in the test suite. They cannot judge colour contrast or screen reader wording, so a manual pass with a screen reader is still worth doing.
 
 ### Production behaviour
