@@ -10,6 +10,7 @@ const SITE_NAME = 'Footzi';
 const DEFAULT_TITLE = 'FOOTZI — Architectural Footwear & Leathercraft';
 const DEFAULT_DESCRIPTION =
   "Footzi — Premium handcrafted footwear inspired by modern minimalism and Agra's architectural heritage. Made for discerning modern India.";
+const DEFAULT_IMAGE_PATH = '/images/products/sneaker-retro-runner-tan.jpg';
 
 export const escapeHtml = (value: unknown): string =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -67,20 +68,104 @@ export const injectSeo = (template: string, seo: PageSeo): string =>
 // Pages that belong to one customer or to staff are kept out of search results
 const PRIVATE_PREFIXES = ['/account', '/order', '/track-order', '/admin', '/checkout', '/cart', '/login', '/register', '/forgot-password', '/reset-password', '/wishlist'];
 
-const STATIC_PAGES: Record<string, { title: string; description: string }> = {
+const STATIC_PAGES: Record<string, { title: string; description: string; priority: string }> = {
   '/shop': {
     title: 'Shop Handcrafted Leather Footwear — Footzi',
     description: 'Sports, sneakers, oxfords, boots and slip-ons handcrafted in Agra from full-grain leather, with free delivery on larger orders and easy size exchange.',
+    priority: '0.9',
   },
   '/size-guide': {
     title: 'Size Guide — Footzi',
     description: 'Find your UK size with the Footzi size guide: foot length chart, fit notes for every silhouette and how to measure at home.',
+    priority: '0.8',
   },
   '/leather-care': {
     title: 'Leather Care Guide — Footzi',
     description: 'How to clean, condition and store full-grain leather footwear so your Footzi pair keeps its patina for years.',
+    priority: '0.8',
+  },
+  '/contact': {
+    title: 'Contact Us & Atelier Concierge — Footzi',
+    description: 'Get in touch with the Footzi Agra atelier concierge for size advice, bespoke orders, or statutory grievance support.',
+    priority: '0.8',
+  },
+  '/shipping-policy': {
+    title: 'Shipping & Delivery Policy — Footzi',
+    description: 'Learn about Footzi pan-India express delivery powered by Delhivery, 24-hour dispatch, shipping fees, and live AWB tracking.',
+    priority: '0.6',
+  },
+  '/refund-policy': {
+    title: 'Return, Exchange & Refund Policy — Footzi',
+    description: 'Footzi offers a complimentary 7-day doorstep size exchange and refund policy with reverse pickup via Delhivery.',
+    priority: '0.6',
+  },
+  '/privacy-policy': {
+    title: 'Privacy Policy — Footzi',
+    description: 'Learn how Footzi protects your personal data, handles secure payments via Razorpay, and complies with Indian IT Act 2000 standards.',
+    priority: '0.5',
+  },
+  '/terms': {
+    title: 'Terms of Service — Footzi',
+    description: 'Read the official terms and conditions governing the purchase, crafting, and delivery of handcrafted luxury footwear from Footzi.',
+    priority: '0.5',
   },
 };
+
+const siteJsonLd = (base: string, image: string): Record<string, unknown> => ({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${base}/#organization`,
+      name: SITE_NAME,
+      legalName: 'FOOTZI LUXURY FOOTWEAR PRIVATE LIMITED',
+      url: base,
+      logo: `${base}/favicon.svg`,
+      image,
+      email: 'customer@support.footzi.in',
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Agra',
+        addressRegion: 'Uttar Pradesh',
+        addressCountry: 'IN',
+      },
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${base}/#website`,
+      name: SITE_NAME,
+      alternateName: ['Footzi Atelier', 'Footzi Footwear'],
+      url: base,
+      publisher: { '@id': `${base}/#organization` },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${base}/shop?search={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    },
+  ],
+});
+
+const staticPageJsonLd = (base: string, url: string, routePath: string, title: string, description: string): Record<string, unknown> => ({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': routePath === '/shop' ? 'CollectionPage' : 'WebPage',
+      '@id': `${url}#webpage`,
+      url,
+      name: title,
+      description,
+      isPartOf: { '@id': `${base}/#website` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: SITE_NAME, item: `${base}/` },
+        { '@type': 'ListItem', position: 2, name: title.replace(` — ${SITE_NAME}`, ''), item: url },
+      ],
+    },
+  ],
+});
 
 export interface SeoResult {
   seo: PageSeo;
@@ -89,8 +174,11 @@ export interface SeoResult {
 
 /** Works out the tags (and status code) for a page address. Unknown product addresses are real 404s, not soft ones. */
 export const seoForPath = async (pathname: string, base: string): Promise<SeoResult> => {
-  const url = `${base}${pathname === '/' ? '' : pathname.replace(/\/$/, '')}`;
-  const home: PageSeo = { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, url: url || base, type: 'website' };
+  const normalizedPath = pathname === '/' ? '/' : pathname.replace(/\/$/, '');
+  const url = `${base}${normalizedPath === '/' ? '' : normalizedPath}`;
+  const defaultImage = absolute(base, DEFAULT_IMAGE_PATH);
+  const baseSeo: PageSeo = { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, url: url || base, type: 'website' };
+  const home: PageSeo = { ...baseSeo, image: defaultImage, jsonLd: siteJsonLd(base, defaultImage) };
 
   const productMatch = pathname.match(/^\/product\/([a-z0-9-]+)\/?$/i);
   if (productMatch) {
@@ -101,9 +189,9 @@ export const seoForPath = async (pathname: string, base: string): Promise<SeoRes
 
     const product = await Product.findOne({ slug, isActive: true }).lean();
     if (!product) {
-      return { status: 404, seo: { ...home, title: `Product not found — ${SITE_NAME}`, description: 'This style is no longer available.', noindex: true } };
+      return { status: 404, seo: { ...baseSeo, title: `Product not found — ${SITE_NAME}`, description: 'This style is no longer available.', noindex: true } };
     }
-    const image = product.images?.[0] ? absolute(base, product.images[0]) : undefined;
+    const image = product.images?.[0] ? absolute(base, product.images[0]) : defaultImage;
     const inStock = (product.variants || []).some((v) => v.stock > 0);
     const description = trimTo(`${product.name}. ${product.description}`, 160);
     const result: SeoResult = {
@@ -119,7 +207,7 @@ export const seoForPath = async (pathname: string, base: string): Promise<SeoRes
           '@type': 'Product',
           name: product.name,
           description: trimTo(product.description, 500),
-          image: (product.images || []).map((i) => absolute(base, i)),
+          image: product.images?.length ? product.images.map((i) => absolute(base, i)) : [defaultImage],
           sku: product.variants?.[0]?.sku,
           category: product.category,
           brand: { '@type': 'Brand', name: product.brand || 'Footzi Atelier' },
@@ -140,17 +228,28 @@ export const seoForPath = async (pathname: string, base: string): Promise<SeoRes
   }
 
   if (PRIVATE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    return { status: 200, seo: { ...home, title: `${SITE_NAME}`, noindex: true } };
+    return { status: 200, seo: { ...baseSeo, title: `${SITE_NAME}`, noindex: true } };
   }
 
-  const known = STATIC_PAGES[pathname.replace(/\/$/, '')];
-  if (known) return { status: 200, seo: { ...home, ...known } };
+  const known = STATIC_PAGES[normalizedPath];
+  if (known) {
+    return {
+      status: 200,
+      seo: {
+        ...baseSeo,
+        title: known.title,
+        description: known.description,
+        image: defaultImage,
+        jsonLd: staticPageJsonLd(base, url, normalizedPath, known.title, known.description),
+      },
+    };
+  }
 
   // /brand-story is a redirect to the home page's heritage section
-  if (pathname === '/' || pathname === '' || pathname === '/brand-story') return { status: 200, seo: home };
+  if (pathname === '/' || pathname === '' || normalizedPath === '/brand-story') return { status: 200, seo: home };
 
   // The client renders its own "not found" page; the status and tags say so too
-  return { status: 404, seo: { ...home, title: `Page not found — ${SITE_NAME}`, noindex: true } };
+  return { status: 404, seo: { ...baseSeo, title: `Page not found — ${SITE_NAME}`, noindex: true } };
 };
 
 export const robotsTxt = (base: string): string =>
@@ -162,7 +261,7 @@ export const buildSitemap = async (base: string): Promise<string> => {
   const products = await Product.find({ isActive: true }).select('slug updatedAt').sort({ updatedAt: -1 }).limit(5000).lean();
   const entries = [
     { loc: `${base}/`, priority: '1.0' },
-    ...Object.keys(STATIC_PAGES).map((p) => ({ loc: `${base}${p}`, priority: '0.7' })),
+    ...Object.entries(STATIC_PAGES).map(([p, meta]) => ({ loc: `${base}${p}`, priority: meta.priority })),
     ...products.map((p) => ({ loc: `${base}/product/${p.slug}`, lastmod: new Date(p.updatedAt).toISOString().slice(0, 10), priority: '0.8' })),
   ];
   const body = entries

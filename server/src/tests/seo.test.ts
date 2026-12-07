@@ -104,12 +104,27 @@ describe('SEO', () => {
       }
     });
 
+    it('serves home with Organization and WebSite JSON-LD plus a raster og:image', async () => {
+      const { seo, status } = await seoForPath('/', BASE);
+      expect(status).toBe(200);
+      expect(seo.noindex).toBeFalsy();
+      expect(seo.image).toBe(`${BASE}/images/products/sneaker-retro-runner-tan.jpg`);
+      const graph = (seo.jsonLd as any)?.['@graph'] as any[];
+      expect(Array.isArray(graph)).toBe(true);
+      expect(graph.some((node) => node['@type'] === 'Organization' && node.name === 'Footzi')).toBe(true);
+      const webSite = graph.find((node) => node['@type'] === 'WebSite');
+      expect(webSite?.potentialAction?.target).toBe(`${BASE}/shop?search={search_term_string}`);
+    });
+
     it('keeps private pages out of search results and answers unknown addresses with 404', async () => {
       for (const p of ['/cart', '/checkout', '/account/orders', '/admin', '/login', '/wishlist']) {
         const { seo, status } = await seoForPath(p, BASE);
         expect([p, status, seo.noindex]).toEqual([p, 200, true]);
       }
-      expect((await seoForPath('/shop', BASE)).seo.noindex).toBeFalsy();
+      for (const pub of ['/shop', '/size-guide', '/leather-care', '/contact', '/shipping-policy', '/refund-policy', '/privacy-policy', '/terms']) {
+        const { seo, status } = await seoForPath(pub, BASE);
+        expect([pub, status, Boolean(seo.noindex), Boolean(seo.jsonLd)]).toEqual([pub, 200, false, true]);
+      }
       expect((await seoForPath('/brand-story', BASE)).status).toBe(200);
       expect((await seoForPath('/definitely/not/a/page', BASE)).status).toBe(404);
     });
@@ -119,7 +134,9 @@ describe('SEO', () => {
     it('lists the public pages and active products, never archived ones', async () => {
       const xml = await buildSitemap(BASE);
       expect(xml).toContain(`<loc>${BASE}/</loc>`);
-      expect(xml).toContain(`<loc>${BASE}/shop</loc>`);
+      for (const pub of ['/shop', '/contact', '/shipping-policy', '/refund-policy', '/privacy-policy', '/terms']) {
+        expect(xml).toContain(`<loc>${BASE}${pub}</loc>`);
+      }
       expect(xml).toContain(`<loc>${BASE}/product/${slug}</loc>`);
       expect(xml).not.toContain(archivedSlug);
       expect(xml).not.toContain('/admin');
