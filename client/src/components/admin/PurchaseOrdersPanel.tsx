@@ -149,7 +149,29 @@ export const PurchaseOrdersPanel: React.FC<Props> = ({
       ]);
       setSuppliers(supRes.suppliers || []);
       setLocations(locRes.locations || []);
-      setVariants(invRes.variants || []);
+
+      const rawVariants: any[] = Array.isArray(invRes)
+        ? invRes
+        : Array.isArray(invRes?.variants)
+          ? invRes.variants
+          : Array.isArray(invRes?.items)
+            ? invRes.items
+            : [];
+      const seenSkus = new Set<string>();
+      const normalizedVariants = rawVariants
+        .map((v) => ({
+          sku: v.sku || v.variantSku || '',
+          productName: v.productName || v.product?.name || v.sku || v.variantSku || '',
+          color: v.color || '',
+          size: v.size || '',
+          availableStock: v.availableStock ?? v.available ?? 0,
+        }))
+        .filter((v) => {
+          if (!v.sku || seenSkus.has(v.sku)) return false;
+          seenSkus.add(v.sku);
+          return true;
+        });
+      setVariants(normalizedVariants);
     } catch {
       // Errors surfaced when opening modal if lookups failed
     }

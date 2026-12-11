@@ -8,8 +8,10 @@
     --font-sans: 'DM Sans', system-ui, sans-serif;
   }
 
+  html,
   body {
-    @apply bg-ivory-100 text-charcoal-900 font-sans antialiased overflow-x-hidden;
+    @apply bg-ivory-100 text-charcoal-900 font-sans antialiased;
+    overflow-x: clip;
     background-color: #FAF8F5;
   }
 

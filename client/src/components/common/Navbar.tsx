@@ -64,7 +64,7 @@ export const Navbar: React.FC = () => {
   return (
     <>
     <header
-      className={`sticky top-0 z-40 w-full transition-all duration-300 ${
+      className={`sticky top-0 ${userMenuOpen || mobileMenuOpen ? 'z-50' : 'z-40'} w-full transition-all duration-300 ${
         isV62
           ? `bg-[#ECEEEB]/90 ${mobileMenuOpen ? '' : 'backdrop-blur-md'} ${isScrolled ? 'py-2.5' : 'py-3 sm:py-3.5'}`
           : isScrolled
@@ -207,7 +207,7 @@ export const Navbar: React.FC = () => {
                       aria-hidden="true"
                     />
                     <div
-                      className={`absolute right-0 mt-2 w-48 bg-white shadow-xl py-1.5 z-50 animate-fade-in ${
+                      className={`absolute right-0 mt-2 w-48 bg-white opacity-100 shadow-xl py-1.5 z-50 ${
                         isV62 ? 'border border-[#E5E8E3] rounded-2xl' : 'border border-ivory-300 rounded-xs'
                       }`}
                       onMouseLeave={() => setUserMenuOpen(false)}

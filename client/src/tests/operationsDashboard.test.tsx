@@ -215,6 +215,40 @@ describe('Owner Operations Dashboard Panels', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('PurchaseOrdersPanel normalizes raw Inventory array responses so SKU search finds unadded variants', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/admin/suppliers')) {
+        return Promise.resolve(ok({ suppliers: [{ _id: 'sup-1', code: 'SUP-AGR-01', name: 'Taj Guild' }] }));
+      }
+      if (url.includes('/api/admin/locations')) {
+        return Promise.resolve(ok({ locations: [{ _id: 'loc-1', code: 'LOC-AGR-WH', name: 'Agra Warehouse', isDefault: true }] }));
+      }
+      if (url.includes('/api/admin/inventory')) {
+        return Promise.resolve(
+          ok([
+            {
+              variantSku: 'FTZ-ITM-HAV-UK10',
+              color: 'Havana',
+              size: 'UK 10',
+              availableStock: 2,
+              product: { name: 'The Itimad Loafer' },
+            },
+          ])
+        );
+      }
+      return Promise.resolve(ok({ purchaseOrders: [], total: 0, page: 1, totalPages: 1 }));
+    });
+
+    wrap(<PurchaseOrdersPanel token="admin-jwt" isReadOnly={false} onMessage={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: /New Purchase Order/i }));
+    fireEvent.change(screen.getByLabelText(/Add Variant SKUs/i), { target: { value: 'FTZ-ITM' } });
+
+    expect(await screen.findByText(/The Itimad Loafer/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /FTZ-ITM-HAV-UK10/i }));
+    expect(screen.getByLabelText(/Ordered quantity for FTZ-ITM-HAV-UK10/i)).toBeInTheDocument();
+  });
+
   it('LocationsTransfersPanel blocks identical source/destination on transfer creation and enforces read-only mode', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();

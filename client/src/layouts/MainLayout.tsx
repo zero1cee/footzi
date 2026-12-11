@@ -54,7 +54,7 @@ export const MainLayout: React.FC = () => {
         <Navbar />
       </div>
 
-      <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 focus:outline-none">
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 min-w-0 w-full overflow-x-clip focus:outline-none">
         <RouteErrorBoundary resetKey={pathname}>
         <Suspense
           fallback={

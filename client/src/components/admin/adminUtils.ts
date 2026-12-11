@@ -51,7 +51,7 @@ export const makeIdempotencyKey = (prefix: string): string => {
 };
 
 export const CARD_CLASS =
-  'bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)]';
+  'bg-white p-4 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] min-w-0 max-w-full';
 
 export const INPUT_CLASS =
   'w-full bg-white border border-[#DFE3DC] px-3 py-2 rounded-xl text-xs text-[#181A18] focus:outline-none focus:border-[#3B664A] disabled:opacity-60';

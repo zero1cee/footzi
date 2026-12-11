@@ -10,7 +10,7 @@
 ![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Razorpay-02042B?style=for-the-badge&logo=razorpay&logoColor=3395FF)
-![Vitest](https://img.shields.io/badge/Vitest-446_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-458_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
 [![CI](https://github.com/zero1cee/footzi/actions/workflows/ci.yml/badge.svg)](https://github.com/zero1cee/footzi/actions/workflows/ci.yml)
 
 <p align="center">
@@ -70,8 +70,11 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 - Registration, sign-in, **Google Sign-Up / Sign-In**, forgot and reset password (single-use emailed link), change password (signs out other devices), profile and address management, and role-based access (`customer`, `admin`, and a read-only `demo_admin` with customer contact details masked).
 
 **Operations deck (`/admin`)**
-- **Settings & Storefront Appearance** (free-shipping threshold, shipping fee, how long unpaid orders hold stock, the return window, the announcement bar, a live **Cash on Delivery (COD)** toggle, and a **Storefront Appearance** switcher supporting *Bento Atelier*, *Dark Hero Drop*, and *Classic* themes with flash-free hydration) saved in the database and applied immediately.
-- **Catalog, Reports & Operations**: a **style editor** that creates and edits styles with their colours, sizes and a colour-by-size grid of opening stock; sales reports (revenue kept after refunds by day or week, best sellers, coupon results, conversion); a searchable/sortable customer list; CSV exports; analytics; an orders screen (search, filters, detail, refund retry); the workshop pipeline; catalog archiving/restoration; size-level inventory; coupons; and returns.
+- **Owner Overview & Operational Queues**: Date-preset and custom-range KPIs (Gross Sales, Net Sales after refunds, Paid Orders, Conversion %, AOV, comparison deltas), documentable metric definitions, operational queues (awaiting fulfillment, refund due, pending returns, low/out-of-stock SKUs, open factory POs, transfers in transit), location stock summary, top-selling variants, recent activity feed, and explicit API failure banners that never mask errors with zeros.
+- **Location-Aware Inventory & Immutable Ledger**: Variant-level balances per location (`LOC-AGR-WH` warehouse default + optional `warehouse`/`outlet` locations flagged `fulfillsOnlineOrders` / `isDemo`), atomic concurrency-safe adjustments requiring a reason and idempotency key, safe CLI backfill (`backfill:locations`), and full `InventoryMovement` audit history.
+- **Bulk Factory Purchase Orders & Stock Transfers**: Supplier directory (`SUP-AGR-01` etc.), multi-SKU bulk PO drafts with supplier/line cost snapshots, internal-only submission (`draft → submitted → partially_received → received` / `cancelled`), partial & damaged goods receipt with over-receipt prevention, printable non-invoice PO sheet, and multi-location transfers (`draft → approved → dispatched → partially_received → received`) with in-transit isolation and discrepancy reconciliation.
+- **Settings & Storefront Appearance**: Free-shipping threshold, shipping fee, unpaid order hold window, return window, announcement bar, live **Cash on Delivery (COD)** toggle, statutory GST billing entity fields, email domain diagnostics (`email-status` / `email-test`), and **Storefront Appearance** switcher (*Bento Atelier*, *Dark Hero Drop*, *Classic*).
+- **Catalog, Reports, Customers & Support**: Style editor with colour-by-size matrix, server-side sales reports, customer directory & profile drilldown (orders + returns), guarded CSV exports, order search/detail/cancel/refund retry, dropship workshop pipeline, size-exchange/returns console, coupons, and audit logs.
 
 **Quality, Performance & Technical SEO**
 - Fast first load (lazy-loaded screens, HTTP response compression, `ETag` + `Cache-Control` HTTP caching on catalog/settings endpoints, CDN WebP/AVIF resizing, CSP-safe font loading, and idle-deferred analytics), rich search & social metadata (`<head>` injection + server-rendered initial semantic HTML inside `#root`, `Organization` (with configurable `sameAs`) + `WebSite` + `Product` + `BreadcrumbList` + `CollectionPage` JSON-LD, category canonicals, `/sitemap.xml`, `/google-merchant-feed.xml`, `/robots.txt`, and multi-size favicons + `site.webmanifest`), keyboard-accessible dialogs, hardened Docker secrets validation, and CI build/test verification on every change.
@@ -99,7 +102,7 @@ flowchart TD
     end
 
     subgraph DataStore ["Database & External Services"]
-        Mongo[("MongoDB Database\n(Users, Products, Inventories, Orders, Payments, Carts, Coupons, Returns)")]
+        Mongo[("MongoDB Database\n(Users, Products, Inventories, Locations, LocationInventories,\nInventoryMovements, Orders, Payments, PurchaseOrders, StockTransfers, AuditLogs)")]
         Razorpay["Razorpay Payment Gateway\n(Orders, Webhooks, Refunds)"]
         AgraSupplier["Agra Artisan Supplier Guild\n(Dropshipping Simulation & BlueDart API)"]
     end
@@ -311,29 +314,34 @@ Guest requests about an order (`GET /api/orders/:id`, `POST /api/orders/:id/canc
 Requests move one step at a time (`requested → approved → pickup_scheduled → inspected → replacement_dispatched` or `refund_processed`, or `rejected` along the way). Finished pairs are restocked and held replacements are released on rejection. Completing a return (`refund_processed`) refunds the customer through Razorpay before the request is closed. Each refund is tied to its return, so a retry can never pay twice, and a gateway failure leaves the request open for another attempt.
 
 ### Admin Operations
+All endpoints require `authenticate, requireAdmin` (`demo_admin` receives read-only masked customer/supplier PII on `GET` routes and `403` on writes and CSV exports):
+
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` / `PUT` | `/api/admin/settings` | Admin Only | Read or change the shop settings. Values are validated (for example expiry 5 to 1440 minutes, return window 1 to 60 days) and a save only changes the fields sent |
-| `GET` | `/api/admin/reports/sales?days=` | Admin Only | Revenue kept (payments minus refunds) per Indian-time day, best sellers, coupon results and the paid/abandoned funnel for 7, 30, 90 or 365 days |
-| `GET` | `/api/admin/customers` | Admin Only | Everyone who paid, grouped by email (guests included), searchable, sortable, paged |
-| `GET` | `/api/admin/export/orders.csv`, `/customers.csv` | Admin Only | Spreadsheet downloads. Refused to the read-only demo admin. Cells that start with `=`, `+`, `-` or `@` are defused so a customer's name cannot run as a spreadsheet formula |
-| `GET` | `/api/admin/analytics` | Admin Only | Dashboard metrics, verified revenue, low stock count, return rates |
-| `GET` | `/api/admin/inventory` | Admin Only | View size-level inventory across all variants |
-| `PATCH`| `/api/admin/inventory/:sku` | Admin Only | Update variant stock count directly |
-| `GET` | `/api/admin/supplier-orders`| Admin Only | View active dropshipping supplier orders |
-| `POST` | `/api/admin/supplier-orders/:id/fulfill` | Admin Only | Advance the workshop pipeline one step at a time (`accepted → processing → shipped → delivered`). `cancelled` is allowed until it ships and refunds the customer and returns the stock |
-| `GET` | `/api/admin/products` | Admin Only | Every product, including archived ones |
-| `POST` | `/api/admin/products` | Admin Only | Publish a new footwear style (validated; a SKU may belong to only one product) |
-| `PUT` | `/api/admin/products/:id` | Admin Only | Edit details, price, images, badge, colours and sizes. Existing variants keep their stock (use the inventory endpoint); new colour and size combinations are added with opening stock. A colour or size that still has variants cannot be removed, and every variant must be a real colour and size of the style, once each |
-| `GET` / `POST` | `/api/admin/coupons` | Admin Only | List coupons with their usage, or create one |
-| `PUT` | `/api/admin/coupons/:id` | Admin Only | Edit a coupon (the code itself never changes) or switch it off |
-| `POST` | `/api/admin/products/upload-image` | Admin Only | Store an image on Cloudinary, or reuse an https link. File uploads need the `CLOUDINARY_*` settings; without them the server says so instead of inventing a link |
-| `PATCH`| `/api/admin/products/:id/toggle-active` | Admin Only | Toggle product visibility in catalog |
-| `POST` | `/api/admin/orders/:id/refund` | Admin Only | Retry the refund of a cancelled paid order whose automatic refund failed (safe to repeat) |
-| `GET` | `/api/admin/returns` | Admin Only | View customer return/exchange requests |
-| `PATCH`| `/api/admin/returns/:id` | Admin Only | Approve return or dispatch replacement footwear |
-| `GET` | `/api/admin/newsletter` | Admin Only | List newsletter subscribers and total count (masked for demo admin) |
-| `GET` / `PATCH` | `/api/admin/inquiries`, `/inquiries/:id/resolve` | Admin Only | View concierge inquiries (masked for demo admin) or mark resolved |
+| `GET` | `/api/admin/analytics?days=&from=&to=` | Admin / Demo | Period-filtered KPIs (with comparison deltas & definitions), queues, location summary, low-stock variants, top variants, and recent audit activity |
+| `GET` / `GET` | `/api/admin/orders`, `/api/admin/orders/:id` | Admin / Demo | Paginated searchable order history and full order detail (items, payment logs, linked returns, status history) |
+| `POST` | `/api/admin/orders/:id/cancel` | Admin Only | Cancel an order before dispatch with reason, restock items atomically, and trigger automatic refund if paid |
+| `POST` | `/api/admin/orders/:id/refund` | Admin Only | Retry the refund of a cancelled paid order whose automatic refund failed (idempotent) |
+| `DELETE` | `/api/admin/orders/:id` | Admin Only | Permanently remove an order and linked payment/workshop/return records (releasing unpaid reserved stock first) |
+| `GET` / `PUT` | `/api/admin/settings` | Admin / Demo (`GET`) | Read or update shop settings (validated bounds, statutory GST entity, COD toggle, appearance theme) |
+| `GET` / `POST` | `/api/admin/email-status`, `/email-test` | Admin / Demo (`GET`) | Inspect email provider/domain readiness (`Brevo`/`Resend`) or send a diagnostic test email |
+| `GET` | `/api/admin/reports/sales?days=&from=&to=` | Admin / Demo | Revenue kept (payments minus refunds) per IST day, best sellers, coupon usage, and checkout funnel |
+| `GET` / `GET` | `/api/admin/customers`, `/customers/:email` | Admin / Demo | Paginated customer directory and individual customer profile drilldown (masked for `demo_admin`) |
+| `GET` | `/api/admin/export/orders.csv`, `/customers.csv` | Admin Only | CSV exports with formula-injection neutralization (`403` for `demo_admin`) |
+| `GET` / `POST` / `PATCH` | `/api/admin/locations`, `/locations/:id` | Admin / Demo (`GET`) | Manage stock locations (`warehouse`/`outlet`), active flags, `fulfillsOnlineOrders`, and `isDemo` tags |
+| `GET` / `GET` | `/api/admin/inventory`, `/inventory/movements` | Admin / Demo | Paginated location-aware SKU matrix (with auto-backfill check for unmapped SKUs) and immutable `InventoryMovement` ledger |
+| `POST` / `PATCH` | `/api/admin/inventory/:sku/adjustments`, `/inventory/:sku` | Admin Only | Reasoned, idempotent location stock adjustment (`delta`/`set`) or direct stock count update, triggering SKU-scoped back-in-stock alerts |
+| `GET` / `POST` / `PATCH` | `/api/admin/suppliers`, `/suppliers/:id` | Admin / Demo (`GET`) | Manage supplier directory with PO stats (contact details masked for `demo_admin`) |
+| `GET` / `POST` / `PATCH` | `/api/admin/purchase-orders`, `/purchase-orders/:id` | Admin / Demo (`GET`) | Paginated factory PO list, draft creation/editing, and PO detail with receipt history |
+| `POST` | `/api/admin/purchase-orders/:id/submit\|receive\|cancel` | Admin Only | Record internal PO commitment (`submitted`), post idempotent partial/full receipts by location (rejecting over-receipt), or cancel pre-receipt |
+| `GET` / `POST` | `/api/admin/stock-transfers`, `/stock-transfers/:id` | Admin / Demo (`GET`) | Paginated inter-location transfer list and detail (rejects identical source/destination) |
+| `POST` | `/api/admin/stock-transfers/:id/approve\|dispatch\|receive\|cancel` | Admin Only | Atomic transfer workflow: approve (reserves source), dispatch (deducts to in-transit), partial/full receipt & discrepancy logging, or pre-dispatch cancel |
+| `GET` | `/api/admin/audit-logs` | Admin / Demo | Paginated operations audit trail across inventory, locations, suppliers, POs, transfers, and orders |
+| `GET` / `POST` | `/api/admin/supplier-orders`, `/:id/fulfill` | Admin / Demo (`GET`) | Per-customer dropship workshop pipeline (`accepted → processing → shipped → delivered` or `cancelled`) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/admin/products`, `/products/:id` | Admin / Demo (`GET`) | Manage catalog styles, variants, active visibility (`/toggle-active`), Cloudinary upload (`/upload-image`), and review seeding (`/populate-reviews`) |
+| `GET` / `POST` / `PUT` | `/api/admin/coupons`, `/coupons/:id` | Admin / Demo (`GET`) | Manage promo codes and toggle active status |
+| `GET` / `PATCH` | `/api/admin/returns`, `/returns/:id` | Admin / Demo (`GET`) | Manage return/exchange requests and state transitions |
+| `GET` / `PATCH` | `/api/admin/newsletter`, `/inquiries`, `/inquiries/:id/resolve` | Admin / Demo (`GET`) | List newsletter subscribers and concierge inquiries (masked for `demo_admin`) or mark resolved |
 
 ---
 
@@ -353,12 +361,24 @@ cd ../server && npm install
 cp .env.example .env   # local settings; the defaults work with a local MongoDB
 ```
 
-### 2. Seed Database
+### 2. Seed Database & Location Backfill
 ```bash
 cd server
 npm run seed
 ```
-*Seeds 16 handcrafted footwear styles, 76 size-variant inventory records, and the demo patron, demo admin and admin accounts.*
+*Seeds 16 handcrafted footwear styles, 76 size-variant inventory records mapped into default warehouse `LOC-AGR-WH`, supplier `SUP-AGR-01`, and the demo patron, demo admin, and admin accounts.*
+
+For existing production databases migrating to location-aware inventory:
+```bash
+# Preview unmapped SKUs without modifying data
+npx --prefix server tsx src/scripts/backfillLocations.ts --dry-run
+
+# Map legacy global Inventory into default warehouse LOC-AGR-WH (idempotent)
+npm --prefix server run backfill:locations
+
+# Optional rollback (only before operational movements are recorded at LOC-AGR-WH)
+npx --prefix server tsx src/scripts/backfillLocations.ts --rollback
+```
 
 ### 3. Launch Development Servers
 ```bash
@@ -376,15 +396,15 @@ Open **[http://localhost:5173](http://localhost:5173)** in your browser.
 
 ### 4. Running Automated Tests
 
-Footzi includes **435 automated unit and integration tests** ensuring test-driven reliability:
+Footzi includes **458 automated unit and integration tests** ensuring test-driven reliability:
 
 ```bash
-# Client Vitest Suite (213 tests across 25 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, admin panels, storefront themes, statutory billing/GST entity config, email domain diagnostics, page titles/canonicals/JSON-LD meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, newsletter & contact inquiries, Turnstile bot protection, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
+# Client Vitest Suite (219 tests across 26 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, owner operations dashboard, location inventory matrix, purchase orders & stock transfers, customer profile drilldown, admin panels, storefront themes, statutory billing/GST entity config, email domain diagnostics, page titles/canonicals/JSON-LD meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, newsletter & contact inquiries, Turnstile bot protection, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
 cd client
 npm test
 
-# Server Integration Suite (233 tests across 21 suites: Auth & Google OAuth, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
-# Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers & sender domain diagnostics, Newsletter & Contact inquiries, Turnstile verification, Coupons, Product editing, Workshop pipeline, SEO (SSR HTML, Organization/sameAs, Product/Collection JSON-LD, category canonicals, sitemap, Merchant Center XML feed, robots), Monitoring (health checks, request ids, error responses), ETag/Cache headers, Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings & statutory GST entity, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
+# Server Integration Suite (239 tests across 22 suites: Auth & Google OAuth, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
+# Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers & sender domain diagnostics, Newsletter & Contact inquiries, Turnstile verification, Coupons, Product editing, Workshop pipeline, Operations procurement, location-aware inventory, factory POs, stock transfers, idempotency, audit logs, IST overview KPIs, SEO, Monitoring, ETag/Cache headers, Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings & statutory GST entity, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
 # MONGODB_URI at a scratch database, because the tests create and delete orders.
 cd server
 npx vitest run
@@ -477,6 +497,7 @@ MONGODB_URI="<atlas connection string>" npm run seed:demo-admin
 ### Known limitations
 The items below reflect only the remaining architectural and external-service constraints (all previously documented dependency advisories, contact/newsletter persistence, startup review seeding in production, optional guest/contact CAPTCHA, Merchant Center XML feed, social schema configuration, and dynamic GST invoice settings have been resolved):
 
+- **Single default warehouse, internal PO records & standalone DB fallback:** Operations initialize with default warehouse `LOC-AGR-WH` (`Agra Central Atelier & Warehouse`); outlets or secondary hubs are added explicitly via `/admin` (optionally tagged `isDemo`). Online storefront order reserves/restocks currently sync against `LOC-AGR-WH` while `Inventory` aggregates available stock across active `fulfillsOnlineOrders` locations. Factory PO submissions record an internal commitment (`submissionMode: 'internal_record'`) without dispatching external supplier emails or payments. Multi-document MongoDB ACID transactions execute on replica sets / Atlas clusters (`utils/transaction.ts`) and fall back to conditional atomic updates plus `IdempotencyKey` deduplication on standalone dev databases. Monetary fields across catalog, orders, coupons, settings, and bulk POs are persisted as integer INR rupees and converted `* 100` to paise at Razorpay payment/refund boundaries.
 - **Simulated supplier dispatch, COD settlement & e-invoicing:** Workshop dropship execution uses internal supplier records (`SUP-AGR-01`) and algorithmic tracking numbers without live Delhivery booking APIs or automated COD remittance webhooks. Admin Settings lets you configure real statutory legal/GST entity fields for printable Tax Invoices (`OrderReceiptPage`), though automated GSTN/IRP e-invoice filing is not wired. *(Razorpay live/test orders, HMAC verification, webhooks, and refunds are verified when real Razorpay keys are set; placeholder keys still trigger local demo mode.)*
 - **MongoDB Atlas M0 has no automated backups:** Before real customer traffic arrives, upgrade the cluster tier or schedule periodic `mongodump` backups.
 - **Email delivery requires a configured & verified domain:** Without `BREVO_API_KEY` or `RESEND_API_KEY`, outbound emails cannot reach user inboxes (sensitive tokens and guest links are redacted from production stdout logs and only printed in local non-production dev); Resend using the default `onboarding@resend.dev` sandbox or unverified domains delivers only to the Resend account owner. Startup warnings, `/api/health`, and Admin Settings (**Transactional Email & Domain Readiness** + **Send Test Email**) highlight unconfigured keys or sandbox senders so verified DNS/sender setup can be confirmed live.

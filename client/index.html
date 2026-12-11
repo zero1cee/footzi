@@ -11,18 +11,7 @@
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ECEEEB" />
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem('footzi_storefront_theme') || 'bento';
-          var bg = t === 'classic' ? '#FAF8F5' : '#ECEEEB';
-          document.documentElement.dataset.storefrontTheme = t;
-          document.documentElement.style.backgroundColor = bg;
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', bg);
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
 
     <!-- The server replaces everything between these markers with each page's own title, description and share tags -->
     <!--seo:start-->

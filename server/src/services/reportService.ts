@@ -293,7 +293,7 @@ export class ReportService {
       topVariants,
       definitions: {
         grossSales: 'Sum of order totals for orders paid or refunded in the selected IST date range (before refunds).',
-        netSales: 'Gross sales minus refundedAmount on settled orders in the selected IST date range.',
+        netSales: 'Gross sales minus refunded amounts on settled orders in the selected IST date range.',
         paidOrders: 'Settled orders (paid or refunded) with payment/order date inside the selected IST date range.',
         averageOrderValue: 'Gross sales divided by paid orders in the selected IST date range.',
         comparisonPeriod: `Immediately preceding ${r.days}-day IST window (${r.prevFromKey} to ${r.prevToKey}).`,

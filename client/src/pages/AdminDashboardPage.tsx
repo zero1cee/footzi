@@ -100,10 +100,8 @@ const EMPTY_ANALYTICS = {
 
 export const AdminDashboardPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialUrlTab = searchParams.get('tab') as AdminTab | null;
-  const [activeTab, setActiveTabState] = useState<AdminTab>(
-    initialUrlTab && VALID_TABS.has(initialUrlTab) ? initialUrlTab : 'overview'
-  );
+  const urlTabRaw = searchParams.get('tab') as AdminTab | null;
+  const activeTab: AdminTab = urlTabRaw && VALID_TABS.has(urlTabRaw) ? urlTabRaw : 'overview';
 
   useDocumentMeta({ title: `${TAB_TITLES[activeTab]} — Footzi Admin`, noindex: true });
 
@@ -140,18 +138,10 @@ export const AdminDashboardPage: React.FC = () => {
 
   const setActiveTab = useCallback(
     (tab: AdminTab) => {
-      setActiveTabState(tab);
       setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
     },
     [setSearchParams]
   );
-
-  useEffect(() => {
-    const urlTab = searchParams.get('tab') as AdminTab | null;
-    if (urlTab && VALID_TABS.has(urlTab) && urlTab !== activeTab) {
-      setActiveTabState(urlTab);
-    }
-  }, [searchParams, activeTab]);
 
   const flash = useCallback((message: string, ms = 3500) => {
     setActionFeedback(message);
@@ -311,10 +301,10 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="theme-v62-admin bg-white min-h-screen py-4 px-2 sm:px-5 lg:px-8">
-      <div className="max-w-[1440px] mx-auto bg-[#ECEEEB] rounded-[28px] sm:rounded-[34px] p-4 sm:p-7 flex flex-col lg:flex-row gap-5 sm:gap-6 shadow-[0_8px_40px_rgba(0,0,0,0.04)]">
+    <div className="theme-v62-admin bg-white min-h-screen w-full overflow-x-clip py-4 px-2 sm:px-5 lg:px-8">
+      <div className="max-w-[1440px] w-full mx-auto bg-[#ECEEEB] rounded-[24px] sm:rounded-[34px] p-3 sm:p-7 flex flex-col lg:flex-row gap-4 sm:gap-6 shadow-[0_8px_40px_rgba(0,0,0,0.04)] min-w-0">
         {/* Responsive Sidebar (Collapsible horizontal nav on small screens, full labeled rail on desktop) */}
-        <aside className="lg:w-60 shrink-0 flex flex-col gap-3">
+        <aside className="w-full min-w-0 lg:w-60 shrink-0 flex flex-col gap-3">
           <div className="flex items-center justify-between lg:justify-start gap-3 px-1">
             <button
               type="button"
@@ -341,7 +331,7 @@ export const AdminDashboardPage: React.FC = () => {
 
           <nav
             aria-label="Admin sections"
-            className="bg-white rounded-[24px] p-2.5 shadow-[0_4px_20px_rgba(0,0,0,0.04)] flex lg:flex-col gap-1 overflow-x-auto no-scrollbar"
+            className="w-full min-w-0 bg-white rounded-[24px] p-2.5 shadow-[0_4px_20px_rgba(0,0,0,0.04)] flex lg:flex-col gap-1 overflow-x-auto no-scrollbar"
           >
             {navGroups.map((grp) => (
               <div key={grp.group} className="flex lg:flex-col gap-1 shrink-0 lg:mb-2 last:lg:mb-0">
@@ -406,7 +396,7 @@ export const AdminDashboardPage: React.FC = () => {
         </aside>
 
         {/* Main Workspace */}
-        <div className="flex-1 min-w-0 space-y-5">
+        <div className="flex-1 min-w-0 w-full space-y-5">
           {/* Header */}
           <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
