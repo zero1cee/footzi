@@ -400,9 +400,10 @@ export const adminService = {
     return parseApiJson(res, 'Failed to upload product image to Cloudinary');
   },
 
-  async getOrders(params: { status?: string; search?: string; page?: number }, token: string) {
+  async getOrders(params: { status?: string; locationCode?: string; search?: string; page?: number }, token: string) {
     const q = new URLSearchParams();
     if (params.status && params.status !== 'all') q.set('status', params.status);
+    if (params.locationCode && params.locationCode !== 'all') q.set('locationCode', params.locationCode);
     if (params.search) q.set('search', params.search);
     q.set('page', String(params.page ?? 1));
     q.set('limit', '15');

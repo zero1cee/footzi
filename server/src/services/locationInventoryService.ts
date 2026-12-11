@@ -5,10 +5,58 @@ import { InventoryMovement, MovementType, MovementReferenceType } from '../model
 import { AuditLog } from '../models/AuditLog.js';
 import { Inventory } from '../models/Inventory.js';
 import { Product } from '../models/Product.js';
+import type { IOrderAllocation } from '../models/Order.js';
 import { withIdempotency } from '../models/IdempotencyKey.js';
 import { cacheService } from '../utils/cache.js';
 
 export const DEFAULT_WAREHOUSE_CODE = 'LOC-AGR-WH';
+
+export interface ReservedOnlineSlice extends IOrderAllocation {
+  sku: string;
+  product: mongoose.Types.ObjectId;
+  size: any;
+  color: string;
+  onHandBefore: number;
+  onHandAfter: number;
+  availableBefore: number;
+  availableAfter: number;
+  reservedBefore: number;
+  reservedAfter: number;
+}
+
+export const summarizeOrderAllocations = (
+  items: { allocations?: IOrderAllocation[] }[]
+): {
+  fulfillmentLocation?: mongoose.Types.ObjectId;
+  fulfillmentLocationCode?: string;
+  fulfillmentLocationName?: string;
+} => {
+  const byCode = new Map<string, { location: mongoose.Types.ObjectId; code: string; name?: string }>();
+  for (const item of items) {
+    for (const alloc of item.allocations || []) {
+      const code = String(alloc.locationCode || '').toUpperCase();
+      if (!code || byCode.has(code)) continue;
+      byCode.set(code, {
+        location: alloc.location,
+        code,
+        name: alloc.locationName,
+      });
+    }
+  }
+  const unique = [...byCode.values()];
+  if (unique.length === 0) return {};
+  if (unique.length === 1) {
+    return {
+      fulfillmentLocation: unique[0].location,
+      fulfillmentLocationCode: unique[0].code,
+      fulfillmentLocationName: unique[0].name || unique[0].code,
+    };
+  }
+  return {
+    fulfillmentLocationCode: 'SPLIT',
+    fulfillmentLocationName: `Split (${unique.map((u) => u.code).join(', ')})`,
+  };
+};
 
 export interface AuditActor {
   id?: mongoose.Types.ObjectId | string;
@@ -584,13 +632,210 @@ export class LocationInventoryService {
   }
 
   /**
-   * Records a movement + keeps default warehouse LocationInventory in step when storefront
-   * orders/returns/cancellations reserve, release, confirm, or restock on global Inventory.
+   * Reserves an online order SKU across active `fulfillsOnlineOrders: true` locations,
+   * preferring single-location fulfillment -> city/state match -> default warehouse -> highest available stock.
+   */
+  async reserveForOnlineItem(params: {
+    sku: string;
+    quantity: number;
+    shippingCity?: string;
+    shippingState?: string;
+    preAvailable?: number;
+    preReserved?: number;
+    session?: ClientSession;
+  }): Promise<{ allocations: IOrderAllocation[]; reservedSlices: ReservedOnlineSlice[] }> {
+    const sku = params.sku.trim().toUpperCase();
+    const qty = Math.max(0, Math.floor(params.quantity));
+    if (qty === 0) return { allocations: [], reservedSlices: [] };
+
+    const wh = await this.ensureDefaultWarehouse();
+    let onlineLocs = await Location.find({ isActive: true, fulfillsOnlineOrders: true }).lean();
+    if (onlineLocs.length === 0) {
+      onlineLocs = [wh.toObject ? wh.toObject() : (wh as any)];
+    }
+
+    const locById = new Map<string, any>();
+    for (const loc of onlineLocs) {
+      locById.set(loc._id.toString(), loc);
+    }
+
+    let balances = await LocationInventory.find({
+      variantSku: sku,
+      location: { $in: onlineLocs.map((l) => l._id) },
+    })
+      .session(params.session ?? null)
+      .lean();
+
+    const totalAvail = balances.reduce((s, b) => s + Math.max(0, b.available), 0);
+    // Legacy compatibility: tests or direct Inventory inserts may pre-seed Inventory without LocationInventory.
+    if (totalAvail < qty && (params.preAvailable ?? 0) >= qty) {
+      const whBal = await LocationInventory.findOne({ location: wh._id, variantSku: sku })
+        .session(params.session ?? null)
+        .lean();
+      if (!whBal) {
+        await this.ensureLocationBalanceForSku(
+          sku,
+          wh,
+          { availableStock: params.preAvailable!, reservedStock: params.preReserved ?? 0 }
+        );
+      } else {
+        const shortfall = qty - totalAvail;
+        if (shortfall > 0) {
+          await LocationInventory.updateOne(
+            { _id: whBal._id },
+            { $inc: { onHand: shortfall, available: shortfall } },
+            params.session ? { session: params.session } : undefined
+          );
+        }
+      }
+      balances = await LocationInventory.find({
+        variantSku: sku,
+        location: { $in: onlineLocs.map((l) => l._id) },
+      })
+        .session(params.session ?? null)
+        .lean();
+    }
+
+    const normCity = params.shippingCity?.trim().toLowerCase() || '';
+    const normState = params.shippingState?.trim().toLowerCase() || '';
+
+    const ranked = balances
+      .filter((b) => b.available > 0 && locById.has(b.location.toString()))
+      .sort((a, b) => {
+        const locA = locById.get(a.location.toString());
+        const locB = locById.get(b.location.toString());
+        const singleA = a.available >= qty ? 1 : 0;
+        const singleB = b.available >= qty ? 1 : 0;
+        if (singleA !== singleB) return singleB - singleA;
+
+        const cityA = normCity && String(locA.city || '').trim().toLowerCase() === normCity ? 1 : 0;
+        const cityB = normCity && String(locB.city || '').trim().toLowerCase() === normCity ? 1 : 0;
+        if (cityA !== cityB) return cityB - cityA;
+
+        const stateA = normState && String(locA.state || '').trim().toLowerCase() === normState ? 1 : 0;
+        const stateB = normState && String(locB.state || '').trim().toLowerCase() === normState ? 1 : 0;
+        if (stateA !== stateB) return stateB - stateA;
+
+        const defA = locA.isDefault ? 1 : 0;
+        const defB = locB.isDefault ? 1 : 0;
+        if (defA !== defB) return defB - defA;
+
+        if (a.available !== b.available) return b.available - a.available;
+        return String(locA.code).localeCompare(String(locB.code));
+      });
+
+    let remaining = qty;
+    const allocations: IOrderAllocation[] = [];
+    const reservedSlices: ReservedOnlineSlice[] = [];
+
+    for (const cand of ranked) {
+      if (remaining <= 0) break;
+      const loc = locById.get(cand.location.toString());
+      const take = Math.min(remaining, Math.max(0, cand.available));
+      if (take <= 0) continue;
+
+      const beforeDoc = await LocationInventory.findOneAndUpdate(
+        { _id: cand._id, available: { $gte: take } },
+        {
+          $inc: { available: -take, reserved: take },
+          $set: { lastMovementAt: new Date() },
+        },
+        { returnDocument: 'before', ...(params.session ? { session: params.session } : {}) }
+      );
+      if (!beforeDoc) continue;
+
+      allocations.push({
+        location: loc._id,
+        locationCode: loc.code,
+        locationName: loc.name,
+        quantity: take,
+      });
+      reservedSlices.push({
+        location: loc._id,
+        locationCode: loc.code,
+        locationName: loc.name,
+        quantity: take,
+        sku,
+        product: beforeDoc.product,
+        size: beforeDoc.size,
+        color: beforeDoc.color,
+        onHandBefore: beforeDoc.onHand,
+        onHandAfter: beforeDoc.onHand,
+        availableBefore: beforeDoc.available,
+        availableAfter: beforeDoc.available - take,
+        reservedBefore: beforeDoc.reserved,
+        reservedAfter: beforeDoc.reserved + take,
+      });
+      remaining -= take;
+    }
+
+    if (remaining > 0) {
+      if (!params.session && reservedSlices.length > 0) {
+        await this.releaseReservedSlices(reservedSlices);
+      }
+      throw new Error(`Insufficient fulfillable location stock for ${sku}.`);
+    }
+
+    return { allocations, reservedSlices };
+  }
+
+  /** Releases reserved slices directly without writing movement history (for failed draft checkouts). */
+  async releaseReservedSlices(slices: ReservedOnlineSlice[]): Promise<void> {
+    for (const s of slices) {
+      await LocationInventory.updateOne(
+        { location: s.location, variantSku: s.sku, reserved: { $gte: s.quantity } },
+        { $inc: { reserved: -s.quantity, available: s.quantity } }
+      ).catch(() => {});
+    }
+  }
+
+  /** Persists immutable `order_reserve` movement entries once the parent Order/Return is saved. */
+  async recordOnlineReservationMovements(
+    slices: ReservedOnlineSlice[],
+    meta: {
+      reason: string;
+      referenceType: 'customer_order' | 'return_request';
+      referenceId?: mongoose.Types.ObjectId;
+      referenceNumber?: string;
+      actor?: AuditActor;
+    }
+  ): Promise<void> {
+    for (const s of slices) {
+      await this.recordMovementSafe({
+        variantSku: s.sku,
+        product: s.product,
+        size: s.size,
+        color: s.color,
+        location: s.location,
+        locationCode: s.locationCode,
+        movementType: 'order_reserve',
+        quantityDelta: 0,
+        availableDelta: -s.quantity,
+        reservedDelta: s.quantity,
+        onHandBefore: s.onHandBefore,
+        onHandAfter: s.onHandAfter,
+        availableBefore: s.availableBefore,
+        availableAfter: s.availableAfter,
+        reservedBefore: s.reservedBefore,
+        reservedAfter: s.reservedAfter,
+        reason: meta.reason,
+        referenceType: meta.referenceType,
+        referenceId: meta.referenceId,
+        referenceNumber: meta.referenceNumber,
+        actor: meta.actor,
+      });
+    }
+  }
+
+  /**
+   * Records a movement + keeps allocated LocationInventory (or default warehouse for legacy orders)
+   * in step when storefront orders/returns/cancellations reserve, release, confirm, or restock.
    */
   async syncFromStorefrontEvent(params: {
     sku: string;
     movementType: 'order_reserve' | 'order_release' | 'order_fulfill' | 'return_restock';
     quantity: number;
+    allocations?: { location?: any; locationCode?: string; quantity: number }[];
     preAvailable?: number;
     preReserved?: number;
     reason: string;
@@ -602,75 +847,98 @@ export class LocationInventoryService {
     try {
       const sku = params.sku.trim().toUpperCase();
       const wh = await this.ensureDefaultWarehouse();
+      const totalQty = Math.max(0, params.quantity);
+      if (totalQty === 0) return;
+
+      const slices =
+        params.allocations && params.allocations.length > 0
+          ? params.allocations
+          : [{ location: wh._id, locationCode: wh.code, quantity: totalQty }];
+
       const seed =
         params.preAvailable !== undefined && params.preReserved !== undefined
           ? { availableStock: params.preAvailable, reservedStock: params.preReserved }
           : undefined;
-      const balance = await this.ensureLocationBalanceForSku(sku, wh, seed);
-      if (!balance) return;
 
-      const qty = Math.max(0, params.quantity);
-      if (qty === 0) return;
+      for (const slice of slices) {
+        const qty = Math.max(0, slice.quantity);
+        if (qty === 0) continue;
 
-      let onHandDelta = 0;
-      let availableDelta = 0;
-      let reservedDelta = 0;
-      const filter: Record<string, unknown> = { _id: balance._id };
+        let targetLoc: ILocation | null = null;
+        if (slice.location && mongoose.isValidObjectId(slice.location)) {
+          targetLoc = await Location.findById(slice.location);
+        } else if (slice.locationCode) {
+          targetLoc = await Location.findOne({ code: String(slice.locationCode).toUpperCase() });
+        }
+        if (!targetLoc) targetLoc = wh;
 
-      if (params.movementType === 'order_reserve') {
-        availableDelta = -qty;
-        reservedDelta = qty;
-        filter.available = { $gte: qty };
-      } else if (params.movementType === 'order_release') {
-        availableDelta = qty;
-        reservedDelta = -qty;
-        filter.reserved = { $gte: qty };
-      } else if (params.movementType === 'order_fulfill') {
-        onHandDelta = -qty;
-        reservedDelta = -qty;
-        filter.reserved = { $gte: qty };
-        filter.onHand = { $gte: qty };
-      } else if (params.movementType === 'return_restock') {
-        onHandDelta = qty;
-        availableDelta = qty;
+        const balance = await this.ensureLocationBalanceForSku(
+          sku,
+          targetLoc,
+          targetLoc._id.equals(wh._id) ? seed : undefined
+        );
+        if (!balance) continue;
+
+        let onHandDelta = 0;
+        let availableDelta = 0;
+        let reservedDelta = 0;
+        const filter: Record<string, unknown> = { _id: balance._id };
+
+        if (params.movementType === 'order_reserve') {
+          availableDelta = -qty;
+          reservedDelta = qty;
+          filter.available = { $gte: qty };
+        } else if (params.movementType === 'order_release') {
+          availableDelta = qty;
+          reservedDelta = -qty;
+          filter.reserved = { $gte: qty };
+        } else if (params.movementType === 'order_fulfill') {
+          onHandDelta = -qty;
+          reservedDelta = -qty;
+          filter.reserved = { $gte: qty };
+          filter.onHand = { $gte: qty };
+        } else if (params.movementType === 'return_restock') {
+          onHandDelta = qty;
+          availableDelta = qty;
+        }
+
+        const beforeDoc = await LocationInventory.findOneAndUpdate(
+          filter,
+          {
+            $inc: { onHand: onHandDelta, available: availableDelta, reserved: reservedDelta },
+            $set: { lastMovementAt: new Date() },
+          },
+          { returnDocument: 'before' }
+        );
+        if (!beforeDoc) continue;
+
+        const afterDoc = await LocationInventory.findById(balance._id).lean();
+        if (!afterDoc) continue;
+
+        await this.recordMovementSafe({
+          variantSku: sku,
+          product: afterDoc.product,
+          size: afterDoc.size,
+          color: afterDoc.color,
+          location: targetLoc._id,
+          locationCode: targetLoc.code,
+          movementType: params.movementType,
+          quantityDelta: onHandDelta,
+          availableDelta,
+          reservedDelta,
+          onHandBefore: beforeDoc.onHand,
+          onHandAfter: afterDoc.onHand,
+          availableBefore: beforeDoc.available,
+          availableAfter: afterDoc.available,
+          reservedBefore: beforeDoc.reserved,
+          reservedAfter: afterDoc.reserved,
+          reason: params.reason,
+          referenceType: params.referenceType,
+          referenceId: params.referenceId,
+          referenceNumber: params.referenceNumber,
+          actor: params.actor,
+        });
       }
-
-      const beforeDoc = await LocationInventory.findOneAndUpdate(
-        filter,
-        {
-          $inc: { onHand: onHandDelta, available: availableDelta, reserved: reservedDelta },
-          $set: { lastMovementAt: new Date() },
-        },
-        { returnDocument: 'before' }
-      );
-      if (!beforeDoc) return;
-
-      const afterDoc = await LocationInventory.findById(balance._id).lean();
-      if (!afterDoc) return;
-
-      await this.recordMovementSafe({
-        variantSku: sku,
-        product: afterDoc.product,
-        size: afterDoc.size,
-        color: afterDoc.color,
-        location: wh._id,
-        locationCode: wh.code,
-        movementType: params.movementType,
-        quantityDelta: onHandDelta,
-        availableDelta,
-        reservedDelta,
-        onHandBefore: beforeDoc.onHand,
-        onHandAfter: afterDoc.onHand,
-        availableBefore: beforeDoc.available,
-        availableAfter: afterDoc.available,
-        reservedBefore: beforeDoc.reserved,
-        reservedAfter: afterDoc.reserved,
-        reason: params.reason,
-        referenceType: params.referenceType,
-        referenceId: params.referenceId,
-        referenceNumber: params.referenceNumber,
-        actor: params.actor,
-      });
     } catch {
       // Never block checkout/payment/return if audit mirror hits a transient test cleanup race
     }

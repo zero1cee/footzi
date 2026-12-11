@@ -13,6 +13,13 @@ export type OrderStatus =
 
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
 
+export interface IOrderAllocation {
+  location: mongoose.Types.ObjectId;
+  locationCode: string;
+  locationName?: string;
+  quantity: number;
+}
+
 export interface IOrderItemSnapshot {
   product: mongoose.Types.ObjectId;
   name: string;
@@ -24,6 +31,7 @@ export interface IOrderItemSnapshot {
   discount: number;
   lineTotal: number;
   image: string;
+  allocations?: IOrderAllocation[];
 }
 
 export interface IShippingAddressSnapshot {
@@ -68,10 +76,23 @@ export interface IOrder extends Document {
   supplierOrderId?: mongoose.Types.ObjectId;
   trackingNumber?: string;
   carrier?: string;
+  fulfillmentLocation?: mongoose.Types.ObjectId;
+  fulfillmentLocationCode?: string;
+  fulfillmentLocationName?: string;
   createdAt: Date;
   updatedAt: Date;
   canTransitionTo(newStatus: OrderStatus): boolean;
 }
+
+const OrderAllocationSchema = new Schema<IOrderAllocation>(
+  {
+    location: { type: Schema.Types.ObjectId, ref: 'Location', required: true },
+    locationCode: { type: String, required: true, uppercase: true, trim: true },
+    locationName: { type: String, trim: true },
+    quantity: { type: Number, required: true, min: 1 },
+  },
+  { _id: false }
+);
 
 const OrderItemSnapshotSchema = new Schema<IOrderItemSnapshot>(
   {
@@ -89,6 +110,7 @@ const OrderItemSnapshotSchema = new Schema<IOrderItemSnapshot>(
     discount: { type: Number, default: 0 },
     lineTotal: { type: Number, required: true, min: 0 },
     image: { type: String, required: true },
+    allocations: { type: [OrderAllocationSchema], default: undefined },
   },
   { _id: false }
 );
@@ -167,6 +189,9 @@ const OrderSchema = new Schema<IOrder>(
     supplierOrderId: { type: Schema.Types.ObjectId, ref: 'SupplierOrder' },
     trackingNumber: { type: String },
     carrier: { type: String, default: 'Delhivery Express' },
+    fulfillmentLocation: { type: Schema.Types.ObjectId, ref: 'Location' },
+    fulfillmentLocationCode: { type: String, uppercase: true, trim: true },
+    fulfillmentLocationName: { type: String, trim: true },
   },
   {
     timestamps: true,
@@ -179,6 +204,7 @@ OrderSchema.index({ orderStatus: 1, createdAt: -1 });
 OrderSchema.index({ customerEmail: 1, createdAt: -1 });
 OrderSchema.index({ 'shippingAddress.pincode': 1 });
 OrderSchema.index({ trackingNumber: 1 }, { sparse: true });
+OrderSchema.index({ fulfillmentLocationCode: 1, createdAt: -1 }, { sparse: true });
 
 // State transition validation (prevent invalid lifecycle jumps)
 OrderSchema.methods.canTransitionTo = function (newStatus: OrderStatus): boolean {

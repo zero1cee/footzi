@@ -8,6 +8,7 @@ import { PurchaseOrdersPanel } from '@/components/admin/PurchaseOrdersPanel';
 import { LocationsTransfersPanel } from '@/components/admin/LocationsTransfersPanel';
 import { OverviewAnalyticsGrid } from '@/components/admin/OverviewAnalyticsGrid';
 import { CustomersPanel } from '@/components/admin/CustomersPanel';
+import { OrdersPanel } from '@/components/admin/OrdersPanel';
 
 expect.extend(toHaveNoViolations);
 
@@ -370,5 +371,83 @@ describe('Owner Operations Dashboard Panels', () => {
     fireEvent.click(rowBtn);
     expect(await screen.findByText('Net Lifetime Spend')).toBeInTheDocument();
     expect(screen.getByText('#FZ-101')).toBeInTheDocument();
+  });
+
+  it('OrdersPanel renders fulfillment location badges, per-item hub allocations, and filters by locationCode', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        ok({
+          orders: [
+            {
+              _id: 'ord-split-1',
+              orderNumber: 'FTZ-AGR-999111',
+              customerName: 'Nikhil Malhotra',
+              customerEmail: 'nikhil@example.com',
+              customerPhone: '9811199988',
+              createdAt: '2026-12-10T11:00:00.000Z',
+              orderStatus: 'confirmed',
+              paymentStatus: 'paid',
+              subtotal: 9000,
+              discount: 0,
+              shippingFee: 0,
+              total: 9000,
+              refundedAmount: 0,
+              fulfillmentLocationCode: 'SPLIT',
+              fulfillmentLocationName: 'Split (LOC-DEL-01, LOC-AGR-WH)',
+              items: [
+                {
+                  sku: 'FTZ-OX-UK8',
+                  name: 'Taj Oxford',
+                  size: 'UK 8',
+                  color: 'Black',
+                  quantity: 3,
+                  lineTotal: 9000,
+                  image: '/shoe.jpg',
+                  allocations: [
+                    { locationCode: 'LOC-DEL-01', quantity: 2 },
+                    { locationCode: 'LOC-AGR-WH', quantity: 1 },
+                  ],
+                },
+              ],
+              shippingAddress: {
+                addressLine: '5 Khan Market',
+                city: 'New Delhi',
+                state: 'Delhi',
+                pincode: '110003',
+              },
+              statusHistory: [{ status: 'confirmed', timestamp: '2026-12-10T11:01:00.000Z', note: 'Paid' }],
+            },
+          ],
+          total: 1,
+          totalPages: 1,
+        })
+      )
+    );
+
+    render(
+      <OrdersPanel
+        token="admin-jwt"
+        isReadOnly={false}
+        onMessage={vi.fn()}
+        locations={[
+          { _id: 'loc-1', code: 'LOC-AGR-WH', name: 'Agra Warehouse' },
+          { _id: 'loc-2', code: 'LOC-DEL-01', name: 'Delhi Outlet' },
+        ]}
+      />
+    );
+
+    const row = await screen.findByRole('button', { name: /#FTZ-AGR-999111/i });
+    expect(row).toHaveTextContent('SPLIT');
+    fireEvent.click(row);
+
+    expect(await screen.findByText(/Split \(LOC-DEL-01, LOC-AGR-WH\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hub: LOC-DEL-01 × 2, LOC-AGR-WH × 1/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Filter by fulfillment location/i), {
+      target: { value: 'LOC-DEL-01' },
+    });
+    await waitFor(() =>
+      expect(String(fetchSpy.mock.calls.at(-1)?.[0])).toContain('locationCode=LOC-DEL-01')
+    );
   });
 });

@@ -18,10 +18,12 @@ interface Props {
   isReadOnly: boolean;
   onMessage: (message: string) => void;
   initialSearch?: string;
+  locations?: { _id?: string; code: string; name: string }[];
 }
 
-export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, initialSearch = '' }) => {
+export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, initialSearch = '', locations }) => {
   const [status, setStatus] = useState('all');
+  const [locationCode, setLocationCode] = useState('all');
   const [search, setSearch] = useState(initialSearch);
   const [submittedSearch, setSubmittedSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);
@@ -40,11 +42,21 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
   const load = useCallback(async () => {
     try {
       setError(null);
-      setData(await adminService.getOrders({ status, search: submittedSearch, page }, token));
+      setData(
+        await adminService.getOrders(
+          {
+            status,
+            ...(locationCode !== 'all' ? { locationCode } : {}),
+            search: submittedSearch,
+            page,
+          },
+          token
+        )
+      );
     } catch (err: any) {
       setError(err.message || 'Could not load orders');
     }
-  }, [status, submittedSearch, page, token]);
+  }, [status, locationCode, submittedSearch, page, token]);
 
   useEffect(() => {
     void load();
@@ -172,6 +184,25 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
               <option key={s} value={s}>{label(s)}</option>
             ))}
           </select>
+          {locations && locations.length > 0 && (
+            <select
+              aria-label="Filter by fulfillment location"
+              value={locationCode}
+              onChange={(e) => {
+                setLocationCode(e.target.value);
+                setPage(1);
+              }}
+              className="bg-ivory-50 border border-ivory-300 px-3 py-2 text-xs rounded-xs"
+            >
+              <option value="all">All fulfillment hubs</option>
+              {locations.map((loc) => (
+                <option key={loc.code} value={loc.code}>
+                  {loc.code} · {loc.name}
+                </option>
+              ))}
+              <option value="SPLIT">Split fulfillment</option>
+            </select>
+          )}
         </div>
       </div>
 
@@ -194,6 +225,11 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
                   <span className="font-mono text-xs font-bold text-charcoal-900 w-36 shrink-0">#{order.orderNumber}</span>
                   <span className="text-xs text-charcoal-600 flex-1 truncate">{order.customerName}</span>
                   <span className="text-[11px] text-charcoal-400 hidden md:block w-40">{when(order.createdAt)}</span>
+                  {order.fulfillmentLocationCode && (
+                    <Badge variant="outline" className="hidden sm:inline-flex font-mono text-[10px]">
+                      {order.fulfillmentLocationCode}
+                    </Badge>
+                  )}
                   <Badge variant="sand">{label(order.orderStatus)}</Badge>
                   <span className="text-xs font-semibold text-charcoal-900 w-20 text-right">{formatINR(order.total)}</span>
                   {needsRefund(order) && <Badge variant="outline">Refund due</Badge>}
@@ -249,6 +285,11 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold text-charcoal-900 truncate">{item.name}</p>
                           <p className="text-[11px] text-charcoal-500">{item.size} • {item.color} × {item.quantity}</p>
+                          {item.allocations && item.allocations.length > 0 && (
+                            <p className="text-[10px] font-mono text-[#3B664A] mt-0.5">
+                              Hub: {item.allocations.map((a: any) => `${a.locationCode} × ${a.quantity}`).join(', ')}
+                            </p>
+                          )}
                         </div>
                         <span>{formatINR(item.lineTotal)}</span>
                       </div>
@@ -274,7 +315,10 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
                       {fullOrder.paymentDetails?.gatewayPaymentId && <span className="font-mono text-[10px] text-charcoal-400"> {fullOrder.paymentDetails.gatewayPaymentId}</span>}
                     </p>
                     <p className="text-charcoal-500 text-[11px]">
-                      Fulfillment source: {fullOrder.fulfillmentLocationCode || 'LOC-AGR-WH (Agra Warehouse)'}
+                      Fulfillment source:{' '}
+                      {fullOrder.fulfillmentLocationName
+                        ? `${fullOrder.fulfillmentLocationName}${fullOrder.fulfillmentLocationCode && fullOrder.fulfillmentLocationCode !== 'SPLIT' ? ` (${fullOrder.fulfillmentLocationCode})` : ''}`
+                        : fullOrder.fulfillmentLocationCode || 'LOC-AGR-WH (Agra Warehouse)'}
                     </p>
                     {(fullOrder.refundedAmount || 0) > 0 && <p className="text-emerald-700 font-medium">Refunded {formatINR(fullOrder.refundedAmount)}</p>}
                     {fullOrder.trackingNumber && <p className="text-charcoal-600">Tracking: <span className="font-mono">{fullOrder.trackingNumber}</span></p>}

@@ -478,6 +478,177 @@ describe('Operations, Location Inventory, Procurement POs & Stock Transfers', ()
     expect(cancelRes.body.order.orderStatus).toBe('cancelled');
   });
 
+  it('routes online orders to nearest fulfilling outlet or splits across hubs, fulfills from allocated hub, and restocks accurately on cancel', async () => {
+    const outBefore = await LocationInventory.findOne({ location: outletLoc._id, variantSku: skuA });
+    const whBefore = await LocationInventory.findOne({ location: defaultWarehouse._id, variantSku: skuA });
+    expect(outBefore!.available).toBe(3);
+    expect(whBefore!.available).toBeGreaterThanOrEqual(4);
+
+    // 1. Order 2 units shipping to New Delhi -> should route strictly to matching Delhi outlet (outletLoc)
+    const outletOrderRes = await request(app)
+      .post('/api/orders/guest')
+      .send({
+        customerName: 'Riya Delhi',
+        customerEmail: `delhi-cust-${stamp}@example.com`,
+        customerPhone: '9811223344',
+        items: [{ productId: product.id, variantSku: skuA, size: 'UK 8', color: 'Black', quantity: 2 }],
+        shippingAddress: {
+          name: 'Riya Delhi',
+          phone: '9811223344',
+          addressLine: '22 Khan Market',
+          city: 'New Delhi',
+          state: 'Delhi',
+          pincode: '110003',
+        },
+      });
+    expect(outletOrderRes.status).toBe(201);
+    const outletOrder = outletOrderRes.body.order;
+    createdOrderIds.push(outletOrder._id);
+
+    expect(outletOrder.fulfillmentLocationCode).toBe(outletCode);
+    expect(outletOrder.items[0].allocations).toHaveLength(1);
+    expect(outletOrder.items[0].allocations[0].locationCode).toBe(outletCode);
+    expect(outletOrder.items[0].allocations[0].quantity).toBe(2);
+
+    const outAfterReserve = await LocationInventory.findOne({ location: outletLoc._id, variantSku: skuA });
+    const whAfterReserve = await LocationInventory.findOne({ location: defaultWarehouse._id, variantSku: skuA });
+    expect(outAfterReserve!.available).toBe(1);
+    expect(outAfterReserve!.reserved).toBe(2);
+    expect(whAfterReserve!.available).toBe(whBefore!.available);
+
+    // Admin filter by fulfillment locationCode returns the outlet-routed order
+    const filterRes = await request(app)
+      .get(`/api/admin/orders?locationCode=${outletCode}`)
+      .set(auth(adminToken));
+    expect(filterRes.status).toBe(200);
+    expect(filterRes.body.orders.some((o: any) => o._id === outletOrder._id)).toBe(true);
+
+    // Simulate payment capture on allocated outlet and verify paid cancellation restocks back into outletLoc
+    const invDoc = await Inventory.findOne({ variantSku: skuA });
+    expect(await invDoc!.confirmFulfillment(2)).toBe(true);
+    await locationInventoryService.syncFromStorefrontEvent({
+      sku: skuA,
+      movementType: 'order_fulfill',
+      quantity: 2,
+      allocations: outletOrder.items[0].allocations,
+      reason: `Payment captured for ${outletOrder.orderNumber}`,
+      referenceType: 'customer_order',
+      referenceId: outletOrder._id,
+      referenceNumber: outletOrder.orderNumber,
+    });
+    await Order.updateOne({ _id: outletOrder._id }, { paymentStatus: 'paid', orderStatus: 'confirmed' });
+
+    const outAfterFulfill = await LocationInventory.findOne({ location: outletLoc._id, variantSku: skuA });
+    expect(outAfterFulfill!.onHand).toBe(outBefore!.onHand - 2);
+    expect(outAfterFulfill!.reserved).toBe(0);
+
+    const cancelPaidRes = await request(app)
+      .post(`/api/admin/orders/${outletOrder._id}/cancel`)
+      .set(auth(adminToken))
+      .send({ reason: 'Customer cancelled paid outlet order' });
+    expect(cancelPaidRes.status).toBe(200);
+
+    const outAfterCancelRestock = await LocationInventory.findOne({ location: outletLoc._id, variantSku: skuA });
+    expect(outAfterCancelRestock!.onHand).toBe(outBefore!.onHand);
+    expect(outAfterCancelRestock!.available).toBe(3);
+
+    // 2. Order 5 units shipping to New Delhi while LOC-AGR-WH holds >= 5 units and outlet holds 3 -> single-hub LOC-AGR-WH preferred over split
+    const singleHubRes = await request(app)
+      .post('/api/orders/guest')
+      .send({
+        customerName: 'Vikram SingleHub',
+        customerEmail: `single-hub-${stamp}@example.com`,
+        customerPhone: '9811223350',
+        items: [{ productId: product.id, variantSku: skuA, size: 'UK 8', color: 'Black', quantity: 5 }],
+        shippingAddress: {
+          name: 'Vikram SingleHub',
+          phone: '9811223350',
+          addressLine: '5 Lodhi Road',
+          city: 'New Delhi',
+          state: 'Delhi',
+          pincode: '110003',
+        },
+      });
+    expect(singleHubRes.status).toBe(201);
+    const singleHubOrder = singleHubRes.body.order;
+    createdOrderIds.push(singleHubOrder._id);
+    expect(singleHubOrder.fulfillmentLocationCode).toBe('LOC-AGR-WH');
+    await request(app)
+      .post(`/api/admin/orders/${singleHubOrder._id}/cancel`)
+      .set(auth(adminToken))
+      .send({ reason: 'Release single-hub reservation' });
+
+    // 3. Lower LOC-AGR-WH stock to 4 so neither hub can fulfill 5 alone -> triggers split (3 at outlet + 2 at Agra WH)
+    await request(app)
+      .post(`/api/admin/inventory/${skuA}/adjustments`)
+      .set(auth(adminToken))
+      .send({
+        locationId: defaultWarehouse._id.toString(),
+        mode: 'set',
+        quantity: 4,
+        reason: 'Setup split fulfillment test ceiling',
+      });
+
+    const splitOrderRes = await request(app)
+      .post('/api/orders/guest')
+      .send({
+        customerName: 'Karan Split',
+        customerEmail: `split-cust-${stamp}@example.com`,
+        customerPhone: '9811223355',
+        items: [{ productId: product.id, variantSku: skuA, size: 'UK 8', color: 'Black', quantity: 5 }],
+        shippingAddress: {
+          name: 'Karan Split',
+          phone: '9811223355',
+          addressLine: '9 Connaught Place',
+          city: 'New Delhi',
+          state: 'Delhi',
+          pincode: '110001',
+        },
+      });
+    expect(splitOrderRes.status).toBe(201);
+    const splitOrder = splitOrderRes.body.order;
+    createdOrderIds.push(splitOrder._id);
+
+    expect(splitOrder.fulfillmentLocationCode).toBe('SPLIT');
+    expect(splitOrder.items[0].allocations).toHaveLength(2);
+    const allocByCode = Object.fromEntries(
+      splitOrder.items[0].allocations.map((a: any) => [a.locationCode, a.quantity])
+    );
+    expect(allocByCode[outletCode]).toBe(3);
+    expect(allocByCode['LOC-AGR-WH']).toBe(2);
+
+    const splitFilterRes = await request(app)
+      .get('/api/admin/orders?locationCode=SPLIT')
+      .set(auth(adminToken));
+    expect(splitFilterRes.status).toBe(200);
+    expect(splitFilterRes.body.orders.some((o: any) => o._id === splitOrder._id)).toBe(true);
+
+    // Cancelling unpaid split order releases reserved stock back to BOTH hubs accurately
+    const cancelSplitRes = await request(app)
+      .post(`/api/admin/orders/${splitOrder._id}/cancel`)
+      .set(auth(adminToken))
+      .send({ reason: 'Release split test reservation' });
+    expect(cancelSplitRes.status).toBe(200);
+
+    const outFinal = await LocationInventory.findOne({ location: outletLoc._id, variantSku: skuA });
+    const whFinal = await LocationInventory.findOne({ location: defaultWarehouse._id, variantSku: skuA });
+    expect(outFinal!.available).toBe(3);
+    expect(outFinal!.reserved).toBe(0);
+    expect(whFinal!.available).toBe(4);
+    expect(whFinal!.reserved).toBe(whBefore!.reserved);
+
+    // Restore original warehouse stock cleanly for subsequent tests
+    await request(app)
+      .post(`/api/admin/inventory/${skuA}/adjustments`)
+      .set(auth(adminToken))
+      .send({
+        locationId: defaultWarehouse._id.toString(),
+        mode: 'set',
+        quantity: whBefore!.available,
+        reason: 'Restore warehouse stock after split test',
+      });
+  });
+
   it('blocks all demo_admin write operations with 403 and masks supplier/audit contact details', async () => {
     const poWrite = await request(app)
       .post('/api/admin/purchase-orders')

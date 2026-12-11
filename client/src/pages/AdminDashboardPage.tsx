@@ -562,7 +562,13 @@ export const AdminDashboardPage: React.FC = () => {
           )}
 
           {activeTab === 'orders' && (
-            <OrdersPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} initialSearch={ordersSearch} />
+            <OrdersPanel
+              token={activeToken}
+              isReadOnly={isReadOnly}
+              onMessage={flash}
+              initialSearch={ordersSearch}
+              locations={analytics.locationSummary}
+            />
           )}
 
           {activeTab === 'returns' && (

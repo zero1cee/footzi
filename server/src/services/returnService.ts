@@ -1,12 +1,12 @@
 import mongoose from 'mongoose';
 import { ReturnRequest, IReturnRequest, ReturnStatus, ReturnType, IReturnItem } from '../models/ReturnRequest.js';
-import { Order } from '../models/Order.js';
+import { Order, IOrderAllocation } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Inventory } from '../models/Inventory.js';
 import { refundService } from './refundService.js';
 import { emailService } from './emailService.js';
 import { settingsService } from './settingsService.js';
-import { locationInventoryService } from './locationInventoryService.js';
+import { locationInventoryService, ReservedOnlineSlice } from './locationInventoryService.js';
 import { cacheService } from '../utils/cache.js';
 
 export const RETURN_REASONS = [
@@ -58,7 +58,13 @@ const deliveredAt = (order: any): Date => {
 export const restock = async (
   sku: string,
   quantity: number,
-  reference?: { reason?: string; type?: 'customer_order' | 'return_request'; id?: mongoose.Types.ObjectId; number?: string }
+  reference?: {
+    reason?: string;
+    type?: 'customer_order' | 'return_request';
+    id?: mongoose.Types.ObjectId;
+    number?: string;
+    allocations?: IOrderAllocation[];
+  }
 ) => {
   const preInv = await Inventory.findOne({ variantSku: sku }).lean();
   await Inventory.updateOne({ variantSku: sku }, { $inc: { availableStock: quantity } });
@@ -68,6 +74,7 @@ export const restock = async (
     sku,
     movementType: 'return_restock',
     quantity,
+    allocations: reference?.allocations,
     preAvailable: preInv?.availableStock,
     preReserved: preInv?.reservedStock,
     reason: reference?.reason || 'Restocked returned/cancelled pair',
@@ -112,11 +119,14 @@ export class ReturnService {
     }
 
     // Everything about an item comes from the order itself, never from the request
-    const reservations: { sku: string; quantity: number }[] = [];
+    const reservations: { sku: string; quantity: number; reservedSlices: ReservedOnlineSlice[] }[] = [];
     const releaseReservations = async () => {
-      for (const { sku, quantity } of reservations) {
+      for (const { sku, quantity, reservedSlices } of reservations) {
         const inv = await Inventory.findOne({ variantSku: sku });
         await inv?.releaseStock(quantity).catch(() => false);
+        if (reservedSlices.length > 0) {
+          await locationInventoryService.releaseReservedSlices(reservedSlices).catch(() => {});
+        }
       }
     };
 
@@ -174,22 +184,22 @@ export class ReturnService {
           if (!inv || !(await inv.reserveStock(requested.quantity))) {
             throw new Error(`${requested.replacementSize} in ${orderItem.color} is out of stock right now`);
           }
-          await locationInventoryService.syncFromStorefrontEvent({
+          const resRec = { sku: variant.sku, quantity: requested.quantity, reservedSlices: [] as ReservedOnlineSlice[] };
+          reservations.push(resRec);
+          const allocResult = await locationInventoryService.reserveForOnlineItem({
             sku: variant.sku,
-            movementType: 'order_reserve',
             quantity: requested.quantity,
+            shippingCity: order.shippingAddress.city,
+            shippingState: order.shippingAddress.state,
             preAvailable: preAvail,
             preReserved: preRes,
-            reason: `Reserved replacement size for exchange on order ${order.orderNumber}`,
-            referenceType: 'return_request',
-            referenceId: order._id as any,
-            referenceNumber: order.orderNumber,
           });
-          reservations.push({ sku: variant.sku, quantity: requested.quantity });
+          resRec.reservedSlices = allocResult.reservedSlices;
 
           returnItem.replacementSize = requested.replacementSize;
           returnItem.replacementColor = orderItem.color;
           returnItem.replacementSku = variant.sku;
+          returnItem.replacementAllocations = allocResult.allocations;
         }
 
         returnItems.push(returnItem);
@@ -212,6 +222,14 @@ export class ReturnService {
       });
 
       await returnRequest.save();
+      for (const r of reservations) {
+        await locationInventoryService.recordOnlineReservationMovements(r.reservedSlices, {
+          reason: `Reserved replacement size for exchange on order ${order.orderNumber}`,
+          referenceType: 'return_request',
+          referenceId: returnRequest._id as any,
+          referenceNumber: returnRequest.returnNumber,
+        });
+      }
       return returnRequest;
     } catch (error) {
       await releaseReservations();
@@ -317,6 +335,7 @@ export class ReturnService {
               sku: item.replacementSku,
               movementType: 'order_release',
               quantity: item.quantity,
+              allocations: item.replacementAllocations,
               preAvailable,
               preReserved,
               reason: `Released held replacement after exchange ${moved.returnNumber} was rejected`,
@@ -328,6 +347,7 @@ export class ReturnService {
         }
       }
     } else if (status === 'replacement_dispatched') {
+      const origOrder = await Order.findById(moved.order).select('items').lean();
       // The replacement leaves the shelf and the original pair comes back
       for (const item of moved.items) {
         if (item.replacementSku) {
@@ -340,6 +360,7 @@ export class ReturnService {
                 sku: item.replacementSku,
                 movementType: 'order_fulfill',
                 quantity: item.quantity,
+                allocations: item.replacementAllocations,
                 preAvailable,
                 preReserved,
                 reason: `Dispatched replacement pair for exchange ${moved.returnNumber}`,
@@ -354,20 +375,25 @@ export class ReturnService {
             { $inc: { 'variants.$.stock': -item.quantity } }
           );
         }
+        const origAllocations = origOrder?.items?.find((i) => i.sku === item.sku)?.allocations;
         await restock(item.sku, item.quantity, {
           reason: `Restocked original pair from exchange ${moved.returnNumber}`,
           type: 'return_request',
           id: moved._id as any,
           number: moved.returnNumber,
+          allocations: origAllocations,
         });
       }
     } else if (status === 'refund_processed') {
+      const origOrder = await Order.findById(moved.order).select('items').lean();
       for (const item of moved.items) {
+        const origAllocations = origOrder?.items?.find((i) => i.sku === item.sku)?.allocations;
         await restock(item.sku, item.quantity, {
           reason: `Restocked returned pair for return ${moved.returnNumber}`,
           type: 'return_request',
           id: moved._id as any,
           number: moved.returnNumber,
+          allocations: origAllocations,
         });
       }
     }

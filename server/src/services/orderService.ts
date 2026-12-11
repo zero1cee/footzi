@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { Order, IOrder, IOrderItemSnapshot, IShippingAddressSnapshot } from '../models/Order.js';
+import { Order, IOrder, IOrderAllocation, IOrderItemSnapshot, IShippingAddressSnapshot } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Inventory, IInventory } from '../models/Inventory.js';
 import { Cart } from '../models/Cart.js';
@@ -13,7 +13,11 @@ import { settingsService, shippingFor } from './settingsService.js';
 import { emailService } from './emailService.js';
 import { restock } from './returnService.js';
 import { OrderActor, orderFilterFor, ownerFilter } from './orderAccess.js';
-import { locationInventoryService } from './locationInventoryService.js';
+import {
+  locationInventoryService,
+  ReservedOnlineSlice,
+  summarizeOrderAllocations,
+} from './locationInventoryService.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { cacheService } from '../utils/cache.js';
 
@@ -60,17 +64,31 @@ export class OrderService {
       }
     }
 
-    const reservations: { inventory: IInventory; quantity: number; preAvailable: number; preReserved: number }[] = [];
+    const reservations: {
+      inventory: IInventory;
+      quantity: number;
+      preAvailable: number;
+      preReserved: number;
+      reservedSlices: ReservedOnlineSlice[];
+    }[] = [];
 
     let order: IOrder;
+    let txUsedSession = false;
     try {
       order = await runInTransaction(async (session) => {
+        txUsedSession = Boolean(session);
+        reservations.length = 0;
         return this.reserveAndCreateOrder(data, reservations, session);
       });
     } catch (error) {
       // Roll back every reservation made before the failure so stock is not stranded (for standalone fallback)
-      for (const { inventory, quantity } of reservations) {
-        await inventory.releaseStock(quantity).catch(() => false);
+      if (!txUsedSession) {
+        for (const { inventory, quantity, reservedSlices } of reservations) {
+          await inventory.releaseStock(quantity).catch(() => false);
+          if (reservedSlices.length > 0) {
+            await locationInventoryService.releaseReservedSlices(reservedSlices).catch(() => {});
+          }
+        }
       }
       throw error;
     }
@@ -95,6 +113,7 @@ export class OrderService {
             sku: item.sku,
             movementType: 'order_fulfill',
             quantity: item.quantity,
+            allocations: item.allocations,
             preAvailable,
             preReserved,
             reason: `COD order ${order.orderNumber} confirmed for fulfillment`,
@@ -132,7 +151,13 @@ export class OrderService {
 
   private async reserveAndCreateOrder(
     data: CreateOrderDTO,
-    reservations: { inventory: IInventory; quantity: number; preAvailable: number; preReserved: number }[],
+    reservations: {
+      inventory: IInventory;
+      quantity: number;
+      preAvailable: number;
+      preReserved: number;
+      reservedSlices: ReservedOnlineSlice[];
+    }[],
     session?: mongoose.ClientSession
   ): Promise<IOrder> {
     const {
@@ -202,7 +227,25 @@ export class OrderService {
           `Insufficient stock for ${product.name} (${variant.size} - ${variant.color}). It was just reserved by another patron.`
         );
       }
-      reservations.push({ inventory, quantity: reqItem.quantity, preAvailable, preReserved });
+      const resEntry = {
+        inventory,
+        quantity: reqItem.quantity,
+        preAvailable,
+        preReserved,
+        reservedSlices: [] as ReservedOnlineSlice[],
+      };
+      reservations.push(resEntry);
+
+      const { allocations, reservedSlices } = await locationInventoryService.reserveForOnlineItem({
+        sku: variant.sku,
+        quantity: reqItem.quantity,
+        shippingCity: shippingAddress.city,
+        shippingState: shippingAddress.state,
+        preAvailable,
+        preReserved,
+        session,
+      });
+      resEntry.reservedSlices = reservedSlices;
 
       const unitPrice = variant.priceOverride ?? product.price;
       const lineTotal = unitPrice * reqItem.quantity;
@@ -219,6 +262,7 @@ export class OrderService {
         discount: 0,
         lineTotal,
         image: product.images[0],
+        allocations,
       });
     }
 
@@ -236,9 +280,10 @@ export class OrderService {
     const shippingFee = shippingFor(subtotal, await settingsService.get());
     const total = Math.max(0, subtotal - discount + shippingFee);
 
-    // 4. Create Order document
+    // 4. Create Order document with location fulfillment routing metadata
     const isCod = data.paymentMethod === 'cod';
     const initialStatus = isCod ? 'confirmed' : 'pending_payment';
+    const hubSummary = summarizeOrderAllocations(orderItems);
     const order = new Order({
       orderNumber,
       user: userId,
@@ -256,6 +301,7 @@ export class OrderService {
       paymentStatus: 'pending',
       paymentDetails: isCod ? { method: 'cod' } : undefined,
       orderStatus: initialStatus,
+      ...hubSummary,
       statusHistory: [
         {
           status: initialStatus,
@@ -270,12 +316,7 @@ export class OrderService {
     await order.save(session ? { session } : undefined);
 
     for (const r of reservations) {
-      await locationInventoryService.syncFromStorefrontEvent({
-        sku: r.inventory.variantSku,
-        movementType: 'order_reserve',
-        quantity: r.quantity,
-        preAvailable: r.preAvailable,
-        preReserved: r.preReserved,
+      await locationInventoryService.recordOnlineReservationMovements(r.reservedSlices, {
         reason: `Stock reserved for order ${order.orderNumber}`,
         referenceType: 'customer_order',
         referenceId: order._id as any,
@@ -373,6 +414,7 @@ export class OrderService {
             sku: item.sku,
             movementType: 'order_release',
             quantity: item.quantity,
+            allocations: item.allocations,
             preAvailable,
             preReserved,
             reason: note || `Released reservation for cancelled unpaid order ${order.orderNumber}`,
@@ -448,6 +490,7 @@ export class OrderService {
         type: 'customer_order',
         id: order._id as any,
         number: order.orderNumber,
+        allocations: item.allocations,
       });
     }
     await SupplierOrder.updateOne(
@@ -526,12 +569,33 @@ export class OrderService {
       filter.paymentStatus = paymentStatus;
     }
 
+    const locationCode = typeof query.locationCode === 'string' ? query.locationCode.trim().toUpperCase() : undefined;
+    const andClauses: any[] = [];
     if (search) {
-      filter.$or = [
-        { orderNumber: { $regex: search, $options: 'i' } },
-        { customerName: { $regex: search, $options: 'i' } },
-        { customerEmail: { $regex: search, $options: 'i' } },
-      ];
+      andClauses.push({
+        $or: [
+          { orderNumber: { $regex: search, $options: 'i' } },
+          { customerName: { $regex: search, $options: 'i' } },
+          { customerEmail: { $regex: search, $options: 'i' } },
+        ],
+      });
+    }
+    if (locationCode && locationCode !== 'ALL') {
+      if (locationCode === 'SPLIT') {
+        andClauses.push({ fulfillmentLocationCode: 'SPLIT' });
+      } else {
+        andClauses.push({
+          $or: [
+            { fulfillmentLocationCode: locationCode },
+            { 'items.allocations.locationCode': locationCode },
+          ],
+        });
+      }
+    }
+    if (andClauses.length === 1) {
+      Object.assign(filter, andClauses[0]);
+    } else if (andClauses.length > 1) {
+      filter.$and = andClauses;
     }
 
     const total = await Order.countDocuments(filter);

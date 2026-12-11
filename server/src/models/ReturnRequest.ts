@@ -1,5 +1,6 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { ShoeSize } from './Product.js';
+import type { IOrderAllocation } from './Order.js';
 
 export type ReturnType = 'return' | 'exchange';
 
@@ -28,6 +29,7 @@ export interface IReturnItem {
   replacementSize?: ShoeSize;
   replacementColor?: string;
   replacementSku?: string;
+  replacementAllocations?: IOrderAllocation[];
 }
 
 export interface IReturnRequest extends Document {
@@ -76,6 +78,15 @@ const ReturnItemSchema = new Schema<IReturnItem>(
     },
     replacementColor: { type: String },
     replacementSku: { type: String },
+    replacementAllocations: [
+      {
+        _id: false,
+        location: { type: Schema.Types.ObjectId, ref: 'Location', required: true },
+        locationCode: { type: String, required: true, uppercase: true, trim: true },
+        locationName: { type: String, trim: true },
+        quantity: { type: Number, required: true, min: 1 },
+      },
+    ],
   },
   { _id: false }
 );
