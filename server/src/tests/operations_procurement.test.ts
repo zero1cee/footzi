@@ -101,8 +101,9 @@ describe('Operations, Location Inventory, Procurement POs & Stock Transfers', ()
   });
 
   it('backfills legacy global Inventory into default Agra warehouse idempotently without double-counting', async () => {
-    const first = await locationInventoryService.backfillDefaultWarehouseInventory();
-    expect(first.backfilled).toBeGreaterThanOrEqual(2);
+    const first = await locationInventoryService.backfillDefaultWarehouseInventory([skuA, skuB]);
+    expect(first.totalGlobalSkus).toBe(2);
+    expect(first.backfilled).toBe(2);
 
     const balA1 = await LocationInventory.findOne({ location: defaultWarehouse._id, variantSku: skuA });
     expect(balA1).toBeTruthy();
@@ -110,9 +111,10 @@ describe('Operations, Location Inventory, Procurement POs & Stock Transfers', ()
     expect(balA1!.reserved).toBe(2);
     expect(balA1!.onHand).toBe(22);
 
-    // Run backfill a second time — must be strictly idempotent
-    const second = await locationInventoryService.backfillDefaultWarehouseInventory();
+    // Run backfill a second time on the same SKUs — must be strictly idempotent
+    const second = await locationInventoryService.backfillDefaultWarehouseInventory([skuA, skuB]);
     expect(second.backfilled).toBe(0);
+    expect(second.alreadyMapped).toBe(2);
     const countA = await LocationInventory.countDocuments({ location: defaultWarehouse._id, variantSku: skuA });
     expect(countA).toBe(1);
     const backfillMovements = await InventoryMovement.countDocuments({

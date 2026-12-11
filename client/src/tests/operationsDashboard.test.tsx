@@ -261,7 +261,18 @@ describe('Owner Operations Dashboard Panels', () => {
     render(
       <OverviewAnalyticsGrid
         analytics={{
-          metrics: { totalRevenue: 0, totalPaidOrders: 0, totalOrdersCount: 0, lowStockCount: 2, activeSupplierOrders: 1, pendingReturnsCount: 1, returnRatePercent: 5 },
+          metrics: { totalRevenue: 0, totalPaidOrders: 2, totalOrdersCount: 2, lowStockCount: 2, activeSupplierOrders: 1, pendingReturnsCount: 1, returnRatePercent: 5 },
+          kpis: {
+            grossSales: 14000,
+            netSales: 12000,
+            refunds: 2000,
+            paidOrders: 4,
+            ordersCount: 10,
+            averageOrderValue: 3500,
+            returnsCount: 1,
+            netSalesDeltaPercent: 10,
+            ordersDeltaPercent: -5,
+          },
           queues: { ordersAwaitingFulfillment: 3, ordersNeedingRefund: 1, pendingReturns: 1, lowStockCount: 2, outOfStockCount: 1, openPurchaseOrders: 2, transfersAwaitingReceipt: 1, openTransfers: 1 },
           definitions: { grossSales: 'Sum of paid totals', netSales: 'Gross minus refunds', paidOrders: 'Paid checkouts', averageOrderValue: 'Gross / paid orders', comparisonPeriod: 'Prior period' },
           locationSummary: [{ _id: 'loc-1', code: 'LOC-AGR-WH', name: 'Agra Warehouse', type: 'warehouse', stock: { onHandTotal: 50, reservedTotal: 5, availableTotal: 45, outOfStockCount: 1 } }],
@@ -284,6 +295,8 @@ describe('Owner Operations Dashboard Panels', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(/Live operational analytics failed to load/i);
     expect(screen.getByText(/Network timeout/i)).toBeInTheDocument();
+    // Period-filtered Total Orders conversion rate uses kpis (4 / 10 = 40%) rather than all-time metrics (100%)
+    expect(screen.getByText('40%')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Metric definitions/i }));
     expect(screen.getByText('Gross minus refunds')).toBeInTheDocument();

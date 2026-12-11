@@ -68,24 +68,32 @@ export class LocationInventoryService {
    * a balance in the default Agra warehouse into LocationInventory and records an
    * opening_backfill movement once. Never overwrites existing location balances.
    */
-  async backfillDefaultWarehouseInventory(): Promise<{
+  async backfillDefaultWarehouseInventory(onlySkus?: string[]): Promise<{
     location: ILocation;
     totalGlobalSkus: number;
     backfilled: number;
     alreadyMapped: number;
   }> {
     const wh = await this.ensureDefaultWarehouse();
-    const globalRecords = await Inventory.find().lean();
+    const filter: Record<string, unknown> = {};
+    if (Array.isArray(onlySkus)) {
+      const normalized = [...new Set(onlySkus.map((s) => s.trim().toUpperCase()).filter(Boolean))];
+      if (normalized.length === 0) {
+        return { location: wh, totalGlobalSkus: 0, backfilled: 0, alreadyMapped: 0 };
+      }
+      filter.variantSku = { $in: normalized };
+    }
+
+    const [globalRecords, existingSkus] = await Promise.all([
+      Inventory.find(filter).lean(),
+      LocationInventory.distinct('variantSku', { location: wh._id, ...filter }),
+    ]);
+    const existingSet = new Set(existingSkus);
     let backfilled = 0;
     let alreadyMapped = 0;
 
     for (const inv of globalRecords) {
-      const existing = await LocationInventory.findOne({
-        location: wh._id,
-        variantSku: inv.variantSku,
-      }).lean();
-
-      if (existing) {
+      if (existingSet.has(inv.variantSku)) {
         alreadyMapped += 1;
         continue;
       }
@@ -680,7 +688,16 @@ export class LocationInventoryService {
     page?: unknown;
     limit?: unknown;
   }) {
-    await this.backfillDefaultWarehouseInventory();
+    const wh = await this.ensureDefaultWarehouse();
+    const [globalSkus, mappedSkus] = await Promise.all([
+      Inventory.distinct('variantSku'),
+      LocationInventory.distinct('variantSku', { location: wh._id }),
+    ]);
+    const mappedSet = new Set(mappedSkus);
+    const missingSkus = globalSkus.filter((s) => !mappedSet.has(s));
+    if (missingSkus.length > 0) {
+      await this.backfillDefaultWarehouseInventory(missingSkus);
+    }
 
     const filter: Record<string, unknown> = {};
     if (typeof query.locationId === 'string' && query.locationId.trim() && query.locationId !== 'all') {

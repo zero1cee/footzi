@@ -349,7 +349,7 @@ export const updateInventoryStockAdmin = async (req: AuthRequest, res: Response)
       typeof reason === 'string' ? reason : undefined
     );
     // Anyone waiting on this size hears about it straight away rather than at the next sweep
-    if (updated && Number(availableStock) > 0) void stockAlertService.sweep().catch(() => {});
+    if (updated && Number(availableStock) > 0) void stockAlertService.sweep([updated.variantSku]).catch(() => {});
     if (!updated) {
       res.status(404).json({ error: `Variant with SKU ${sku} not found` });
       return;

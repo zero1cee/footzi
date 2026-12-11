@@ -548,7 +548,8 @@ export class PurchaseOrderService {
       }
 
       if (incomingTotalGood > 0 && targetLoc.fulfillsOnlineOrders) {
-        void stockAlertService.sweep().catch(() => {});
+        const restockedSkus = receiptLines.filter((rl) => rl.receivedQty > 0).map((rl) => rl.sku);
+        void stockAlertService.sweep(restockedSkus).catch(() => {});
       }
 
       await locationInventoryService.writeAuditLog({

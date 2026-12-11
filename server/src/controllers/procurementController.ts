@@ -102,7 +102,7 @@ export const adjustInventoryAtLocationAdmin = async (req: AuthRequest, res: Resp
     });
 
     if (outcome.inventory && outcome.inventory.availableStock > 0) {
-      void stockAlertService.sweep().catch(() => {});
+      void stockAlertService.sweep([outcome.inventory.variantSku]).catch(() => {});
     }
 
     res.status(200).json({

@@ -175,10 +175,10 @@ export const OverviewAnalyticsGrid: React.FC<Props> = ({
 
   const [activeSegment, setActiveSegment] = useState<string | null>(null);
 
+  const displayOrdersCount = kpis ? kpis.ordersCount : (metrics.totalOrdersCount || 0);
+  const displayPaidOrders = kpis ? kpis.paidOrders : (metrics.totalPaidOrders || 0);
   const conversionRate =
-    metrics.totalOrdersCount > 0
-      ? Math.round(((metrics.totalPaidOrders || 0) / metrics.totalOrdersCount) * 100)
-      : 0;
+    displayOrdersCount > 0 ? Math.round((displayPaidOrders / displayOrdersCount) * 100) : 0;
 
   const attentionItems = useMemo(() => {
     const items: {

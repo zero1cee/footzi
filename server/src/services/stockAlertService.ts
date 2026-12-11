@@ -54,8 +54,18 @@ export class StockAlertService {
    * Emails everyone waiting on a size that is back in stock. Each request is claimed with one conditional
    * update before its email is sent, so two overlapping runs (or a restart mid-run) can never email anyone twice.
    */
-  async sweep(): Promise<number> {
-    const waiting = await StockAlert.distinct('sku', { notifiedAt: { $exists: false } });
+  async sweep(targetSkus?: string[]): Promise<number> {
+    const cleanSkus = Array.isArray(targetSkus)
+      ? [...new Set(targetSkus.map((s) => s.trim().toUpperCase()).filter(Boolean))]
+      : undefined;
+    if (cleanSkus && cleanSkus.length === 0) return 0;
+
+    const alertQuery: Record<string, unknown> = { notifiedAt: { $exists: false } };
+    if (cleanSkus) {
+      alertQuery.sku = { $in: cleanSkus };
+    }
+
+    const waiting = await StockAlert.distinct('sku', alertQuery);
     if (waiting.length === 0) return 0;
 
     const back = await Inventory.find({ variantSku: { $in: waiting }, availableStock: { $gt: 0 } }).select('variantSku').lean();
