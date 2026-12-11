@@ -7,6 +7,7 @@ import { toast } from '@/store/useToastStore';
 import { SUPPORT_EMAIL } from '@/lib/utils';
 import { inquiryService } from '@/services/inquiryService';
 import { BrandMark } from '@/components/common/BrandMark';
+import { isAdminRole } from '@/utils/rbac';
 
 export const Footer: React.FC = () => {
   const { returnWindowDays, announcement, storefrontTheme, billing } = useSettingsStore((s) => s.settings);
@@ -207,7 +208,7 @@ export const Footer: React.FC = () => {
                   Contact & Grievance Desk
                 </Link>
               </li>
-              {(user?.role === 'admin' || user?.role === 'demo_admin') && (
+              {isAdminRole(user?.role) && (
                 <li>
                   <Link
                     to="/admin"

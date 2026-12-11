@@ -10,7 +10,8 @@ export type AuditEntityType =
   | 'return'
   | 'product'
   | 'settings'
-  | 'coupon';
+  | 'coupon'
+  | 'team';
 
 export interface IAuditLog extends Document {
   action: string;
@@ -44,6 +45,7 @@ const AuditLogSchema = new Schema<IAuditLog>(
         'product',
         'settings',
         'coupon',
+        'team',
       ],
     },
     entityId: { type: String, required: true, trim: true },

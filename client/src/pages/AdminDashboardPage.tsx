@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Shield,
   ShieldAlert,
   ShoppingBag,
   Tag,
@@ -41,10 +42,12 @@ import { ProductsPanel } from '@/components/admin/ProductsPanel';
 import { ReturnsPanel } from '@/components/admin/ReturnsPanel';
 import { SupplierFulfillmentPanel } from '@/components/admin/SupplierFulfillmentPanel';
 import { AuditLogPanel } from '@/components/admin/AuditLogPanel';
+import { TeamPanel } from '@/components/admin/TeamPanel';
 import { AdminTab } from '@/components/admin/adminUtils';
 import { BrandMark } from '@/components/common/BrandMark';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { queryClient } from '@/lib/queryClient';
+import { Permission, getRoleLabel, hasPermission } from '@/utils/rbac';
 
 const VALID_TABS: ReadonlySet<AdminTab> = new Set([
   'overview',
@@ -60,6 +63,7 @@ const VALID_TABS: ReadonlySet<AdminTab> = new Set([
   'sales',
   'coupons',
   'audit',
+  'team',
   'settings',
 ]);
 
@@ -77,7 +81,26 @@ const TAB_TITLES: Record<AdminTab, string> = {
   sales: 'Sales & Reports',
   coupons: 'Coupons & Promotions',
   audit: 'Operational Audit Log',
+  team: 'Team & Access Roles',
   settings: 'Settings & Access',
+};
+
+const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
+  overview: 'analytics:read',
+  orders: 'orders:read',
+  returns: 'fulfillment:read',
+  inventory: 'inventory:read',
+  purchase_orders: 'purchase_orders:read',
+  locations: 'transfers:read',
+  suppliers: 'suppliers:read',
+  suppliers_dropship: 'fulfillment:read',
+  products: 'catalog:read',
+  customers: 'customers:read',
+  sales: 'reports:read',
+  coupons: 'coupons:read',
+  audit: 'audit:read',
+  team: 'team:read',
+  settings: 'settings:read',
 };
 
 const EMPTY_ANALYTICS = {
@@ -106,8 +129,10 @@ export const AdminDashboardPage: React.FC = () => {
   useDocumentMeta({ title: `${TAB_TITLES[activeTab]} — Footzi Admin`, noindex: true });
 
   const { token, user } = useAuthStore();
-  const isReadOnly = user?.role === 'demo_admin';
+  const userRole = user?.role;
+  const isReadOnly = userRole === 'demo_admin';
   const activeToken = token || '';
+  const canAccessActiveTab = hasPermission(userRole, TAB_PERMISSIONS[activeTab]);
 
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [isCreatingProduct, setIsCreatingProduct] = useState(false);
@@ -158,10 +183,11 @@ export const AdminDashboardPage: React.FC = () => {
                 days: filter.presetDays === 'custom' ? 30 : filter.presetDays,
               })
             : adminService.getAnalytics(activeToken);
-      const salesReq =
-        filter.presetDays === 'custom' && filter.from && filter.to
+      const salesReq = hasPermission(userRole, 'reports:read')
+        ? filter.presetDays === 'custom' && filter.from && filter.to
           ? adminService.getSalesReport({ from: filter.from, to: filter.to }, activeToken)
-          : adminService.getSalesReport(periodDays, activeToken);
+          : adminService.getSalesReport(periodDays, activeToken)
+        : Promise.resolve(null);
 
       const [analyticsRes, salesRes] = await Promise.allSettled([analyticsReq, salesReq]);
       if (analyticsRes.status === 'fulfilled' && analyticsRes.value) {
@@ -179,7 +205,7 @@ export const AdminDashboardPage: React.FC = () => {
         setSalesSeries(salesRes.value.series);
       }
     },
-    [activeToken, overviewFilter, salesPeriod]
+    [activeToken, overviewFilter, salesPeriod, userRole]
   );
 
   const fetchAdminData = useCallback(
@@ -187,10 +213,10 @@ export const AdminDashboardPage: React.FC = () => {
       setIsLoading(true);
       try {
         const [supRes, invRes, retRes, catRes] = await Promise.allSettled([
-          adminService.getSupplierOrders(activeToken),
-          adminService.getInventory(activeToken),
-          adminService.getReturns(activeToken),
-          adminService.getAllProducts(activeToken),
+          hasPermission(userRole, 'fulfillment:read') ? adminService.getSupplierOrders(activeToken) : Promise.resolve(null),
+          hasPermission(userRole, 'inventory:read') ? adminService.getInventory(activeToken) : Promise.resolve(null),
+          hasPermission(userRole, 'fulfillment:read') ? adminService.getReturns(activeToken) : Promise.resolve(null),
+          hasPermission(userRole, 'catalog:read') ? adminService.getAllProducts(activeToken) : Promise.resolve(null),
           fetchOverviewData(filter, periodDays),
         ]);
 
@@ -210,7 +236,7 @@ export const AdminDashboardPage: React.FC = () => {
         setIsLoading(false);
       }
     },
-    [activeToken, fetchOverviewData, overviewFilter, salesPeriod]
+    [activeToken, fetchOverviewData, overviewFilter, salesPeriod, userRole]
   );
 
   useEffect(() => {
@@ -242,7 +268,7 @@ export const AdminDashboardPage: React.FC = () => {
     (analytics.metrics?.pendingReturnsCount || 0) +
     (queues.ordersNeedingRefund || 0);
 
-  const navGroups: {
+  const rawNavGroups: {
     group: string;
     items: {
       id: AdminTab;
@@ -287,10 +313,18 @@ export const AdminDashboardPage: React.FC = () => {
       group: 'Governance',
       items: [
         { id: 'audit', label: 'Audit Log', icon: FileClock },
+        { id: 'team', label: 'Team & Roles', icon: Shield },
         { id: 'settings', label: 'Settings', icon: Settings },
       ],
     },
   ];
+
+  const navGroups = rawNavGroups
+    .map((grp) => ({
+      ...grp,
+      items: grp.items.filter((item) => hasPermission(userRole, TAB_PERMISSIONS[item.id])),
+    }))
+    .filter((grp) => grp.items.length > 0);
 
   const handleHeaderSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -381,7 +415,7 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#111311] truncate">{user?.name || 'Admin'}</p>
-                <p className="text-[10px] text-[#6E736D] truncate">{user?.role || 'admin'}</p>
+                <p className="text-[10px] text-[#6E736D] truncate">{getRoleLabel(userRole)}</p>
               </div>
             </div>
             <Link
@@ -417,26 +451,28 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2.5 flex-wrap">
-              <form
-                onSubmit={handleHeaderSearch}
-                className="flex items-center bg-white rounded-full pl-4 pr-1.5 py-1.5 shadow-[0_2px_14px_rgba(0,0,0,0.03)] border border-[#E5E8E3]/70 flex-1 sm:flex-initial min-w-0 w-full sm:w-72"
-              >
-                <input
-                  type="search"
-                  value={headerSearch}
-                  onChange={(e) => setHeaderSearch(e.target.value)}
-                  placeholder="Search orders, #FZ, customer..."
-                  aria-label="Quick search orders"
-                  className="bg-transparent text-xs text-[#181A18] placeholder:text-[#888D87] focus:outline-none flex-1 min-w-0 pr-2"
-                />
-                <button
-                  type="submit"
-                  aria-label="Run order search"
-                  className="w-8 h-8 rounded-full bg-[#111311] text-white flex items-center justify-center hover:bg-[#2A2D2A] transition-colors shrink-0"
+              {hasPermission(userRole, 'orders:read') && (
+                <form
+                  onSubmit={handleHeaderSearch}
+                  className="flex items-center bg-white rounded-full pl-4 pr-1.5 py-1.5 shadow-[0_2px_14px_rgba(0,0,0,0.03)] border border-[#E5E8E3]/70 flex-1 sm:flex-initial min-w-0 w-full sm:w-72"
                 >
-                  <Search className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </form>
+                  <input
+                    type="search"
+                    value={headerSearch}
+                    onChange={(e) => setHeaderSearch(e.target.value)}
+                    placeholder="Search orders, #FZ, customer..."
+                    aria-label="Quick search orders"
+                    className="bg-transparent text-xs text-[#181A18] placeholder:text-[#888D87] focus:outline-none flex-1 min-w-0 pr-2"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Run order search"
+                    className="w-8 h-8 rounded-full bg-[#111311] text-white flex items-center justify-center hover:bg-[#2A2D2A] transition-colors shrink-0"
+                  >
+                    <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </form>
+              )}
 
               <button
                 type="button"
@@ -468,32 +504,36 @@ export const AdminDashboardPage: React.FC = () => {
                 {showAlertsMenu && (
                   <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl border border-[#E5E8E3] shadow-lg p-3 z-30 text-xs space-y-2">
                     <p className="font-semibold text-[#181A18]">Attention Queue</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAlertsMenu(false);
-                        setActiveTab('returns');
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F3F5F2] flex justify-between"
-                    >
-                      <span>Pending Returns</span>
-                      <span className="font-semibold text-[#D94B3D]">{analytics.metrics?.pendingReturnsCount || 0}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAlertsMenu(false);
-                        setInventoryPrefill({ stockState: 'low_stock' });
-                        setActiveTab('inventory');
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F3F5F2] flex justify-between"
-                    >
-                      <span>Low Stock Variants</span>
-                      <span className="font-semibold text-[#8E6F3E]">
-                        {analytics.metrics?.lowStockCount || analytics.lowStockVariants?.length || 0}
-                      </span>
-                    </button>
-                    {(queues.openPurchaseOrders || 0) > 0 && (
+                    {hasPermission(userRole, 'fulfillment:read') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAlertsMenu(false);
+                          setActiveTab('returns');
+                        }}
+                        className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F3F5F2] flex justify-between"
+                      >
+                        <span>Pending Returns</span>
+                        <span className="font-semibold text-[#D94B3D]">{analytics.metrics?.pendingReturnsCount || 0}</span>
+                      </button>
+                    )}
+                    {hasPermission(userRole, 'inventory:read') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAlertsMenu(false);
+                          setInventoryPrefill({ stockState: 'low_stock' });
+                          setActiveTab('inventory');
+                        }}
+                        className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F3F5F2] flex justify-between"
+                      >
+                        <span>Low Stock Variants</span>
+                        <span className="font-semibold text-[#8E6F3E]">
+                          {analytics.metrics?.lowStockCount || analytics.lowStockVariants?.length || 0}
+                        </span>
+                      </button>
+                    )}
+                    {hasPermission(userRole, 'purchase_orders:read') && (queues.openPurchaseOrders || 0) > 0 && (
                       <button
                         type="button"
                         onClick={() => {
@@ -537,124 +577,182 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {activeTab === 'overview' && (
-            <OverviewAnalyticsGrid
-              analytics={analytics}
-              productsList={productsList}
-              returnsList={returnsList}
-              salesSeries={salesSeries}
-              salesPeriod={salesPeriod}
-              onChangeSalesPeriod={handleChangeSalesPeriod}
-              onNavigate={setActiveTab}
-              analyticsError={analyticsError}
-              onRetryAnalytics={() => void fetchAdminData()}
-              overviewFilter={overviewFilter}
-              onChangeOverviewFilter={handleChangeOverviewFilter}
-              onOpenOrderSearch={(ordNum) => {
-                setOrdersSearch(ordNum);
-                setActiveTab('orders');
-              }}
-              onOpenInventoryFilter={(opts) => {
-                setInventoryPrefill(opts);
-                setActiveTab('inventory');
-              }}
-            />
-          )}
+          {!canAccessActiveTab ? (
+            <div
+              role="alert"
+              className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-3"
+            >
+              <div className="flex items-center gap-2.5 text-[#8E6F3E]">
+                <ShieldAlert className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <h2 className="text-base font-semibold text-[#111311]">
+                  Access restricted for {getRoleLabel(userRole)}
+                </h2>
+              </div>
+              <p className="text-xs text-[#454A44] leading-relaxed">
+                Your staff role does not include permission to open <strong>{TAB_TITLES[activeTab]}</strong>. Contact an Owner / Super Admin in Team &amp; Roles if your responsibilities have expanded.
+              </p>
+              <Button size="sm" variant="primary" onClick={() => setActiveTab('overview')}>
+                Return to Overview
+              </Button>
+            </div>
+          ) : (
+            <>
+              {activeTab === 'overview' && (
+                <OverviewAnalyticsGrid
+                  analytics={analytics}
+                  productsList={productsList}
+                  returnsList={returnsList}
+                  salesSeries={salesSeries}
+                  salesPeriod={salesPeriod}
+                  onChangeSalesPeriod={handleChangeSalesPeriod}
+                  onNavigate={setActiveTab}
+                  analyticsError={analyticsError}
+                  onRetryAnalytics={() => void fetchAdminData()}
+                  overviewFilter={overviewFilter}
+                  onChangeOverviewFilter={handleChangeOverviewFilter}
+                  onOpenOrderSearch={(ordNum) => {
+                    setOrdersSearch(ordNum);
+                    setActiveTab('orders');
+                  }}
+                  onOpenInventoryFilter={(opts) => {
+                    setInventoryPrefill(opts);
+                    setActiveTab('inventory');
+                  }}
+                />
+              )}
 
-          {activeTab === 'orders' && (
-            <OrdersPanel
-              token={activeToken}
-              isReadOnly={isReadOnly}
-              onMessage={flash}
-              initialSearch={ordersSearch}
-              locations={analytics.locationSummary}
-            />
-          )}
+              {activeTab === 'orders' && (
+                <OrdersPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'orders:manage')}
+                  canDelete={!isReadOnly && hasPermission(userRole, 'orders:delete')}
+                  onMessage={flash}
+                  initialSearch={ordersSearch}
+                  locations={analytics.locationSummary}
+                />
+              )}
 
-          {activeTab === 'returns' && (
-            <ReturnsPanel
-              token={activeToken}
-              isReadOnly={isReadOnly}
-              returnsList={returnsList}
-              setReturnsList={setReturnsList}
-              onRefreshAll={() => fetchAdminData()}
-              onMessage={flash}
-            />
-          )}
+              {activeTab === 'returns' && (
+                <ReturnsPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'fulfillment:write')}
+                  returnsList={returnsList}
+                  setReturnsList={setReturnsList}
+                  onRefreshAll={() => fetchAdminData()}
+                  onMessage={flash}
+                />
+              )}
 
-          {activeTab === 'inventory' && (
-            <InventoryPanel
-              token={activeToken}
-              isReadOnly={isReadOnly}
-              onMessage={flash}
-              initialLocationId={inventoryPrefill.locationId}
-              initialStockState={inventoryPrefill.stockState}
-              onCreatePurchaseOrder={(sku, locationId) => {
-                setPoPrefill({ sku, locationId });
-                setActiveTab('purchase_orders');
-              }}
-            />
-          )}
+              {activeTab === 'inventory' && (
+                <InventoryPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'inventory:write')}
+                  onMessage={flash}
+                  initialLocationId={inventoryPrefill.locationId}
+                  initialStockState={inventoryPrefill.stockState}
+                  onCreatePurchaseOrder={
+                    !isReadOnly && hasPermission(userRole, 'purchase_orders:write')
+                      ? (sku, locationId) => {
+                          setPoPrefill({ sku, locationId });
+                          setActiveTab('purchase_orders');
+                        }
+                      : undefined
+                  }
+                />
+              )}
 
-          {activeTab === 'purchase_orders' && (
-            <PurchaseOrdersPanel
-              token={activeToken}
-              isReadOnly={isReadOnly}
-              onMessage={flash}
-              prefillSku={poPrefill.sku}
-              prefillLocationId={poPrefill.locationId}
-              onClearPrefill={() => setPoPrefill({})}
-            />
-          )}
+              {activeTab === 'purchase_orders' && (
+                <PurchaseOrdersPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'purchase_orders:write')}
+                  onMessage={flash}
+                  prefillSku={poPrefill.sku}
+                  prefillLocationId={poPrefill.locationId}
+                  onClearPrefill={() => setPoPrefill({})}
+                />
+              )}
 
-          {activeTab === 'locations' && (
-            <LocationsTransfersPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} />
-          )}
+              {activeTab === 'locations' && (
+                <LocationsTransfersPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'transfers:write')}
+                  canManageLocations={!isReadOnly && hasPermission(userRole, 'locations:write')}
+                  onMessage={flash}
+                />
+              )}
 
-          {activeTab === 'suppliers' && (
-            <SuppliersPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} />
-          )}
+              {activeTab === 'suppliers' && (
+                <SuppliersPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'suppliers:write')}
+                  onMessage={flash}
+                />
+              )}
 
-          {activeTab === 'suppliers_dropship' && (
-            <SupplierFulfillmentPanel
-              token={activeToken}
-              isReadOnly={isReadOnly}
-              supplierOrders={supplierOrders}
-              setSupplierOrders={setSupplierOrders}
-              onRefreshAll={() => fetchAdminData()}
-              onOpenPurchaseOrders={() => setActiveTab('purchase_orders')}
-              onMessage={flash}
-            />
-          )}
+              {activeTab === 'suppliers_dropship' && (
+                <SupplierFulfillmentPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'fulfillment:write')}
+                  supplierOrders={supplierOrders}
+                  setSupplierOrders={setSupplierOrders}
+                  onRefreshAll={() => fetchAdminData()}
+                  onOpenPurchaseOrders={() => setActiveTab('purchase_orders')}
+                  onMessage={flash}
+                />
+              )}
 
-          {activeTab === 'products' && (
-            <ProductsPanel
-              token={activeToken}
-              isReadOnly={isReadOnly}
-              productsList={productsList}
-              setProductsList={setProductsList}
-              setInventoryList={setInventoryList}
-              onEditProduct={setEditingProduct}
-              onCreateProduct={() => setIsCreatingProduct(true)}
-              onRefreshAll={() => fetchAdminData()}
-              onMessage={flash}
-            />
-          )}
+              {activeTab === 'products' && (
+                <ProductsPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'catalog:write')}
+                  productsList={productsList}
+                  setProductsList={setProductsList}
+                  setInventoryList={setInventoryList}
+                  onEditProduct={setEditingProduct}
+                  onCreateProduct={() => setIsCreatingProduct(true)}
+                  onRefreshAll={() => fetchAdminData()}
+                  onMessage={flash}
+                />
+              )}
 
-          {activeTab === 'customers' && (
-            <CustomersPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} />
-          )}
+              {activeTab === 'customers' && (
+                <CustomersPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'customers:export')}
+                  onMessage={flash}
+                />
+              )}
 
-          {activeTab === 'sales' && <SalesPanel token={activeToken} />}
+              {activeTab === 'sales' && <SalesPanel token={activeToken} />}
 
-          {activeTab === 'coupons' && (
-            <CouponsPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} />
-          )}
+              {activeTab === 'coupons' && (
+                <CouponsPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'coupons:write')}
+                  onMessage={flash}
+                />
+              )}
 
-          {activeTab === 'audit' && <AuditLogPanel token={activeToken} />}
+              {activeTab === 'audit' && <AuditLogPanel token={activeToken} />}
 
-          {activeTab === 'settings' && (
-            <SettingsPanel token={activeToken} isReadOnly={isReadOnly} onMessage={flash} />
+              {activeTab === 'team' && (
+                <TeamPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'team:write')}
+                  currentUserId={user?._id}
+                  currentUserEmail={user?.email}
+                  onMessage={flash}
+                />
+              )}
+
+              {activeTab === 'settings' && (
+                <SettingsPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'settings:write')}
+                  onMessage={flash}
+                />
+              )}
+            </>
           )}
         </div>
       </div>

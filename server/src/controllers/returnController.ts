@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth.js';
 import { z } from 'zod';
 import { returnService, RETURN_REASONS } from '../services/returnService.js';
-import { isAdminRole, forViewer } from '../middleware/auth.js';
+import { hasPermission, forViewer } from '../middleware/auth.js';
 
 const SHOE_SIZES = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'] as const;
 
@@ -77,9 +77,9 @@ export const getReturnById = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    // Must be owner or admin
+    // Must be owner or permitted admin/staff
     if (
-      !isAdminRole(req.user!.role) &&
+      !hasPermission(req.user!.role, 'fulfillment:read') &&
       request.user._id.toString() !== req.user!._id.toString()
     ) {
       res.status(403).json({ error: 'Access denied to this return record' });

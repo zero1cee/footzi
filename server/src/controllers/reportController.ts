@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { AuthRequest } from '../middleware/auth.js';
+import { AuthRequest, hasPermission } from '../middleware/auth.js';
 import { reportService, toCsv } from '../services/reportService.js';
 
 export const getSalesReport = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -27,10 +27,14 @@ export const getCustomerDetail = async (req: AuthRequest, res: Response): Promis
   }
 };
 
-/** Real customer details in a file the demo admin could keep: refused outright for that account. */
-const refuseDemo = (req: AuthRequest, res: Response): boolean => {
+/** Real customer details in a file only full admins may export (blocked for demo_admin and scoped staff). */
+const refuseExport = (req: AuthRequest, res: Response): boolean => {
   if (req.user?.role === 'demo_admin') {
     res.status(403).json({ error: 'Exports are disabled in the read-only demo.' });
+    return true;
+  }
+  if (!hasPermission(req.user?.role, 'customers:export')) {
+    res.status(403).json({ error: 'Insufficient permissions to export customer data.' });
     return true;
   }
   return false;
@@ -45,7 +49,7 @@ const sendCsv = (res: Response, filename: string, body: string) => {
 };
 
 export const exportOrdersCsv = async (req: AuthRequest, res: Response): Promise<void> => {
-  if (refuseDemo(req, res)) return;
+  if (refuseExport(req, res)) return;
   try {
     const orders = await reportService.orderRows(req.query.from, req.query.to);
     const header = ['Order', 'Placed', 'Customer', 'Email', 'Phone', 'Guest', 'Order status', 'Payment', 'Items', 'Subtotal', 'Discount', 'Coupon', 'Shipping', 'Total', 'Refunded', 'City', 'State', 'Pincode', 'Tracking'];
@@ -77,7 +81,7 @@ export const exportOrdersCsv = async (req: AuthRequest, res: Response): Promise<
 };
 
 export const exportCustomersCsv = async (req: AuthRequest, res: Response): Promise<void> => {
-  if (refuseDemo(req, res)) return;
+  if (refuseExport(req, res)) return;
   try {
     const customers = await reportService.allCustomers();
     const header = ['Name', 'Email', 'Phone', 'Has account', 'Orders', 'Total spent', 'First order', 'Last order'];

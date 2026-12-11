@@ -3,6 +3,9 @@ import jwt from 'jsonwebtoken';
 import { User, IUser } from '../models/User.js';
 import { getJwtSecret } from '../config/env.js';
 import { isSharedDemoAccount } from '../config/demo.js';
+import { hasPermission, isAdminRole, Permission } from '../config/rbac.js';
+
+export { isAdminRole, hasPermission };
 
 // Extend Express Request interface to include authenticated user
 export interface AuthRequest extends Request {
@@ -81,9 +84,7 @@ export const optionalAuthenticate = async (req: AuthRequest, _res: Response, nex
   next();
 };
 
-/** True for accounts that may open the operations desk (full admin or the read-only demo admin). */
-export const isAdminRole = (role?: string): boolean => role === 'admin' || role === 'demo_admin';
-
+/** Enforces fine-grained RBAC capability checks on top of admin/staff authentication. */
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 // Contact details of real customers and sensitive supplier contacts are blanked for the public demo admin
@@ -162,3 +163,24 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
 
   next();
 };
+
+/** Enforces fine-grained RBAC capability checks on top of admin/staff authentication. */
+export const requirePermission =
+  (...permissions: Permission[]) =>
+  (req: AuthRequest, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required' });
+      return;
+    }
+
+    const missing = permissions.filter((perm) => !hasPermission(req.user!.role, perm));
+    if (missing.length > 0) {
+      res.status(403).json({
+        error: `Insufficient permissions: requires ${missing.join(', ')}.`,
+        message: 'Your staff role is not permitted to perform this operation.',
+      });
+      return;
+    }
+
+    next();
+  };

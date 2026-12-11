@@ -12,6 +12,7 @@ export type AdminTab =
   | 'sales'
   | 'coupons'
   | 'audit'
+  | 'team'
   | 'settings';
 
 export const BUSINESS_TIMEZONE = 'Asia/Kolkata';

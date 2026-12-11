@@ -16,12 +16,21 @@ const needsRefund = (o: any) => o.orderStatus === 'cancelled' && o.paymentStatus
 interface Props {
   token: string;
   isReadOnly: boolean;
+  canDelete?: boolean;
   onMessage: (message: string) => void;
   initialSearch?: string;
   locations?: { _id?: string; code: string; name: string }[];
 }
 
-export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, initialSearch = '', locations }) => {
+export const OrdersPanel: React.FC<Props> = ({
+  token,
+  isReadOnly,
+  canDelete,
+  onMessage,
+  initialSearch = '',
+  locations,
+}) => {
+  const allowDelete = canDelete ?? !isReadOnly;
   const [status, setStatus] = useState('all');
   const [locationCode, setLocationCode] = useState('all');
   const [search, setSearch] = useState(initialSearch);
@@ -129,6 +138,7 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
   };
 
   const removeOrder = async (order: any) => {
+    if (!allowDelete) return;
     setDeletingId(order._id);
     try {
       const res = await adminService.deleteOrder(order._id, token);
@@ -258,9 +268,9 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(order._id)}
-                      disabled={isReadOnly}
+                      disabled={isReadOnly || !allowDelete}
                       className="p-1.5 hover:bg-red-50 text-charcoal-400 hover:text-red-700 rounded-xs transition-colors disabled:opacity-40"
-                      title="Delete order"
+                      title={allowDelete ? 'Delete order' : 'Owner role required to delete orders'}
                       aria-label="Delete order"
                     >
                       <Trash2 className="w-4 h-4" />

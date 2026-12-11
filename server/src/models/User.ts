@@ -2,6 +2,8 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/env.js';
+import type { UserRole } from '../config/rbac.js';
+export type { UserRole };
 
 export interface IUserAddress {
   _id?: mongoose.Types.ObjectId;
@@ -22,7 +24,7 @@ export interface IUser extends Document {
   passwordHash?: string;
   googleId?: string;
   authProvider?: 'local' | 'google';
-  role: 'customer' | 'admin' | 'demo_admin';
+  role: UserRole;
   phone?: string;
   addresses: IUserAddress[];
   wishlist: mongoose.Types.ObjectId[];
@@ -88,8 +90,17 @@ const UserSchema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ['customer', 'admin', 'demo_admin'],
+      enum: [
+        'customer',
+        'admin',
+        'demo_admin',
+        'inventory_operator',
+        'procurement_manager',
+        'fulfillment_operator',
+        'reports_viewer',
+      ],
       default: 'customer',
+      index: true,
     },
     phone: {
       type: String,

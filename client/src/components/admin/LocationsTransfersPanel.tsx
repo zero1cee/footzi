@@ -28,6 +28,7 @@ import {
 interface Props {
   token: string;
   isReadOnly: boolean;
+  canManageLocations?: boolean;
   onMessage: (message: string) => void;
 }
 
@@ -58,7 +59,13 @@ const emptyLocationForm = {
   notes: '',
 };
 
-export const LocationsTransfersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }) => {
+export const LocationsTransfersPanel: React.FC<Props> = ({
+  token,
+  isReadOnly,
+  canManageLocations,
+  onMessage,
+}) => {
+  const allowLocationWrites = canManageLocations ?? !isReadOnly;
   const [subTab, setSubTab] = useState<'transfers' | 'locations'>('transfers');
 
   // Locations state
@@ -514,27 +521,31 @@ export const LocationsTransfersPanel: React.FC<Props> = ({ token, isReadOnly, on
           </button>
         </div>
 
-        {!isReadOnly && (
+        {(allowLocationWrites || !isReadOnly) && (
           <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={openNewLocationModal}
-              className="rounded-xl bg-white"
-            >
-              <MapPin className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
-              Add Location
-            </Button>
-            <Button
-              size="sm"
-              disabled={activeLocations.length < 2}
-              onClick={openCreateTransfer}
-              title={activeLocations.length < 2 ? 'Add a second active warehouse or outlet to transfer stock' : undefined}
-              className="rounded-xl bg-[#111311] text-white hover:bg-[#232723]"
-            >
-              <Plus className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
-              New Transfer
-            </Button>
+            {allowLocationWrites && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={openNewLocationModal}
+                className="rounded-xl bg-white"
+              >
+                <MapPin className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
+                Add Location
+              </Button>
+            )}
+            {!isReadOnly && (
+              <Button
+                size="sm"
+                disabled={activeLocations.length < 2}
+                onClick={openCreateTransfer}
+                title={activeLocations.length < 2 ? 'Add a second active warehouse or outlet to transfer stock' : undefined}
+                className="rounded-xl bg-[#111311] text-white hover:bg-[#232723]"
+              >
+                <Plus className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
+                New Transfer
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -717,7 +728,7 @@ export const LocationsTransfersPanel: React.FC<Props> = ({ token, isReadOnly, on
                     </p>
                     {loc.notes && <p className="text-[11px] text-[#6B726B]">{loc.notes}</p>}
                   </div>
-                  {!isReadOnly && (
+                  {allowLocationWrites && (
                     <div className="flex justify-end pt-2 border-t border-[#E5E8E3]">
                       <Button size="sm" variant="outline" onClick={() => openEditLocationModal(loc)}>
                         Edit Location

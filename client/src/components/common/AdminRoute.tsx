@@ -3,6 +3,7 @@ import { Navigate, useLocation, Link } from 'react-router-dom';
 import { ShieldAlert, ArrowLeft, Sparkles } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Button } from '@/components/ui/Button';
+import { isAdminRole } from '@/utils/rbac';
 
 interface AdminRouteProps {
   children: React.ReactNode;
@@ -16,7 +17,7 @@ export const AdminRoute: React.FC<AdminRouteProps> = ({ children }) => {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (user?.role !== 'admin' && user?.role !== 'demo_admin') {
+  if (!isAdminRole(user?.role)) {
     return (
       <div className="py-20 md:py-32 bg-ivory-100 min-h-[80vh] flex items-center justify-center px-4">
         <div className="max-w-md w-full bg-white p-8 rounded-xs border border-ivory-300 shadow-elevated text-center space-y-5">

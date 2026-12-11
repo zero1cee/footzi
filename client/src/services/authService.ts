@@ -15,7 +15,14 @@ export interface AuthUser {
   _id: string;
   name: string;
   email: string;
-  role: 'customer' | 'admin' | 'demo_admin';
+  role:
+    | 'customer'
+    | 'admin'
+    | 'demo_admin'
+    | 'inventory_operator'
+    | 'procurement_manager'
+    | 'fulfillment_operator'
+    | 'reports_viewer';
   phone?: string;
   addresses?: SavedAddress[];
 }

@@ -10,7 +10,7 @@
 ![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Razorpay-02042B?style=for-the-badge&logo=razorpay&logoColor=3395FF)
-![Vitest](https://img.shields.io/badge/Vitest-460_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-471_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
 [![CI](https://github.com/zero1cee/footzi/actions/workflows/ci.yml/badge.svg)](https://github.com/zero1cee/footzi/actions/workflows/ci.yml)
 
 <p align="center">
@@ -67,14 +67,14 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 
 **Accounts**
 - **Back-in-stock alerts**: a sold-out size offers "tell me when it's back". One email is sent, once, when the size returns (a background sweep every five minutes, plus right away when an admin adds stock). Requests are capped per address and deleted automatically after sending or after six months.
-- Registration, sign-in, **Google Sign-Up / Sign-In**, forgot and reset password (single-use emailed link), change password (signs out other devices), profile and address management, and role-based access (`customer`, `admin`, and a read-only `demo_admin` with customer contact details masked).
+- Registration, sign-in, **Google Sign-Up / Sign-In**, forgot and reset password (single-use emailed link), change password (signs out other devices), profile and address management, and scoped role-based access control (`customer`, owner `admin`, scoped staff roles `inventory_operator`, `procurement_manager`, `fulfillment_operator`, `reports_viewer`, and read-only `demo_admin` with customer/supplier contact details masked).
 
 **Operations deck (`/admin`)**
 - **Owner Overview & Operational Queues**: Date-preset and custom-range KPIs (Gross Sales, Net Sales after refunds, Paid Orders, Conversion %, AOV, comparison deltas), documentable metric definitions, operational queues (awaiting fulfillment, refund due, pending returns, low/out-of-stock SKUs, open factory POs, transfers in transit), location stock summary, top-selling variants, recent activity feed, and explicit API failure banners that never mask errors with zeros.
 - **Location-Aware Inventory, Fulfillment Routing & Immutable Ledger**: Variant-level balances per location (`LOC-AGR-WH` warehouse default + optional `warehouse`/`outlet` locations flagged `fulfillsOnlineOrders` / `isDemo`), intelligent online order allocation across active fulfilling hubs (preferring single-hub city/state matches and falling back to split fulfillment across locations with per-item allocation tracking, release, payment deduction, and cancellation/return restock at the originating hub), atomic concurrency-safe adjustments requiring a reason and idempotency key, safe CLI backfill (`backfill:locations`), and full `InventoryMovement` audit history.
 - **Bulk Factory Purchase Orders & Stock Transfers**: Supplier directory (`SUP-AGR-01` etc.), multi-SKU bulk PO drafts with supplier/line cost snapshots, internal-only submission (`draft → submitted → partially_received → received` / `cancelled`), partial & damaged goods receipt with over-receipt prevention, printable non-invoice PO sheet, and multi-location transfers (`draft → approved → dispatched → partially_received → received`) with in-transit isolation and discrepancy reconciliation.
 - **Settings & Storefront Appearance**: Free-shipping threshold, shipping fee, unpaid order hold window, return window, announcement bar, live **Cash on Delivery (COD)** toggle, statutory GST billing entity fields, email domain diagnostics (`email-status` / `email-test`), and **Storefront Appearance** switcher (*Bento Atelier*, *Dark Hero Drop*, *Classic*).
-- **Catalog, Reports, Customers & Support**: Style editor with colour-by-size matrix, server-side sales reports, customer directory & profile drilldown (orders + returns), guarded CSV exports, order search/detail/cancel/refund retry, dropship workshop pipeline, size-exchange/returns console, coupons, and audit logs.
+- **Catalog, Reports, Customers, Team RBAC & Support**: Style editor with colour-by-size matrix, server-side sales reports, customer directory & profile drilldown (orders + returns), guarded CSV exports, owner-managed **Team & Roles** access control (`inventory_operator`, `procurement_manager`, `fulfillment_operator`, `reports_viewer`) enforced both per-route via `requirePermission` and in the sidebar/tabs, order search/detail/cancel/refund retry, dropship workshop pipeline, size-exchange/returns console, coupons, and audit logs.
 
 **Quality, Performance & Technical SEO**
 - Fast first load (lazy-loaded screens, HTTP response compression, `ETag` + `Cache-Control` HTTP caching on catalog/settings endpoints, CDN WebP/AVIF resizing, CSP-safe font loading, and idle-deferred analytics), rich search & social metadata (`<head>` injection + server-rendered initial semantic HTML inside `#root`, `Organization` (with configurable `sameAs`) + `WebSite` + `Product` + `BreadcrumbList` + `CollectionPage` JSON-LD, category canonicals, `/sitemap.xml`, `/google-merchant-feed.xml`, `/robots.txt`, and multi-size favicons + `site.webmanifest`), keyboard-accessible dialogs, hardened Docker secrets validation, and CI build/test verification on every change.
@@ -314,7 +314,7 @@ Guest requests about an order (`GET /api/orders/:id`, `POST /api/orders/:id/canc
 Requests move one step at a time (`requested → approved → pickup_scheduled → inspected → replacement_dispatched` or `refund_processed`, or `rejected` along the way). Finished pairs are restocked and held replacements are released on rejection. Completing a return (`refund_processed`) refunds the customer through Razorpay before the request is closed. Each refund is tied to its return, so a retry can never pay twice, and a gateway failure leaves the request open for another attempt.
 
 ### Admin Operations
-All endpoints require `authenticate, requireAdmin` (`demo_admin` receives read-only masked customer/supplier PII on `GET` routes and `403` on writes and CSV exports):
+All endpoints require `authenticate, requireAdmin` plus fine-grained `requirePermission(...)` checks per staff role (`demo_admin` receives read-only masked customer/supplier PII on `GET` routes and `403` on writes, team endpoints, and CSV exports; scoped staff roles access only their permitted operations):
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
@@ -326,6 +326,7 @@ All endpoints require `authenticate, requireAdmin` (`demo_admin` receives read-o
 | `GET` / `PUT` | `/api/admin/settings` | Admin / Demo (`GET`) | Read or update shop settings (validated bounds, statutory GST entity, COD toggle, appearance theme) |
 | `GET` / `POST` | `/api/admin/email-status`, `/email-test` | Admin / Demo (`GET`) | Inspect email provider/domain readiness (`Brevo`/`Resend`) or send a diagnostic test email |
 | `GET` | `/api/admin/reports/sales?days=&from=&to=` | Admin / Demo | Revenue kept (payments minus refunds) per IST day, best sellers, coupon usage, and checkout funnel |
+| `GET` / `POST` / `PATCH` | `/api/admin/team`, `/team/:id/role` | Admin Only | List staff members (`GET`), create scoped staff accounts (`POST`), or update/revoke roles (`PATCH`, audit-logged; blocks shared demo edits & self-demotion) |
 | `GET` / `GET` | `/api/admin/customers`, `/customers/:email` | Admin / Demo | Paginated customer directory and individual customer profile drilldown (masked for `demo_admin`) |
 | `GET` | `/api/admin/export/orders.csv`, `/customers.csv` | Admin Only | CSV exports with formula-injection neutralization (`403` for `demo_admin`) |
 | `GET` / `POST` / `PATCH` | `/api/admin/locations`, `/locations/:id` | Admin / Demo (`GET`) | Manage stock locations (`warehouse`/`outlet`), active flags, `fulfillsOnlineOrders`, and `isDemo` tags |
@@ -396,14 +397,14 @@ Open **[http://localhost:5173](http://localhost:5173)** in your browser.
 
 ### 4. Running Automated Tests
 
-Footzi includes **460 automated unit and integration tests** ensuring test-driven reliability:
+Footzi includes **471 automated unit and integration tests** ensuring test-driven reliability:
 
 ```bash
-# Client Vitest Suite (220 tests across 26 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, owner operations dashboard, location inventory matrix, purchase orders & stock transfers, order fulfillment hub badges & filters, customer profile drilldown, admin panels, storefront themes, statutory billing/GST entity config, email domain diagnostics, page titles/canonicals/JSON-LD meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, newsletter & contact inquiries, Turnstile bot protection, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
+# Client Vitest Suite (223 tests across 27 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, owner operations dashboard, scoped staff RBAC UI & TeamPanel, location inventory matrix, purchase orders & stock transfers, order fulfillment hub badges & filters, customer profile drilldown, admin panels, storefront themes, statutory billing/GST entity config, email domain diagnostics, page titles/canonicals/JSON-LD meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, newsletter & contact inquiries, Turnstile bot protection, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
 cd client
 npm test
 
-# Server Integration Suite (240 tests across 22 suites: Auth & Google OAuth, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
+# Server Integration Suite (248 tests across 23 suites: Auth & Google OAuth, Scoped Staff RBAC & Team Management, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
 # Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers & sender domain diagnostics, Newsletter & Contact inquiries, Turnstile verification, Coupons, Product editing, Workshop pipeline, Operations procurement, location-aware inventory, multi-location online order fulfillment routing & split allocation, factory POs, stock transfers, idempotency, audit logs, IST overview KPIs, SEO, Monitoring, ETag/Cache headers, Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings & statutory GST entity, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
 # MONGODB_URI at a scratch database, because the tests create and delete orders.
 cd server

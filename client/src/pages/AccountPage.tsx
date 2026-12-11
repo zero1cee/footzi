@@ -19,6 +19,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useProducts } from '@/hooks/useProducts';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { formatINR } from '@/lib/utils';
+import { getRoleLabel, isAdminRole } from '@/utils/rbac';
 import {
   INDIAN_STATES,
   getCitiesForState,
@@ -325,7 +326,11 @@ export const AccountPage: React.FC = () => {
                   {user ? user.name : 'Footzi Patron'}
                 </h1>
                 <Badge variant="sand">
-                  {user?.role === 'admin' ? 'Administrator' : user?.role === 'demo_admin' ? 'Demo Admin (read-only)' : 'Footzi Privé Patron'}
+                  {user?.role === 'admin'
+                    ? 'Administrator'
+                    : user?.role === 'demo_admin'
+                      ? 'Demo Admin (read-only)'
+                      : getRoleLabel(user?.role)}
                 </Badge>
               </div>
               <p className="text-xs text-charcoal-500 mt-0.5">
@@ -336,7 +341,7 @@ export const AccountPage: React.FC = () => {
           </div>
 
           <div className="text-right flex items-center gap-3">
-            {(user?.role === 'admin' || user?.role === 'demo_admin') && (
+            {isAdminRole(user?.role) && (
               <Link
                 to="/admin"
                 className="px-3 py-1.5 bg-charcoal-900 text-white hover:bg-charcoal-800 text-xs font-semibold rounded-xs transition-colors flex items-center gap-1.5"

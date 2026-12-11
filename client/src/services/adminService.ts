@@ -575,4 +575,30 @@ export const adminService = {
     });
     return parseApiJson<{ message: string; emailStatus?: any }>(res, 'Email delivery check failed');
   },
+
+  async getTeamMembers(token: string) {
+    const res = await fetch('/api/admin/team', { headers: { Authorization: `Bearer ${token}` } });
+    return parseApiJson<{ members: any[]; roles: Record<string, any> }>(res, 'Failed to load team members');
+  },
+
+  async createTeamMember(
+    data: { name: string; email: string; password: string; role: string; phone?: string },
+    token: string
+  ) {
+    const res = await fetch('/api/admin/team', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data),
+    });
+    return parseApiJson<{ message: string; member: any }>(res, 'Could not create team member');
+  },
+
+  async updateTeamMemberRole(id: string, role: string, token: string) {
+    const res = await fetch(`/api/admin/team/${id}/role`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ role }),
+    });
+    return parseApiJson<{ message: string; member: any }>(res, 'Could not update team member role');
+  },
 };

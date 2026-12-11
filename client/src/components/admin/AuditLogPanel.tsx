@@ -18,6 +18,7 @@ const ENTITY_TYPES = [
   'supplier',
   'order',
   'product',
+  'team',
 ] as const;
 
 export const AuditLogPanel: React.FC<Props> = ({ token }) => {

@@ -2,7 +2,7 @@ import mongoose, { ClientSession } from 'mongoose';
 import { Location, ILocation, LocationType } from '../models/Location.js';
 import { LocationInventory, ILocationInventory } from '../models/LocationInventory.js';
 import { InventoryMovement, MovementType, MovementReferenceType } from '../models/InventoryMovement.js';
-import { AuditLog } from '../models/AuditLog.js';
+import { AuditLog, AuditEntityType } from '../models/AuditLog.js';
 import { Inventory } from '../models/Inventory.js';
 import { Product } from '../models/Product.js';
 import type { IOrderAllocation } from '../models/Order.js';
@@ -378,17 +378,7 @@ export class LocationInventoryService {
 
   async writeAuditLog(params: {
     action: string;
-    entityType:
-      | 'inventory'
-      | 'location'
-      | 'supplier'
-      | 'purchase_order'
-      | 'stock_transfer'
-      | 'order'
-      | 'return'
-      | 'product'
-      | 'settings'
-      | 'coupon';
+    entityType: AuditEntityType;
     entityId: string;
     entityNumber?: string;
     actor?: AuditActor;

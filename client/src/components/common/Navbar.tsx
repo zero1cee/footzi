@@ -6,6 +6,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { SearchSuggest } from '@/components/common/SearchSuggest';
 import { BrandMark } from '@/components/common/BrandMark';
+import { isAdminRole } from '@/utils/rbac';
 
 export const Navbar: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -227,7 +228,7 @@ export const Navbar: React.FC = () => {
                       Account & Orders
                     </Link>
 
-                    {(user.role === 'admin' || user.role === 'demo_admin') && (
+                    {isAdminRole(user.role) && (
                       <Link
                         to="/admin"
                         onClick={() => setUserMenuOpen(false)}
@@ -358,7 +359,7 @@ export const Navbar: React.FC = () => {
                 >
                   Track an Order
                 </Link>
-                {isAuthenticated && (user?.role === 'admin' || user?.role === 'demo_admin') && (
+                {isAuthenticated && isAdminRole(user?.role) && (
                   <Link
                     to="/admin"
                     onClick={() => setMobileMenuOpen(false)}

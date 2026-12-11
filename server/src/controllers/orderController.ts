@@ -1,7 +1,8 @@
 import { Response } from 'express';
 import { orderService } from '../services/orderService.js';
 import { orderAccessToken } from '../services/orderAccess.js';
-import { AuthRequest, isAdminRole, forViewer } from '../middleware/auth.js';
+import { OrderActor, orderFilterFor, ownerFilter } from '../services/orderAccess.js';
+import { AuthRequest, hasPermission, forViewer } from '../middleware/auth.js';
 import { z } from 'zod';
 
 const createOrderSchema = z.object({
@@ -123,8 +124,10 @@ export const getMyOrders = async (req: AuthRequest, res: Response): Promise<void
 export const getOrderById = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-    // Staff see everything; customers (signed in, or a guest with the order link) see only their own order
-    const order = await orderService.getOrderById(id, isAdminRole(req.user?.role) ? undefined : req.orderActor);
+    const order = await orderService.getOrderById(
+      id,
+      hasPermission(req.user?.role, 'orders:read') ? undefined : req.orderActor
+    );
 
     if (!order) {
       res.status(404).json({ error: 'Order not found' });
