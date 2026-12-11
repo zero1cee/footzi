@@ -4,10 +4,11 @@ import { adminService } from '@/services/adminService';
 import { formatINR } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { formatISTDateTime } from './adminUtils';
 
 const STATUSES = ['all', 'pending_payment', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'return_requested', 'returned'];
 const label = (s: string) => (s === 'all' ? 'All orders' : s.replace(/_/g, ' '));
-const when = (v: string) => new Date(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const when = (v: string) => formatISTDateTime(v);
 
 /** A cancelled order that is still marked paid has had its stock returned but not its money. */
 const needsRefund = (o: any) => o.orderStatus === 'cancelled' && o.paymentStatus === 'paid' && (o.refundedAmount || 0) < o.total;
@@ -27,7 +28,12 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
   const [data, setData] = useState<{ orders: any[]; total: number; totalPages: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [detailCache, setDetailCache] = useState<Record<string, { order?: any; payments?: any[]; returns?: any[] }>>({});
+  const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
   const [refundingId, setRefundingId] = useState<string | null>(null);
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(null);
+  const [cancelOrderReason, setCancelOrderReason] = useState('');
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -62,6 +68,51 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
       onMessage(err.message || 'The refund could not be issued');
     } finally {
       setRefundingId(null);
+    }
+  };
+
+  const toggleExpand = (orderId: string) => {
+    if (openId === orderId) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(orderId);
+    setConfirmCancelOrderId(null);
+    setCancelOrderReason('');
+  };
+
+  const fetchOrderDetail = async (orderId: string) => {
+    setLoadingDetailId(orderId);
+    try {
+      const detail = await adminService.getOrderDetail(orderId, token);
+      if (detail && (detail.order || detail.payments || detail.returns)) {
+        setDetailCache((prev) => ({ ...prev, [orderId]: detail }));
+      }
+    } catch (err: any) {
+      onMessage(err.message || 'Could not load order payment ledger');
+    } finally {
+      setLoadingDetailId(null);
+    }
+  };
+
+  const cancelOrder = async (order: any) => {
+    setCancellingId(order._id);
+    try {
+      const res = await adminService.cancelOrder(order._id, cancelOrderReason.trim() || undefined, token);
+      setConfirmCancelOrderId(null);
+      setCancelOrderReason('');
+      onMessage(res.message || `Order #${order.orderNumber} cancelled`);
+      await load();
+      try {
+        const refreshed = await adminService.getOrderDetail(order._id, token);
+        if (refreshed?.order) setDetailCache((prev) => ({ ...prev, [order._id]: refreshed }));
+      } catch {
+        // Ignore secondary detail reload failure
+      }
+    } catch (err: any) {
+      onMessage(err.message || 'Could not cancel order');
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -135,7 +186,7 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
             <div key={order._id}>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setOpenId(open ? null : order._id)}
+                  onClick={() => toggleExpand(order._id)}
                   aria-expanded={open}
                   className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left hover:bg-ivory-50/60 px-1"
                 >
@@ -182,11 +233,17 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
                 </div>
               </div>
 
-              {open && (
+              {open && (() => {
+                const extra = detailCache[order._id];
+                const fullOrder = extra?.order || order;
+                const paymentLogs = extra?.payments || [];
+                const orderReturns = extra?.returns || [];
+                const canCancel = !['cancelled', 'delivered', 'returned'].includes(fullOrder.orderStatus);
+                return (
                 <div className="pb-5 pl-8 pr-2 grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
                   <div className="space-y-2">
                     <h4 className="uppercase tracking-widest text-[10px] font-bold text-charcoal-700">Items</h4>
-                    {order.items.map((item: any) => (
+                    {fullOrder.items.map((item: any) => (
                       <div key={item.sku} className="flex items-center gap-2">
                         <img decoding="async" loading="lazy" src={item.image} alt="" className="w-9 h-9 object-cover rounded-xs border border-ivory-300" />
                         <div className="flex-1 min-w-0">
@@ -197,33 +254,101 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
                       </div>
                     ))}
                     <dl className="pt-2 border-t border-ivory-200 space-y-1">
-                      <div className="flex justify-between"><dt className="text-charcoal-500">Subtotal</dt><dd>{formatINR(order.subtotal)}</dd></div>
-                      {order.discount > 0 && <div className="flex justify-between text-emerald-700"><dt>Coupon {order.couponCode}</dt><dd>−{formatINR(order.discount)}</dd></div>}
-                      <div className="flex justify-between"><dt className="text-charcoal-500">Shipping</dt><dd>{order.shippingFee > 0 ? formatINR(order.shippingFee) : 'Free'}</dd></div>
-                      <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{formatINR(order.total)}</dd></div>
+                      <div className="flex justify-between"><dt className="text-charcoal-500">Subtotal</dt><dd>{formatINR(fullOrder.subtotal)}</dd></div>
+                      {fullOrder.discount > 0 && <div className="flex justify-between text-emerald-700"><dt>Coupon {fullOrder.couponCode}</dt><dd>−{formatINR(fullOrder.discount)}</dd></div>}
+                      <div className="flex justify-between"><dt className="text-charcoal-500">Shipping</dt><dd>{fullOrder.shippingFee > 0 ? formatINR(fullOrder.shippingFee) : 'Free'}</dd></div>
+                      <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{formatINR(fullOrder.total)}</dd></div>
                     </dl>
                   </div>
 
                   <div className="space-y-2">
                     <h4 className="uppercase tracking-widest text-[10px] font-bold text-charcoal-700">Customer & payment</h4>
                     <p className="text-charcoal-700 leading-relaxed">
-                      {order.customerName}<br />{order.customerEmail}<br />{order.customerPhone}
+                      {fullOrder.customerName}<br />{fullOrder.customerEmail}<br />{fullOrder.customerPhone}
                     </p>
                     <p className="text-charcoal-600 leading-relaxed">
-                      {order.shippingAddress.addressLine}, {order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.pincode}
+                      {fullOrder.shippingAddress.addressLine}, {fullOrder.shippingAddress.city}, {fullOrder.shippingAddress.state} {fullOrder.shippingAddress.pincode}
                     </p>
                     <p className="text-charcoal-600">
-                      Payment: <strong className="capitalize">{order.paymentStatus}</strong>
-                      {order.paymentDetails?.gatewayPaymentId && <span className="font-mono text-[10px] text-charcoal-400"> {order.paymentDetails.gatewayPaymentId}</span>}
+                      Payment: <strong className="capitalize">{fullOrder.paymentStatus}</strong>
+                      {fullOrder.paymentDetails?.gatewayPaymentId && <span className="font-mono text-[10px] text-charcoal-400"> {fullOrder.paymentDetails.gatewayPaymentId}</span>}
                     </p>
-                    {(order.refundedAmount || 0) > 0 && <p className="text-emerald-700 font-medium">Refunded {formatINR(order.refundedAmount)}</p>}
-                    {order.trackingNumber && <p className="text-charcoal-600">Tracking: <span className="font-mono">{order.trackingNumber}</span></p>}
+                    <p className="text-charcoal-500 text-[11px]">
+                      Fulfillment source: {fullOrder.fulfillmentLocationCode || 'LOC-AGR-WH (Agra Warehouse)'}
+                    </p>
+                    {(fullOrder.refundedAmount || 0) > 0 && <p className="text-emerald-700 font-medium">Refunded {formatINR(fullOrder.refundedAmount)}</p>}
+                    {fullOrder.trackingNumber && <p className="text-charcoal-600">Tracking: <span className="font-mono">{fullOrder.trackingNumber}</span></p>}
 
-                    {needsRefund(order) && (
+                    {paymentLogs.length > 0 && (
+                      <div className="pt-1 space-y-1">
+                        <p className="text-[10px] uppercase tracking-wider font-semibold text-charcoal-500">Payment ledger</p>
+                        {paymentLogs.map((p: any) => (
+                          <p key={p._id} className="text-[11px] text-charcoal-600">
+                            {p.provider} · {p.status} · {formatINR(p.amount)} ({when(p.createdAt)})
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
+                    {orderReturns.length > 0 && (
+                      <div className="pt-1 space-y-1">
+                        <p className="text-[10px] uppercase tracking-wider font-semibold text-charcoal-500">Linked returns</p>
+                        {orderReturns.map((r: any) => (
+                          <p key={r._id} className="text-[11px] text-charcoal-700 font-mono">
+                            {r.returnNumber} — {String(r.status).replace(/_/g, ' ')}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
+                    {!extra && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          disabled={loadingDetailId === fullOrder._id}
+                          onClick={() => void fetchOrderDetail(fullOrder._id)}
+                          className="text-[11px] font-medium text-[#3B664A] underline hover:text-[#224B31] disabled:opacity-50"
+                        >
+                          {loadingDetailId === fullOrder._id ? 'Loading ledger…' : 'Load payment & returns ledger'}
+                        </button>
+                      </div>
+                    )}
+
+                    {canCancel && !isReadOnly && (
+                      <div className="pt-2">
+                        {confirmCancelOrderId === fullOrder._id ? (
+                          <div className="p-2.5 bg-red-50 border border-red-200 rounded-xs space-y-2">
+                            <p className="text-red-900 font-medium">Cancel order #{fullOrder.orderNumber} and restock items?</p>
+                            <input
+                              type="text"
+                              aria-label="Order cancellation reason"
+                              value={cancelOrderReason}
+                              onChange={(e) => setCancelOrderReason(e.target.value)}
+                              placeholder="Reason for cancellation..."
+                              className="w-full bg-white border border-red-200 px-2 py-1 text-xs rounded-xs"
+                            />
+                            <div className="flex gap-2">
+                              <Button size="sm" isLoading={cancellingId === fullOrder._id} onClick={() => void cancelOrder(fullOrder)}>
+                                Confirm cancel
+                              </Button>
+                              <Button size="sm" variant="outline" disabled={cancellingId === fullOrder._id} onClick={() => setConfirmCancelOrderId(null)}>
+                                Keep
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <Button size="sm" variant="outline" onClick={() => setConfirmCancelOrderId(fullOrder._id)}>
+                            Cancel order
+                          </Button>
+                        )}
+                      </div>
+                    )}
+
+                    {needsRefund(fullOrder) && (
                       <div className="p-3 bg-amber-50 border border-amber-300 rounded-xs space-y-2">
                         <p className="text-amber-900">This order was cancelled and its stock returned, but the refund has not gone through.</p>
-                        <Button size="sm" variant="primary" isLoading={refundingId === order._id} disabled={isReadOnly} onClick={() => refund(order)}>
-                          Retry refund of {formatINR(order.total - (order.refundedAmount || 0))}
+                        <Button size="sm" variant="primary" isLoading={refundingId === fullOrder._id} disabled={isReadOnly} onClick={() => refund(fullOrder)}>
+                          Retry refund of {formatINR(fullOrder.total - (fullOrder.refundedAmount || 0))}
                         </Button>
                         {isReadOnly && <p className="text-[11px] text-amber-800">The read-only demo cannot issue refunds.</p>}
                       </div>
@@ -233,7 +358,7 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
                   <div className="space-y-2">
                     <h4 className="uppercase tracking-widest text-[10px] font-bold text-charcoal-700">History</h4>
                     <ol className="space-y-2">
-                      {[...order.statusHistory].reverse().map((h: any, i: number) => (
+                      {[...(fullOrder.statusHistory || [])].reverse().map((h: any, i: number) => (
                         <li key={i}>
                           <p className="font-semibold text-charcoal-800 capitalize">{String(h.status).replace(/_/g, ' ')}</p>
                           {h.note && <p className="text-charcoal-500">{h.note}</p>}
@@ -243,7 +368,8 @@ export const OrdersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage, ini
                     </ol>
                   </div>
                 </div>
-              )}
+                );
+              })()}
             </div>
           );
         })}

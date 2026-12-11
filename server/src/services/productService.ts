@@ -3,9 +3,11 @@ import { Product, IProduct } from '../models/Product.js';
 import { Order } from '../models/Order.js';
 import { User, IUser } from '../models/User.js';
 import { Inventory } from '../models/Inventory.js';
+import { LocationInventory } from '../models/LocationInventory.js';
 import { StockAlert } from '../models/StockAlert.js';
 import { Cart } from '../models/Cart.js';
 import { cacheService } from '../utils/cache.js';
+import { locationInventoryService, AuditActor } from './locationInventoryService.js';
 import type { CreateProductInput, UpdateProductInput } from '../validators/productValidators.js';
 
 export interface ProductQueryFilters {
@@ -247,6 +249,7 @@ export class ProductService {
         },
         { upsert: true }
       );
+      await locationInventoryService.ensureLocationBalanceForSku(variant.sku);
     }
   }
 
@@ -404,6 +407,7 @@ export class ProductService {
 
     await Promise.all([
       Inventory.deleteMany({ product: product._id }),
+      LocationInventory.deleteMany({ product: product._id }),
       StockAlert.deleteMany({ product: product._id }),
       User.updateMany({ wishlist: product._id }, { $pull: { wishlist: product._id } }),
       Product.deleteOne({ _id: product._id }),
@@ -413,23 +417,19 @@ export class ProductService {
     return true;
   }
 
-  async updateInventoryStock(sku: string, newStock: number): Promise<any> {
-    const inv = await Inventory.findOneAndUpdate(
-      { variantSku: sku },
-      { availableStock: Math.max(0, newStock) },
-      { returnDocument: 'after' }
-    );
+  async updateInventoryStock(sku: string, newStock: number, actor?: AuditActor, reason?: string): Promise<any> {
+    const cleanSku = sku.trim().toUpperCase();
+    const existing = await Inventory.findOne({ variantSku: cleanSku }).lean();
+    if (!existing) return null;
 
-    // The catalog shows pairs on hand, which includes the ones held for unpaid orders
-    if (inv) {
-      await Product.updateOne(
-        { _id: inv.product, 'variants.sku': sku },
-        { $set: { 'variants.$.stock': inv.availableStock + inv.reservedStock } }
-      );
-    }
-
-    cacheService.invalidatePrefix('products:');
-    return inv;
+    const result = await locationInventoryService.adjustStock({
+      sku: cleanSku,
+      mode: 'set',
+      quantity: Math.max(0, Math.floor(newStock)),
+      reason: reason?.trim() || 'Admin direct variant stock update',
+      actor,
+    });
+    return result.inventory;
   }
 
   /**

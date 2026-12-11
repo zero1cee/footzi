@@ -4,9 +4,9 @@ import { reportService, toCsv } from '../services/reportService.js';
 
 export const getSalesReport = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    res.status(200).json(await reportService.sales(req.query.days));
+    res.status(200).json(await reportService.sales(req.query.days, req.query.from, req.query.to));
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(400).json({ error: error.message });
   }
 };
 
@@ -15,6 +15,15 @@ export const getCustomers = async (req: AuthRequest, res: Response): Promise<voi
     res.status(200).json(await reportService.customers(req.query));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
+  }
+};
+
+export const getCustomerDetail = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const email = decodeURIComponent(String(req.params.email || ''));
+    res.status(200).json(await reportService.customerDetail(email));
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
   }
 };
 

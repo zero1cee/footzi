@@ -1,24 +1,29 @@
 import { Response } from 'express';
+import mongoose from 'mongoose';
 import { AuthRequest } from '../middleware/auth.js';
 import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Inventory } from '../models/Inventory.js';
+import { Payment } from '../models/Payment.js';
 import { SupplierOrder } from '../models/SupplierOrder.js';
 import { ReturnRequest } from '../models/ReturnRequest.js';
+import { PurchaseOrder } from '../models/PurchaseOrder.js';
+import { StockTransfer } from '../models/StockTransfer.js';
+import { AuditLog } from '../models/AuditLog.js';
 import { supplierFulfillmentService } from '../services/supplierFulfillmentService.js';
 import { orderService } from '../services/orderService.js';
 import { productService } from '../services/productService.js';
 import { stockAlertService } from '../services/stockAlertService.js';
 import { refundService } from '../services/refundService.js';
+import { reportService } from '../services/reportService.js';
+import { locationInventoryService } from '../services/locationInventoryService.js';
 import { createProductSchema, updateProductSchema } from '../validators/productValidators.js';
 import { cloudinaryService, UploadError } from '../services/cloudinaryService.js';
 import { populateMissingProductReviews } from '../services/reviewSeedService.js';
 
-export const getDashboardAnalytics = async (_req: AuthRequest, res: Response): Promise<void> => {
+export const getDashboardAnalytics = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    // 1. Total revenue & orders from paid orders
-    // Money kept: paid orders at what customers paid, minus anything refunded from them (a partial return),
-    // so this agrees with the Sales tab. Orders refunded in full have already left the 'paid' group.
+    // 1. All-time totals from paid orders (kept for backwards-compatible KPI summary)
     const revenueAgg = await Order.aggregate([
       { $match: { paymentStatus: 'paid' } },
       {
@@ -39,31 +44,44 @@ export const getDashboardAnalytics = async (_req: AuthRequest, res: Response): P
     // 2. Total active products
     const totalProducts = await Product.countDocuments({ isActive: true });
 
-    // 3. Low stock inventory variants (< 5)
-    const lowStockVariants = await Inventory.find({ availableStock: { $lte: 5 } })
-      .populate('product', 'name category')
-      .lean();
+    // 3. Low stock and out-of-stock variants
+    const [lowStockVariants, outOfStockCount, activeSupplierOrders, totalReturnsCount, pendingReturnsCount, recentOrders] =
+      await Promise.all([
+        Inventory.find({ availableStock: { $lte: 5 } }).populate('product', 'name category').lean(),
+        Inventory.countDocuments({ availableStock: 0 }),
+        SupplierOrder.countDocuments({ status: { $in: ['submitted', 'accepted', 'processing'] } }),
+        ReturnRequest.countDocuments(),
+        ReturnRequest.countDocuments({ status: { $in: ['requested', 'approved', 'pickup_scheduled', 'inspected'] } }),
+        Order.find().sort({ createdAt: -1 }).limit(8).lean(),
+      ]);
 
-    // 4. Supplier orders summary
-    const activeSupplierOrders = await SupplierOrder.countDocuments({
-      status: { $in: ['submitted', 'accepted', 'processing'] },
-    });
-
-    // 5. Returns & Exchange statistics
-    const totalReturnsCount = await ReturnRequest.countDocuments();
-    const pendingReturnsCount = await ReturnRequest.countDocuments({
-      status: { $in: ['requested', 'approved', 'pickup_scheduled'] },
-    });
     const returnRatePercent =
-      totalPaidOrders > 0
-        ? Number(((totalReturnsCount / totalPaidOrders) * 100).toFixed(1))
-        : 0;
+      totalPaidOrders > 0 ? Number(((totalReturnsCount / totalPaidOrders) * 100).toFixed(1)) : 0;
 
-    // 6. Recent 5 customer orders
-    const recentOrders = await Order.find()
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .lean();
+    // 4. Period-filtered analytics, operational queues, location summary & recent activity
+    const [
+      periodSummary,
+      ordersAwaitingFulfillment,
+      ordersNeedingRefund,
+      openPurchaseOrders,
+      transfersAwaitingReceipt,
+      openTransfers,
+      locationSummary,
+      recentActivity,
+    ] = await Promise.all([
+      reportService.overviewPeriodSummary(req.query.days, req.query.from, req.query.to),
+      Order.countDocuments({ orderStatus: { $in: ['confirmed', 'processing'] } }),
+      Order.countDocuments({
+        orderStatus: 'cancelled',
+        paymentStatus: 'paid',
+        $expr: { $lt: [{ $ifNull: ['$refundedAmount', 0] }, '$total'] },
+      }),
+      PurchaseOrder.countDocuments({ status: { $in: ['draft', 'submitted', 'partially_received'] } }),
+      StockTransfer.countDocuments({ status: { $in: ['dispatched', 'partially_received'] } }),
+      StockTransfer.countDocuments({ status: { $in: ['draft', 'approved', 'dispatched', 'partially_received'] } }),
+      locationInventoryService.listLocations(false),
+      AuditLog.find().sort({ createdAt: -1 }).limit(8).lean(),
+    ]);
 
     res.status(200).json({
       metrics: {
@@ -73,16 +91,34 @@ export const getDashboardAnalytics = async (_req: AuthRequest, res: Response): P
         totalOrdersCount,
         totalProducts,
         lowStockCount: lowStockVariants.length,
+        outOfStockCount,
         activeSupplierOrders,
         totalReturnsCount,
         pendingReturnsCount,
         returnRatePercent,
       },
+      period: periodSummary.range,
+      kpis: periodSummary.kpis,
+      definitions: periodSummary.definitions,
+      topVariants: periodSummary.topVariants,
+      queues: {
+        ordersAwaitingFulfillment,
+        ordersNeedingRefund,
+        pendingReturns: pendingReturnsCount,
+        lowStockCount: lowStockVariants.filter((v) => v.availableStock > 0).length,
+        outOfStockCount,
+        openPurchaseOrders,
+        transfersAwaitingReceipt,
+        openTransfers,
+      },
+      locationSummary,
+      recentActivity,
       lowStockVariants,
       recentOrders,
     });
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to compute dashboard analytics', message: error.message });
+    const status = /date|range/i.test(error?.message || '') ? 400 : 500;
+    res.status(status).json({ error: error.message || 'Failed to compute dashboard analytics', message: error.message });
   }
 };
 
@@ -124,8 +160,21 @@ export const fulfillSupplierOrder = async (req: AuthRequest, res: Response): Pro
   }
 };
 
-export const getInventoryOverview = async (_req: AuthRequest, res: Response): Promise<void> => {
+export const getInventoryOverview = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    const wantsPaginated =
+      req.query.paginated === '1' ||
+      req.query.paginated === 'true' ||
+      req.query.page !== undefined ||
+      req.query.locationId !== undefined ||
+      req.query.stockState !== undefined ||
+      req.query.search !== undefined;
+
+    if (wantsPaginated) {
+      res.status(200).json(await locationInventoryService.listInventory(req.query));
+      return;
+    }
+
     const inventory = await Inventory.find()
       .populate('product', 'name category images price')
       .sort({ availableStock: 1 })
@@ -134,6 +183,75 @@ export const getInventoryOverview = async (_req: AuthRequest, res: Response): Pr
     res.status(200).json(inventory);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
+  }
+};
+
+export const getOrderDetailAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const id = req.params.id as string;
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(404).json({ error: 'Order not found' });
+      return;
+    }
+    const [order, payments, returns] = await Promise.all([
+      Order.findById(id).populate('supplierOrderId').select('-paymentDetails.gatewaySignature').lean(),
+      Payment.find({ order: id }).select('-gatewaySignature -webhookEvents').sort({ createdAt: -1 }).lean(),
+      ReturnRequest.find({ order: id }).sort({ createdAt: -1 }).lean(),
+    ]);
+    if (!order) {
+      res.status(404).json({ error: 'Order not found' });
+      return;
+    }
+    res.status(200).json({ order, payments, returns });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+export const cancelOrderAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const id = req.params.id as string;
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(404).json({ error: 'Order not found' });
+      return;
+    }
+    const order = await Order.findById(id);
+    if (!order) {
+      res.status(404).json({ error: 'Order not found' });
+      return;
+    }
+    const reason = typeof req.body?.reason === 'string' && req.body.reason.trim()
+      ? req.body.reason.trim().slice(0, 200)
+      : 'Cancelled by operations owner';
+
+    let updated: any;
+    const isCodConfirmed =
+      order.paymentDetails?.method === 'cod' && ['confirmed', 'processing'].includes(order.orderStatus);
+    if (order.paymentStatus === 'paid' || isCodConfirmed) {
+      updated = await orderService.cancelPaidOrder(order._id, { reason });
+    } else {
+      updated = await orderService.cancelUnpaidOrder(order._id, reason);
+      if (!updated) {
+        res.status(400).json({ error: `Order in '${order.orderStatus}' state cannot be cancelled.` });
+        return;
+      }
+    }
+
+    await locationInventoryService.writeAuditLog({
+      action: 'order.cancelled',
+      entityType: 'order',
+      entityId: order._id.toString(),
+      entityNumber: order.orderNumber,
+      actor: { id: req.user?.id, email: req.user?.email, role: req.user?.role },
+      summary: `Cancelled order ${order.orderNumber}: ${reason}`,
+    });
+
+    res.status(200).json({
+      message: `Order ${order.orderNumber} cancelled`,
+      order: updated,
+    });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
   }
 };
 
@@ -217,16 +335,21 @@ export const toggleProductActiveAdmin = async (req: AuthRequest, res: Response):
 export const updateInventoryStockAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const sku = req.params.sku as string;
-    const { availableStock } = req.body;
+    const { availableStock, reason } = req.body;
 
-    if (availableStock === undefined || availableStock < 0) {
-      res.status(400).json({ error: 'Valid positive stock number required' });
+    if (availableStock === undefined || !Number.isInteger(Number(availableStock)) || Number(availableStock) < 0) {
+      res.status(400).json({ error: 'Valid non-negative whole stock number required' });
       return;
     }
 
-    const updated = await productService.updateInventoryStock(sku, availableStock);
+    const updated = await productService.updateInventoryStock(
+      sku,
+      Number(availableStock),
+      { id: req.user?.id, email: req.user?.email, role: req.user?.role },
+      typeof reason === 'string' ? reason : undefined
+    );
     // Anyone waiting on this size hears about it straight away rather than at the next sweep
-    if (updated && availableStock > 0) void stockAlertService.sweep().catch(() => {});
+    if (updated && Number(availableStock) > 0) void stockAlertService.sweep().catch(() => {});
     if (!updated) {
       res.status(404).json({ error: `Variant with SKU ${sku} not found` });
       return;

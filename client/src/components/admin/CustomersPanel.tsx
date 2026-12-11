@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, Search } from 'lucide-react';
+import { Download, Search, X } from 'lucide-react';
 import { adminService } from '@/services/adminService';
 import { formatINR } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { formatISTDate } from './adminUtils';
 
 const SORTS = [
   { value: 'spent', label: 'Most spent' },
@@ -11,7 +13,7 @@ const SORTS = [
   { value: 'recent', label: 'Latest order' },
 ];
 
-const date = (v: string) => new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const date = (v: string) => formatISTDate(v);
 
 interface Props {
   token: string;
@@ -27,6 +29,28 @@ export const CustomersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }
   const [data, setData] = useState<{ customers: any[]; total: number; totalPages: number; accounts: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
+  const [detail, setDetail] = useState<any | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+
+  const detailDialogRef = useDialogA11y<HTMLDivElement>(Boolean(selectedEmail), () => {
+    setSelectedEmail(null);
+    setDetail(null);
+  });
+
+  const openDetail = async (email: string) => {
+    setSelectedEmail(email);
+    setDetailLoading(true);
+    setDetailError(null);
+    try {
+      setDetail(await adminService.getCustomerDetail(email, token));
+    } catch (err: any) {
+      setDetailError(err.message || 'Could not load customer details');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -128,8 +152,14 @@ export const CustomersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }
               {data.customers.map((c) => (
                 <tr key={c.email}>
                   <th scope="row" className="p-3 text-left font-normal">
-                    <span className="block font-semibold text-charcoal-900">{c.customerName}</span>
-                    <span className="block text-[11px] text-charcoal-500">{c.email}</span>
+                    <button
+                      type="button"
+                      onClick={() => void openDetail(c.email)}
+                      className="text-left group focus:outline-none"
+                    >
+                      <span className="block font-semibold text-charcoal-900 group-hover:underline">{c.customerName}</span>
+                      <span className="block text-[11px] text-charcoal-500">{c.email}</span>
+                    </button>
                   </th>
                   <td className="p-3 text-right">{c.orders}</td>
                   <td className="p-3 text-right font-semibold text-charcoal-900">{formatINR(c.spent)}</td>
@@ -141,6 +171,101 @@ export const CustomersPanel: React.FC<Props> = ({ token, isReadOnly, onMessage }
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {selectedEmail && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div
+            ref={detailDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="customer-detail-title"
+            className="bg-white rounded-[24px] max-w-3xl w-full max-h-[88vh] overflow-y-auto p-6 shadow-xl space-y-4 text-xs"
+          >
+            <div className="flex items-start justify-between border-b border-[#F0F2EE] pb-3">
+              <div>
+                <h4 id="customer-detail-title" className="text-lg font-medium text-[#111311]">
+                  {detail?.customer?.customerName || 'Customer Profile'}
+                </h4>
+                <p className="text-[#6B726B] mt-0.5">{detail?.customer?.email || selectedEmail}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close customer profile"
+                onClick={() => setSelectedEmail(null)}
+                className="p-2 rounded-xl hover:bg-[#F4F6F3]"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {detailError && <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-900 rounded-xl">{detailError}</div>}
+            {detailLoading ? (
+              <p className="py-8 text-center text-[#6B726B]">Loading customer history...</p>
+            ) : detail?.customer ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl bg-[#F8FAF7] border border-[#E5E8E3] p-3">
+                    <p className="text-[10px] uppercase text-[#6B726B]">Paid Orders</p>
+                    <p className="text-lg font-semibold text-[#111311] mt-0.5">{detail.customer.orders}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8FAF7] border border-[#E5E8E3] p-3">
+                    <p className="text-[10px] uppercase text-[#6B726B]">Net Lifetime Spend</p>
+                    <p className="text-lg font-semibold text-[#111311] mt-0.5">{formatINR(detail.customer.spent)}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8FAF7] border border-[#E5E8E3] p-3">
+                    <p className="text-[10px] uppercase text-[#6B726B]">Refunded</p>
+                    <p className="text-lg font-semibold text-[#111311] mt-0.5">{formatINR(detail.customer.refunded || 0)}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8FAF7] border border-[#E5E8E3] p-3">
+                    <p className="text-[10px] uppercase text-[#6B726B]">Phone</p>
+                    <p className="text-sm font-medium text-[#111311] mt-1">{detail.customer.customerPhone || '—'}</p>
+                  </div>
+                </div>
+
+                <div>
+                  <h5 className="font-semibold uppercase tracking-wider text-[10px] text-[#6B726B] mb-2">
+                    Recent Orders ({detail.orders?.length || 0})
+                  </h5>
+                  {detail.orders?.length ? (
+                    <div className="divide-y divide-[#F0F2EE] border border-[#E5E8E3] rounded-xl px-3">
+                      {detail.orders.map((o: any) => (
+                        <div key={o._id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <span className="font-mono font-semibold text-[#111311]">#{o.orderNumber}</span>
+                            <span className="ml-2 text-[#6B726B]">{date(o.createdAt)}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline">{String(o.orderStatus).replace(/_/g, ' ')}</Badge>
+                            <span className="font-semibold">{formatINR(o.total)}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[#6B726B]">No orders recorded.</p>
+                  )}
+                </div>
+
+                {detail.returns?.length > 0 && (
+                  <div>
+                    <h5 className="font-semibold uppercase tracking-wider text-[10px] text-[#6B726B] mb-2">
+                      Returns & Exchanges ({detail.returns.length})
+                    </h5>
+                    <div className="divide-y divide-[#F0F2EE] border border-[#E5E8E3] rounded-xl px-3">
+                      {detail.returns.map((r: any) => (
+                        <div key={r._id} className="py-2 flex justify-between">
+                          <span className="font-mono">{r.returnNumber}</span>
+                          <Badge variant="outline">{String(r.status).replace(/_/g, ' ')}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
       )}
 

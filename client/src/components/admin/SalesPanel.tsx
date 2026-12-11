@@ -21,6 +21,10 @@ interface Props {
 
 export const SalesPanel: React.FC<Props> = ({ token }) => {
   const [days, setDays] = useState(30);
+  const [customRange, setCustomRange] = useState<{ from: string; to: string } | null>(null);
+  const [fromInput, setFromInput] = useState('');
+  const [toInput, setToInput] = useState('');
+  const [rangeError, setRangeError] = useState<string | null>(null);
   const [report, setReport] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
@@ -28,14 +32,16 @@ export const SalesPanel: React.FC<Props> = ({ token }) => {
   useEffect(() => {
     let active = true;
     setError(null);
-    adminService
-      .getSalesReport(days, token)
+    const req = customRange
+      ? adminService.getSalesReport({ from: customRange.from, to: customRange.to }, token)
+      : adminService.getSalesReport(days, token);
+    req
       .then((data) => active && setReport(data))
       .catch((err) => active && setError(err.message || 'Could not load the report'));
     return () => {
       active = false;
     };
-  }, [days, token]);
+  }, [customRange, days, token]);
 
   // A year of daily bars is unreadable, so long periods are shown a week at a time
   const points: BarPoint[] = useMemo(() => {
@@ -65,19 +71,66 @@ export const SalesPanel: React.FC<Props> = ({ token }) => {
           <h3 className="text-lg font-semibold text-[#181A18]">Sales</h3>
           <p className="text-xs text-charcoal-500 mt-0.5">Money kept: what customers paid, minus refunds. Days follow Indian time.</p>
         </div>
-        <div role="group" aria-label="Period" className="flex gap-1.5">
-          {PERIODS.map((p) => (
+        <div className="flex flex-col items-end gap-2">
+          <div role="group" aria-label="Period" className="flex flex-wrap gap-1.5">
+            {PERIODS.map((p) => (
+              <button
+                key={p.days}
+                onClick={() => {
+                  setCustomRange(null);
+                  setRangeError(null);
+                  setDays(p.days);
+                }}
+                aria-pressed={!customRange && days === p.days}
+                className={`px-3 py-2 text-[11px] uppercase tracking-wider font-semibold rounded-xs border ${
+                  !customRange && days === p.days
+                    ? 'bg-charcoal-900 text-ivory-50 border-charcoal-900'
+                    : 'bg-white text-charcoal-700 border-ivory-300 hover:border-charcoal-700'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setRangeError(null);
+              if (!fromInput || !toInput) {
+                setRangeError('Select both start and end dates.');
+                return;
+              }
+              if (fromInput > toInput) {
+                setRangeError('Start date cannot be after end date.');
+                return;
+              }
+              setCustomRange({ from: fromInput, to: toInput });
+            }}
+            className="flex flex-wrap items-center gap-1.5 text-[11px]"
+          >
+            <input
+              type="date"
+              aria-label="Custom start date"
+              value={fromInput}
+              onChange={(e) => setFromInput(e.target.value)}
+              className="border border-ivory-300 rounded-xs px-2 py-1 text-xs"
+            />
+            <span className="text-charcoal-500">to</span>
+            <input
+              type="date"
+              aria-label="Custom end date"
+              value={toInput}
+              onChange={(e) => setToInput(e.target.value)}
+              className="border border-ivory-300 rounded-xs px-2 py-1 text-xs"
+            />
             <button
-              key={p.days}
-              onClick={() => setDays(p.days)}
-              aria-pressed={days === p.days}
-              className={`px-3 py-2 text-[11px] uppercase tracking-wider font-semibold rounded-xs border ${
-                days === p.days ? 'bg-charcoal-900 text-ivory-50 border-charcoal-900' : 'bg-white text-charcoal-700 border-ivory-300 hover:border-charcoal-700'
-              }`}
+              type="submit"
+              className="px-2.5 py-1 rounded-xs bg-ivory-100 border border-ivory-300 font-semibold text-charcoal-800 hover:bg-ivory-200"
             >
-              {p.label}
+              Apply range
             </button>
-          ))}
+          </form>
+          {rangeError && <p role="alert" className="text-[11px] text-red-700">{rangeError}</p>}
         </div>
       </div>
 
@@ -106,7 +159,7 @@ export const SalesPanel: React.FC<Props> = ({ token }) => {
                 {showTable ? 'Hide table' : 'View as table'}
               </button>
             </figcaption>
-            <BarChart data={points} title={`Revenue kept over the last ${days} days`} format={compact} />
+            <BarChart data={points} title={customRange ? `Revenue kept (${customRange.from} to ${customRange.to})` : `Revenue kept over the last ${days} days`} format={compact} />
             {showTable && (
               <div className="mt-3 max-h-64 overflow-auto border border-ivory-200 rounded-xs">
                 <table className="w-full text-xs">

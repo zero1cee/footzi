@@ -86,9 +86,20 @@ export const isAdminRole = (role?: string): boolean => role === 'admin' || role 
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-// Contact details of real customers are blanked for the public demo admin
-const MASKED_KEYS = new Set(['email', 'customerEmail', 'phone', 'customerPhone', 'addressLine', 'pincode', 'customerName']);
+// Contact details of real customers and sensitive supplier contacts are blanked for the public demo admin
+const MASKED_KEYS = new Set([
+  'email',
+  'customerEmail',
+  'phone',
+  'customerPhone',
+  'addressLine',
+  'pincode',
+  'customerName',
+  'contactPerson',
+  'actorEmail',
+]);
 const MASKED_PERSON_PARENTS = new Set(['user', 'shippingAddress']);
+const MASKED_SUPPLIER_PARENTS = new Set(['supplier', 'supplierSnapshot']);
 
 const maskValue = (key: string, value: string): string =>
   key.toLowerCase().includes('email') && value.includes('@')
@@ -99,10 +110,13 @@ const maskDeep = (node: any, parentKey = ''): any => {
   if (Array.isArray(node)) return node.map((n) => maskDeep(n, parentKey));
   if (node && typeof node === 'object' && !(node instanceof Date) && typeof node.toHexString !== 'function') {
     const out: any = {};
+    const isSupplierRecord = typeof node.code === 'string' && typeof node.contactPerson === 'string';
     for (const [key, value] of Object.entries(node)) {
       const isPersonName = key === 'name' && MASKED_PERSON_PARENTS.has(parentKey);
+      const isSupplierAddress =
+        key === 'address' && (MASKED_SUPPLIER_PARENTS.has(parentKey) || isSupplierRecord);
       out[key] =
-        typeof value === 'string' && (MASKED_KEYS.has(key) || isPersonName)
+        typeof value === 'string' && (MASKED_KEYS.has(key) || isPersonName || isSupplierAddress)
           ? maskValue(key, value)
           : maskDeep(value, key);
     }

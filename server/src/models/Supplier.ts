@@ -11,6 +11,10 @@ export interface ISupplier extends Document {
   state: string;
   leadTimeDays: number;
   isActive: boolean;
+  gstin?: string;
+  paymentTerms?: string;
+  notes?: string;
+  categories?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +31,10 @@ const SupplierSchema = new Schema<ISupplier>(
     state: { type: String, default: 'Uttar Pradesh' },
     leadTimeDays: { type: Number, default: 2 },
     isActive: { type: Boolean, default: true },
+    gstin: { type: String, trim: true, uppercase: true, maxlength: 20 },
+    paymentTerms: { type: String, trim: true, maxlength: 120, default: 'Net 30' },
+    notes: { type: String, trim: true, maxlength: 500, default: '' },
+    categories: [{ type: String, trim: true }],
   },
   {
     timestamps: true,

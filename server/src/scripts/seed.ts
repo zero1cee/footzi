@@ -6,6 +6,10 @@ import { Product } from '../models/Product.js';
 import { User } from '../models/User.js';
 import { populateMissingProductReviews } from '../services/reviewSeedService.js';
 import { Inventory } from '../models/Inventory.js';
+import { LocationInventory } from '../models/LocationInventory.js';
+import { InventoryMovement } from '../models/InventoryMovement.js';
+import { Supplier } from '../models/Supplier.js';
+import { locationInventoryService } from '../services/locationInventoryService.js';
 import { connectDB } from '../config/db.js';
 import bcrypt from 'bcryptjs';
 
@@ -679,6 +683,8 @@ const seed = async () => {
   console.log('[Seed] Clearing existing footwear and inventory...');
   await Product.deleteMany({});
   await Inventory.deleteMany({});
+  await LocationInventory.deleteMany({});
+  await InventoryMovement.deleteMany({});
   await User.deleteMany({});
 
   console.log('[Seed] Seeding Footzi products...');
@@ -706,6 +712,25 @@ const seed = async () => {
   }
   await Inventory.insertMany(inventoryItems);
   console.log(`[Seed] Initialized ${inventoryItems.length} inventory variant records.`);
+
+  const backfill = await locationInventoryService.backfillDefaultWarehouseInventory();
+  console.log(`[Seed] Mapped ${backfill.backfilled} variants into default warehouse ${backfill.location.code}.`);
+
+  const defaultSupplier = await Supplier.findOne({ code: 'SUP-AGR-01' });
+  if (!defaultSupplier) {
+    await Supplier.create({
+      name: 'Agra Master Artisan Guild Ltd.',
+      code: 'SUP-AGR-01',
+      contactPerson: 'Master Ustad Zahid Ali',
+      email: 'zahid.guild@agra-craft.in',
+      phone: '+91 562 284 1122',
+      address: 'Plot 14, Taj Crafts Enclave, Fatehabad Road',
+      city: 'Agra',
+      state: 'Uttar Pradesh',
+      leadTimeDays: 2,
+      isActive: true,
+    });
+  }
 
   // Seed Default Admin and Patron Demo Accounts
   console.log('[Seed] Seeding default Demo Accounts...');

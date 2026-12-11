@@ -13,6 +13,7 @@ import { settingsService, shippingFor } from './settingsService.js';
 import { emailService } from './emailService.js';
 import { restock } from './returnService.js';
 import { OrderActor, orderFilterFor, ownerFilter } from './orderAccess.js';
+import { locationInventoryService } from './locationInventoryService.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { cacheService } from '../utils/cache.js';
 
@@ -59,7 +60,7 @@ export class OrderService {
       }
     }
 
-    const reservations: { inventory: IInventory; quantity: number }[] = [];
+    const reservations: { inventory: IInventory; quantity: number; preAvailable: number; preReserved: number }[] = [];
 
     let order: IOrder;
     try {
@@ -86,7 +87,22 @@ export class OrderService {
     for (const item of order.items) {
       const inv = await Inventory.findOne({ variantSku: item.sku });
       if (inv) {
-        await inv.confirmFulfillment(item.quantity);
+        const preAvailable = inv.availableStock;
+        const preReserved = inv.reservedStock;
+        const confirmed = await inv.confirmFulfillment(item.quantity);
+        if (confirmed) {
+          await locationInventoryService.syncFromStorefrontEvent({
+            sku: item.sku,
+            movementType: 'order_fulfill',
+            quantity: item.quantity,
+            preAvailable,
+            preReserved,
+            reason: `COD order ${order.orderNumber} confirmed for fulfillment`,
+            referenceType: 'customer_order',
+            referenceId: order._id as any,
+            referenceNumber: order.orderNumber,
+          });
+        }
       }
       await Product.updateOne(
         { _id: item.product, variants: { $elemMatch: { sku: item.sku, stock: { $gte: item.quantity } } } },
@@ -116,7 +132,7 @@ export class OrderService {
 
   private async reserveAndCreateOrder(
     data: CreateOrderDTO,
-    reservations: { inventory: IInventory; quantity: number }[],
+    reservations: { inventory: IInventory; quantity: number; preAvailable: number; preReserved: number }[],
     session?: mongoose.ClientSession
   ): Promise<IOrder> {
     const {
@@ -178,13 +194,15 @@ export class OrderService {
       }
 
       // Atomic stock reservation
+      const preAvailable = inventory.availableStock;
+      const preReserved = inventory.reservedStock;
       const reserved = await inventory.reserveStock(reqItem.quantity, session);
       if (!reserved) {
         throw new Error(
           `Insufficient stock for ${product.name} (${variant.size} - ${variant.color}). It was just reserved by another patron.`
         );
       }
-      reservations.push({ inventory, quantity: reqItem.quantity });
+      reservations.push({ inventory, quantity: reqItem.quantity, preAvailable, preReserved });
 
       const unitPrice = variant.priceOverride ?? product.price;
       const lineTotal = unitPrice * reqItem.quantity;
@@ -250,6 +268,20 @@ export class OrderService {
     });
 
     await order.save(session ? { session } : undefined);
+
+    for (const r of reservations) {
+      await locationInventoryService.syncFromStorefrontEvent({
+        sku: r.inventory.variantSku,
+        movementType: 'order_reserve',
+        quantity: r.quantity,
+        preAvailable: r.preAvailable,
+        preReserved: r.preReserved,
+        reason: `Stock reserved for order ${order.orderNumber}`,
+        referenceType: 'customer_order',
+        referenceId: order._id as any,
+        referenceNumber: order.orderNumber,
+      });
+    }
 
     // Clear the customer's saved bag once the order is placed (guests keep their bag in the browser only)
     if (userId) {
@@ -333,7 +365,22 @@ export class OrderService {
     for (const item of order.items) {
       const inv = await Inventory.findOne({ variantSku: item.sku });
       if (inv) {
-        await inv.releaseStock(item.quantity);
+        const preAvailable = inv.availableStock;
+        const preReserved = inv.reservedStock;
+        const released = await inv.releaseStock(item.quantity);
+        if (released) {
+          await locationInventoryService.syncFromStorefrontEvent({
+            sku: item.sku,
+            movementType: 'order_release',
+            quantity: item.quantity,
+            preAvailable,
+            preReserved,
+            reason: note || `Released reservation for cancelled unpaid order ${order.orderNumber}`,
+            referenceType: 'customer_order',
+            referenceId: order._id as any,
+            referenceNumber: order.orderNumber,
+          });
+        }
       }
     }
     cacheService.invalidatePrefix('products:');
@@ -396,7 +443,12 @@ export class OrderService {
     }
 
     for (const item of order.items) {
-      await restock(item.sku, item.quantity);
+      await restock(item.sku, item.quantity, {
+        reason: note || `Restocked from cancelled order ${order.orderNumber}`,
+        type: 'customer_order',
+        id: order._id as any,
+        number: order.orderNumber,
+      });
     }
     await SupplierOrder.updateOne(
       { customerOrder: order._id, status: { $nin: ['shipped', 'delivered', 'cancelled'] } },
@@ -460,6 +512,7 @@ export class OrderService {
 
   async getAllOrders(query: any = {}) {
     const status = typeof query.status === 'string' ? query.status : undefined;
+    const paymentStatus = typeof query.paymentStatus === 'string' ? query.paymentStatus : undefined;
     const search = typeof query.search === 'string' ? escapeRegex(query.search) : undefined;
     const page = Math.max(1, Math.floor(Number(query.page)) || 1);
     const limit = Math.min(100, Math.max(1, Math.floor(Number(query.limit)) || 20));
@@ -467,6 +520,10 @@ export class OrderService {
 
     if (status && status !== 'all') {
       filter.orderStatus = status;
+    }
+
+    if (paymentStatus && paymentStatus !== 'all') {
+      filter.paymentStatus = paymentStatus;
     }
 
     if (search) {

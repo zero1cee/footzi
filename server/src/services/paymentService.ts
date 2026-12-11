@@ -10,6 +10,7 @@ import { supplierFulfillmentService } from './supplierFulfillmentService.js';
 import { refundService } from './refundService.js';
 import { emailService } from './emailService.js';
 import { OrderActor, orderFilterFor } from './orderAccess.js';
+import { locationInventoryService } from './locationInventoryService.js';
 import { withRetry } from '../utils/retry.js';
 
 // Demo mode = the server is running on the placeholder Razorpay credentials.
@@ -170,7 +171,22 @@ export class PaymentService {
       for (const item of order.items) {
         const inv = await Inventory.findOne({ variantSku: item.sku });
         if (inv) {
-          await inv.releaseStock(item.quantity);
+          const preAvailable = inv.availableStock;
+          const preReserved = inv.reservedStock;
+          const released = await inv.releaseStock(item.quantity);
+          if (released) {
+            await locationInventoryService.syncFromStorefrontEvent({
+              sku: item.sku,
+              movementType: 'order_release',
+              quantity: item.quantity,
+              preAvailable,
+              preReserved,
+              reason: `Released stock after signature verification failure on ${order.orderNumber}`,
+              referenceType: 'customer_order',
+              referenceId: order._id as any,
+              referenceNumber: order.orderNumber,
+            });
+          }
         }
       }
 
@@ -251,7 +267,22 @@ export class PaymentService {
     for (const item of fresh.items) {
       const inv = await Inventory.findOne({ variantSku: item.sku });
       if (inv) {
-        await inv.confirmFulfillment(item.quantity);
+        const preAvailable = inv.availableStock;
+        const preReserved = inv.reservedStock;
+        const confirmed = await inv.confirmFulfillment(item.quantity);
+        if (confirmed) {
+          await locationInventoryService.syncFromStorefrontEvent({
+            sku: item.sku,
+            movementType: 'order_fulfill',
+            quantity: item.quantity,
+            preAvailable,
+            preReserved,
+            reason: `Payment captured for order ${fresh.orderNumber}`,
+            referenceType: 'customer_order',
+            referenceId: fresh._id as any,
+            referenceNumber: fresh.orderNumber,
+          });
+        }
       }
       // Keep the catalog's displayed stock in step with the sold inventory
       await Product.updateOne(

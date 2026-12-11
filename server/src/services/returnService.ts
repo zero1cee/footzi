@@ -6,6 +6,7 @@ import { Inventory } from '../models/Inventory.js';
 import { refundService } from './refundService.js';
 import { emailService } from './emailService.js';
 import { settingsService } from './settingsService.js';
+import { locationInventoryService } from './locationInventoryService.js';
 import { cacheService } from '../utils/cache.js';
 
 export const RETURN_REASONS = [
@@ -54,10 +55,26 @@ const deliveredAt = (order: any): Date => {
 };
 
 /** Puts returned or replaced-out pairs back on the shelf, in both the inventory ledger and the catalog. */
-export const restock = async (sku: string, quantity: number) => {
+export const restock = async (
+  sku: string,
+  quantity: number,
+  reference?: { reason?: string; type?: 'customer_order' | 'return_request'; id?: mongoose.Types.ObjectId; number?: string }
+) => {
+  const preInv = await Inventory.findOne({ variantSku: sku }).lean();
   await Inventory.updateOne({ variantSku: sku }, { $inc: { availableStock: quantity } });
   await Product.updateOne({ 'variants.sku': sku }, { $inc: { 'variants.$.stock': quantity } });
   cacheService.invalidatePrefix('products:');
+  await locationInventoryService.syncFromStorefrontEvent({
+    sku,
+    movementType: 'return_restock',
+    quantity,
+    preAvailable: preInv?.availableStock,
+    preReserved: preInv?.reservedStock,
+    reason: reference?.reason || 'Restocked returned/cancelled pair',
+    referenceType: reference?.type || 'return_request',
+    referenceId: reference?.id,
+    referenceNumber: reference?.number,
+  });
 };
 
 export class ReturnService {
@@ -152,9 +169,22 @@ export class ReturnService {
 
           // Hold the replacement pair for this patron straight away
           const inv = await Inventory.findOne({ variantSku: variant.sku });
+          const preAvail = inv?.availableStock;
+          const preRes = inv?.reservedStock;
           if (!inv || !(await inv.reserveStock(requested.quantity))) {
             throw new Error(`${requested.replacementSize} in ${orderItem.color} is out of stock right now`);
           }
+          await locationInventoryService.syncFromStorefrontEvent({
+            sku: variant.sku,
+            movementType: 'order_reserve',
+            quantity: requested.quantity,
+            preAvailable: preAvail,
+            preReserved: preRes,
+            reason: `Reserved replacement size for exchange on order ${order.orderNumber}`,
+            referenceType: 'return_request',
+            referenceId: order._id as any,
+            referenceNumber: order.orderNumber,
+          });
           reservations.push({ sku: variant.sku, quantity: requested.quantity });
 
           returnItem.replacementSize = requested.replacementSize;
@@ -279,24 +309,66 @@ export class ReturnService {
       for (const item of moved.items) {
         if (!item.replacementSku) continue;
         const inv = await Inventory.findOne({ variantSku: item.replacementSku });
-        await inv?.releaseStock(item.quantity);
+        if (inv) {
+          const preAvailable = inv.availableStock;
+          const preReserved = inv.reservedStock;
+          if (await inv.releaseStock(item.quantity)) {
+            await locationInventoryService.syncFromStorefrontEvent({
+              sku: item.replacementSku,
+              movementType: 'order_release',
+              quantity: item.quantity,
+              preAvailable,
+              preReserved,
+              reason: `Released held replacement after exchange ${moved.returnNumber} was rejected`,
+              referenceType: 'return_request',
+              referenceId: moved._id as any,
+              referenceNumber: moved.returnNumber,
+            });
+          }
+        }
       }
     } else if (status === 'replacement_dispatched') {
       // The replacement leaves the shelf and the original pair comes back
       for (const item of moved.items) {
         if (item.replacementSku) {
           const inv = await Inventory.findOne({ variantSku: item.replacementSku });
-          await inv?.confirmFulfillment(item.quantity);
+          if (inv) {
+            const preAvailable = inv.availableStock;
+            const preReserved = inv.reservedStock;
+            if (await inv.confirmFulfillment(item.quantity)) {
+              await locationInventoryService.syncFromStorefrontEvent({
+                sku: item.replacementSku,
+                movementType: 'order_fulfill',
+                quantity: item.quantity,
+                preAvailable,
+                preReserved,
+                reason: `Dispatched replacement pair for exchange ${moved.returnNumber}`,
+                referenceType: 'return_request',
+                referenceId: moved._id as any,
+                referenceNumber: moved.returnNumber,
+              });
+            }
+          }
           await Product.updateOne(
             { 'variants.sku': item.replacementSku },
             { $inc: { 'variants.$.stock': -item.quantity } }
           );
         }
-        await restock(item.sku, item.quantity);
+        await restock(item.sku, item.quantity, {
+          reason: `Restocked original pair from exchange ${moved.returnNumber}`,
+          type: 'return_request',
+          id: moved._id as any,
+          number: moved.returnNumber,
+        });
       }
     } else if (status === 'refund_processed') {
       for (const item of moved.items) {
-        await restock(item.sku, item.quantity);
+        await restock(item.sku, item.quantity, {
+          reason: `Restocked returned pair for return ${moved.returnNumber}`,
+          type: 'return_request',
+          id: moved._id as any,
+          number: moved.returnNumber,
+        });
       }
     }
 

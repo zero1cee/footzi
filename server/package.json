@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "seed": "tsx src/scripts/seed.ts",
+    "backfill:locations": "tsx src/scripts/backfillLocations.ts",
     "test": "vitest",
     "seed:demo-admin": "tsx src/scripts/ensureDemoAdmin.ts",
     "typecheck": "tsc --noEmit"

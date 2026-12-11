@@ -10,20 +10,18 @@ import {
   PackageCheck,
   AlertTriangle,
   ArrowUpRight,
+  Info,
+  Building2,
 } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
+import { AdminTab, formatISTDateTime } from './adminUtils';
 
-type AdminTab =
-  | 'overview'
-  | 'sales'
-  | 'orders'
-  | 'customers'
-  | 'suppliers'
-  | 'products'
-  | 'coupons'
-  | 'returns'
-  | 'inventory'
-  | 'settings';
+export interface OverviewDateFilter {
+  presetDays: 7 | 30 | 90 | 365 | 'custom';
+  from: string;
+  to: string;
+  explicit?: boolean;
+}
 
 interface Props {
   analytics: any;
@@ -33,6 +31,12 @@ interface Props {
   salesPeriod: 7 | 30;
   onChangeSalesPeriod: (days: 7 | 30) => void;
   onNavigate: (tab: AdminTab) => void;
+  analyticsError?: string | null;
+  onRetryAnalytics?: () => void;
+  overviewFilter?: OverviewDateFilter;
+  onChangeOverviewFilter?: (next: OverviewDateFilter) => void;
+  onOpenOrderSearch?: (orderNumber: string) => void;
+  onOpenInventoryFilter?: (opts: { locationId?: string; stockState?: string }) => void;
 }
 
 const CARD = 'bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.03)] border border-[#E5E8E3]/80 transition-transform duration-300';
@@ -66,10 +70,27 @@ export const OverviewAnalyticsGrid: React.FC<Props> = ({
   salesPeriod,
   onChangeSalesPeriod,
   onNavigate,
+  analyticsError,
+  onRetryAnalytics,
+  overviewFilter,
+  onChangeOverviewFilter,
+  onOpenOrderSearch,
+  onOpenInventoryFilter,
 }) => {
   const metrics = analytics?.metrics || {};
+  const kpis = analytics?.kpis;
+  const definitions = analytics?.definitions;
+  const queues = analytics?.queues;
+  const locationSummary: any[] = analytics?.locationSummary || [];
+  const topVariants: any[] = analytics?.topVariants || [];
+  const recentActivity: any[] = analytics?.recentActivity || [];
   const recentOrders: any[] = analytics?.recentOrders || [];
   const lowStockVariants: any[] = analytics?.lowStockVariants || [];
+
+  const [showDefinitions, setShowDefinitions] = useState(false);
+  const [fromDraft, setFromDraft] = useState(overviewFilter?.from || '');
+  const [toDraft, setToDraft] = useState(overviewFilter?.to || '');
+  const [rangeError, setRangeError] = useState<string | null>(null);
 
   // Build 7 clean daily bars from the live sales series (or aggregate recentOrders as graceful fallback)
   const chartBars = useMemo(() => {
@@ -207,6 +228,117 @@ export const OverviewAnalyticsGrid: React.FC<Props> = ({
 
   return (
     <div className="space-y-5">
+      {analyticsError && (
+        <div
+          role="alert"
+          className="rounded-[20px] bg-red-50 border border-red-200 px-5 py-4 text-xs text-red-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div>
+            <p className="font-semibold">Live operational analytics failed to load</p>
+            <p className="mt-0.5 text-red-800">{analyticsError} — metrics below do not represent complete live data.</p>
+          </div>
+          {onRetryAnalytics && (
+            <button
+              type="button"
+              onClick={onRetryAnalytics}
+              className="px-3 py-1.5 rounded-xl bg-white border border-red-300 font-semibold text-red-900 hover:bg-red-100 self-start sm:self-center"
+            >
+              Retry Live Sync
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Owner Reporting Period Bar & Metric Definitions */}
+      {onChangeOverviewFilter && (
+        <div className="bg-white rounded-[20px] px-5 py-3.5 border border-[#E5E8E3]/80 shadow-[0_2px_16px_rgba(0,0,0,0.02)] space-y-2">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Overview date range">
+              {([7, 30, 90, 365] as const).map((d) => {
+                const active = overviewFilter?.presetDays === d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setRangeError(null);
+                      onChangeOverviewFilter({ presetDays: d, from: '', to: '', explicit: true });
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                      active ? 'bg-[#111311] text-white' : 'bg-[#F4F6F3] text-[#454A44] hover:bg-[#E7EBE5]'
+                    }`}
+                  >
+                    {d === 365 ? '1 year' : `${d} days`}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setShowDefinitions((v) => !v)}
+                aria-expanded={showDefinitions}
+                className="ml-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs text-[#3B664A] hover:bg-[#EAF2EC]"
+              >
+                <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                Metric definitions
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setRangeError(null);
+                if (!fromDraft || !toDraft) {
+                  setRangeError('Choose both start and end dates.');
+                  return;
+                }
+                if (fromDraft > toDraft) {
+                  setRangeError('Start date cannot be after end date.');
+                  return;
+                }
+                onChangeOverviewFilter({ presetDays: 'custom', from: fromDraft, to: toDraft, explicit: true });
+              }}
+              className="flex flex-wrap items-center gap-2 text-xs"
+            >
+              <label htmlFor="ov-from" className="text-[#6E736D]">From</label>
+              <input
+                id="ov-from"
+                type="date"
+                value={fromDraft}
+                onChange={(e) => setFromDraft(e.target.value)}
+                className="border border-[#DFE3DC] rounded-xl px-2.5 py-1 text-xs"
+              />
+              <label htmlFor="ov-to" className="text-[#6E736D]">To</label>
+              <input
+                id="ov-to"
+                type="date"
+                value={toDraft}
+                onChange={(e) => setToDraft(e.target.value)}
+                className="border border-[#DFE3DC] rounded-xl px-2.5 py-1 text-xs"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-xl bg-[#F4F6F3] border border-[#DFE3DC] font-medium text-[#181A18] hover:bg-[#E7EBE5]"
+              >
+                Apply
+              </button>
+            </form>
+          </div>
+
+          {rangeError && <p role="alert" className="text-xs text-red-700">{rangeError}</p>}
+
+          {showDefinitions && definitions && (
+            <dl className="pt-2 border-t border-[#ECEEEB] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 text-[11px] text-[#454A44]">
+              <div><dt className="font-semibold text-[#111311]">Gross Sales</dt><dd>{definitions.grossSales}</dd></div>
+              <div><dt className="font-semibold text-[#111311]">Net Sales</dt><dd>{definitions.netSales}</dd></div>
+              <div><dt className="font-semibold text-[#111311]">Average Order Value</dt><dd>{definitions.averageOrderValue}</dd></div>
+              <div><dt className="font-semibold text-[#111311]">Paid Orders</dt><dd>{definitions.paidOrders}</dd></div>
+              <div><dt className="font-semibold text-[#111311]">Comparison Window</dt><dd>{definitions.comparisonPeriod}</dd></div>
+            </dl>
+          )}
+        </div>
+      )}
+
       {/* Row 1: 3 Equal Rounded KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Card 1 */}
@@ -229,15 +361,28 @@ export const OverviewAnalyticsGrid: React.FC<Props> = ({
           </div>
           <div className="flex items-baseline flex-wrap gap-2.5">
             <span className="text-2xl sm:text-[30px] font-semibold tracking-tight text-[#181A18] tabular-nums">
-              {formatINR(metrics.totalRevenue || 0)}
+              {formatINR(kpis ? kpis.netSales : (metrics.totalRevenue || 0))}
             </span>
             <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#E3F2E7] text-[#2F6242] text-[11px] font-semibold">
-              <ArrowUpRight className="w-3 h-3" /> {metrics.totalPaidOrders || 0} paid
+              <ArrowUpRight className="w-3 h-3" /> {kpis ? kpis.paidOrders : (metrics.totalPaidOrders || 0)} paid
             </span>
             <span className="text-xs text-[#6E736D]">
-              {metrics.refundedFromPaid > 0 ? `${formatINR(metrics.refundedFromPaid)} refunded` : 'Net after refunds'}
+              {(kpis ? kpis.refunds : metrics.refundedFromPaid) > 0
+                ? `${formatINR(kpis ? kpis.refunds : metrics.refundedFromPaid)} refunded`
+                : 'Net after refunds'}
             </span>
+            {kpis?.netSalesDeltaPercent !== null && kpis?.netSalesDeltaPercent !== undefined && (
+              <span className="text-[11px] font-medium text-[#3B664A]">
+                {kpis.netSalesDeltaPercent >= 0 ? '+' : ''}
+                {kpis.netSalesDeltaPercent}% vs prior
+              </span>
+            )}
           </div>
+          {kpis && (
+            <p className="text-[11px] text-[#6E736D] mt-2">
+              Gross: {formatINR(kpis.grossSales)} · AOV: {formatINR(kpis.averageOrderValue)}
+            </p>
+          )}
         </div>
 
         {/* Card 2 */}
@@ -260,15 +405,26 @@ export const OverviewAnalyticsGrid: React.FC<Props> = ({
           </div>
           <div className="flex items-baseline flex-wrap gap-2.5">
             <span className="text-2xl sm:text-[30px] font-semibold tracking-tight text-[#181A18] tabular-nums">
-              {metrics.totalOrdersCount || 0}
+              {kpis ? kpis.ordersCount : (metrics.totalOrdersCount || 0)}
             </span>
             <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#E3F2E7] text-[#2F6242] text-[11px] font-semibold">
               <ArrowUpRight className="w-3 h-3" /> {conversionRate}%
             </span>
             <span className="text-xs text-[#6E736D]">
-              {metrics.totalPaidOrders || 0} completed checkouts
+              {kpis ? kpis.paidOrders : (metrics.totalPaidOrders || 0)} completed checkouts
             </span>
+            {kpis?.ordersDeltaPercent !== null && kpis?.ordersDeltaPercent !== undefined && (
+              <span className="text-[11px] font-medium text-[#5B5896]">
+                {kpis.ordersDeltaPercent >= 0 ? '+' : ''}
+                {kpis.ordersDeltaPercent}% vs prior
+              </span>
+            )}
           </div>
+          {kpis && (
+            <p className="text-[11px] text-[#6E736D] mt-2">
+              {kpis.returnsCount || 0} returns requested in selected period
+            </p>
+          )}
         </div>
 
         {/* Card 3 */}
@@ -282,7 +438,7 @@ export const OverviewAnalyticsGrid: React.FC<Props> = ({
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('suppliers')}
+              onClick={() => onNavigate('suppliers_dropship')}
               aria-label="Open Fulfillment Queue"
               className="w-8 h-8 rounded-full border border-[#E5E8E3] text-[#6E736D] hover:text-[#181A18] hover:border-[#C5CBC3] flex items-center justify-center transition-colors"
             >
@@ -302,6 +458,63 @@ export const OverviewAnalyticsGrid: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* Operational Attention Queues Strip */}
+      {queues && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {[
+            {
+              label: 'Awaiting Fulfillment',
+              value: queues.ordersAwaitingFulfillment ?? 0,
+              hint: queues.ordersNeedingRefund > 0 ? `${queues.ordersNeedingRefund} refund due` : 'Paid orders to pack',
+              onClick: () => onNavigate('orders'),
+            },
+            {
+              label: 'Pending Returns',
+              value: queues.pendingReturns ?? 0,
+              hint: 'Exchanges & refunds',
+              onClick: () => onNavigate('returns'),
+            },
+            {
+              label: 'Low Stock Variants',
+              value: queues.lowStockCount ?? 0,
+              hint: 'Available <= 3',
+              onClick: () =>
+                onOpenInventoryFilter ? onOpenInventoryFilter({ stockState: 'low_stock' }) : onNavigate('inventory'),
+            },
+            {
+              label: 'Out-of-Stock SKUs',
+              value: queues.outOfStockCount ?? 0,
+              hint: 'Zero available',
+              onClick: () =>
+                onOpenInventoryFilter ? onOpenInventoryFilter({ stockState: 'out_of_stock' }) : onNavigate('inventory'),
+            },
+            {
+              label: 'Open Factory POs',
+              value: queues.openPurchaseOrders ?? 0,
+              hint: 'Submitted / partial',
+              onClick: () => onNavigate('purchase_orders'),
+            },
+            {
+              label: 'Transfers In Transit',
+              value: queues.transfersAwaitingReceipt ?? 0,
+              hint: `${queues.openTransfers ?? 0} total open`,
+              onClick: () => onNavigate('locations'),
+            },
+          ].map((q) => (
+            <button
+              key={q.label}
+              type="button"
+              onClick={q.onClick}
+              className="text-left bg-white rounded-[20px] p-4 border border-[#E5E8E3]/80 hover:border-[#3B664A]/45 shadow-[0_2px_12px_rgba(0,0,0,0.02)] transition-colors"
+            >
+              <p className="text-[11px] font-medium text-[#6E736D] truncate">{q.label}</p>
+              <p className="text-2xl font-semibold text-[#181A18] tabular-nums mt-1">{q.value}</p>
+              <p className="text-[10px] text-[#3B664A] mt-0.5 truncate">{q.hint}</p>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Row 2: Asymmetric Mid Grid (Report Sales Bar Chart + Catalog Breakdown Donut) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -530,7 +743,17 @@ export const OverviewAnalyticsGrid: React.FC<Props> = ({
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-xs font-semibold text-[#181A18] truncate">{ord.customerName || ord.orderNumber}</p>
+                        {onOpenOrderSearch ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenOrderSearch(ord.orderNumber)}
+                            className="text-xs font-semibold text-[#181A18] hover:underline truncate"
+                          >
+                            {ord.customerName || ord.orderNumber}
+                          </button>
+                        ) : (
+                          <p className="text-xs font-semibold text-[#181A18] truncate">{ord.customerName || ord.orderNumber}</p>
+                        )}
                         {ord.paymentDetails?.method === 'cod' && (
                           <span className="text-[10px] font-mono uppercase bg-[#F6EFE2] text-[#8E6F3E] px-1.5 py-0.5 rounded">
                             COD
@@ -602,6 +825,120 @@ export const OverviewAnalyticsGrid: React.FC<Props> = ({
           )}
         </div>
       </div>
+
+      {/* Row 4: Location Stock Summary, Top-Selling Variants & Recent Audit Activity */}
+      {(locationSummary.length > 0 || topVariants.length > 0 || recentActivity.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className={`lg:col-span-5 ${CARD}`}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold text-[#181A18] flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-[#3B664A]" aria-hidden="true" />
+                Location Stock Summary
+              </h2>
+              <button
+                type="button"
+                onClick={() => onNavigate('locations')}
+                className="text-xs font-medium text-[#6E736D] hover:text-[#181A18]"
+              >
+                Manage Locations
+              </button>
+            </div>
+            {locationSummary.length === 0 ? (
+              <p className="text-xs text-[#6E736D]">No location balances recorded yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {locationSummary.map((loc: any) => (
+                  <button
+                    key={loc._id || loc.code}
+                    type="button"
+                    onClick={() =>
+                      onOpenInventoryFilter
+                        ? onOpenInventoryFilter({ locationId: loc._id })
+                        : onNavigate('inventory')
+                    }
+                    className="w-full text-left rounded-2xl bg-[#F8FAF7] hover:bg-[#EEF2EC] border border-[#E5E8E3] p-3.5 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#111311]">
+                        {loc.name} <span className="font-mono text-[11px] text-[#6E736D]">({loc.code})</span>
+                      </span>
+                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white border border-[#DFE3DC] text-[#454A44]">
+                        {loc.type}
+                        {loc.isDemo ? ' · Demo' : ''}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#454A44] mt-1 tabular-nums">
+                      On-hand: <strong>{loc.stock?.onHandTotal ?? 0}</strong> · Reserved: {loc.stock?.reservedTotal ?? 0} · Available:{' '}
+                      <strong className="text-[#3B664A]">{loc.stock?.availableTotal ?? 0}</strong>
+                      {(loc.stock?.outOfStockCount ?? 0) > 0 && ` · ${loc.stock.outOfStockCount} out`}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className={`lg:col-span-4 ${CARD}`}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold text-[#181A18]">Top-Selling Variants</h2>
+              <button
+                type="button"
+                onClick={() => onNavigate('sales')}
+                className="text-xs font-medium text-[#6E736D] hover:text-[#181A18]"
+              >
+                Full Report
+              </button>
+            </div>
+            {topVariants.length === 0 ? (
+              <p className="text-xs text-[#6E736D] py-4">No variant sales recorded in the selected date range.</p>
+            ) : (
+              <div className="divide-y divide-[#ECEEEB]">
+                {topVariants.slice(0, 5).map((tv: any) => (
+                  <div key={tv.sku} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#181A18] truncate">{tv.name}</p>
+                      <p className="text-[11px] text-[#6E736D] font-mono truncate">
+                        {tv.sku} · {tv.color} · {tv.size}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums">
+                      <p className="font-semibold text-[#111311]">{tv.units} pairs</p>
+                      <p className="text-[11px] text-[#6E736D]">{formatINR(tv.revenue)}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className={`lg:col-span-3 ${CARD}`}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold text-[#181A18]">Recent Activity</h2>
+              <button
+                type="button"
+                onClick={() => onNavigate('audit')}
+                className="text-xs font-medium text-[#6E736D] hover:text-[#181A18]"
+              >
+                Audit Log
+              </button>
+            </div>
+            {recentActivity.length === 0 ? (
+              <p className="text-xs text-[#6E736D] py-4">No recent operational events recorded yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {recentActivity.slice(0, 5).map((act: any) => (
+                  <div key={act._id} className="text-xs border-b border-[#F0F2EE] pb-2 last:border-b-0">
+                    <p className="font-medium text-[#181A18]">{act.summary}</p>
+                    <p className="text-[10px] text-[#6E736D] mt-0.5">
+                      {formatISTDateTime(act.createdAt)} · {act.actorEmail || act.actorRole || 'System'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
