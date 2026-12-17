@@ -16,8 +16,8 @@ export type CouponCheck =
   | { ok: false; reason: string };
 
 // A cancelled or expired order gives its redemption back
-const redemptions = (filter: Record<string, unknown>) =>
-  Order.countDocuments({ ...filter, orderStatus: { $ne: 'cancelled' } });
+const redemptions = (filter: Record<string, unknown>, session?: mongoose.ClientSession) =>
+  Order.countDocuments({ ...filter, orderStatus: { $ne: 'cancelled' } }).session(session ?? null);
 
 /**
  * Whose orders count as "this customer's". A signed-in customer: their account's orders, plus any guest order
@@ -51,9 +51,15 @@ export class CouponService {
    * per-user limit) are enforced; without one (a guest previewing) only the general
    * rules are checked, and the order itself re-checks everything.
    */
-  async evaluate(rawCode: unknown, subtotal: number, userId?: string, email?: string): Promise<CouponCheck> {
+  async evaluate(
+    rawCode: unknown,
+    subtotal: number,
+    userId?: string,
+    email?: string,
+    session?: mongoose.ClientSession
+  ): Promise<CouponCheck> {
     const code = normalizeCode(rawCode);
-    const coupon = code ? await Coupon.findOne({ code }) : null;
+    const coupon = code ? await Coupon.findOne({ code }).session(session ?? null) : null;
     if (!coupon || !coupon.isActive) return { ok: false, reason: 'This coupon code is not valid.' };
     if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) return { ok: false, reason: 'This coupon has expired.' };
     if (subtotal < coupon.minOrderValue) {
@@ -62,15 +68,15 @@ export class CouponService {
 
     const who = customerFilter(userId, email);
     if (who) {
-      if (coupon.firstOrderOnly && (await redemptions(who)) > 0) {
+      if (coupon.firstOrderOnly && (await redemptions(who, session)) > 0) {
         return { ok: false, reason: 'This coupon is only for your first order.' };
       }
-      if (coupon.perUserLimit && (await redemptions({ ...who, couponCode: code })) >= coupon.perUserLimit) {
+      if (coupon.perUserLimit && (await redemptions({ ...who, couponCode: code }, session)) >= coupon.perUserLimit) {
         return { ok: false, reason: 'You have already used this coupon.' };
       }
     }
 
-    if (coupon.usageLimit && (await redemptions({ couponCode: code })) >= coupon.usageLimit) {
+    if (coupon.usageLimit && (await redemptions({ couponCode: code }, session)) >= coupon.usageLimit) {
       return { ok: false, reason: 'This coupon has been fully redeemed.' };
     }
 

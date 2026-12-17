@@ -50,6 +50,8 @@ describe('monitoring and safe failures', () => {
       // The rest of the protection is untouched
       expect(res.headers['content-security-policy']).toContain("frame-src https://api.razorpay.com https://checkout.razorpay.com");
       expect(res.headers['content-security-policy']).toContain("script-src 'self' https://checkout.razorpay.com");
+      expect(res.headers['content-security-policy']).toContain('https://www.googletagmanager.com');
+      expect(res.headers['content-security-policy']).toContain('https://connect.facebook.net');
       expect(res.headers['x-content-type-options']).toBe('nosniff');
       expect(res.headers['strict-transport-security']).toBeDefined();
     });
@@ -153,20 +155,31 @@ describe('monitoring and safe failures', () => {
   });
 
   describe('production secret validation', () => {
-    it('rejects missing or public repository placeholder JWT and ORDER_LINK secrets', () => {
+    it('rejects missing or public repository placeholder JWT, ORDER_LINK, and Razorpay secrets', () => {
       const problems = findEnvProblems({
         MONGODB_URI: 'mongodb://localhost:27017/footzi',
         JWT_SECRET: 'footzi_taj_crafts_production_jwt_secret_2026',
         ORDER_LINK_SECRET: 'footzi_order_link_secret_2026',
       } as any);
-      expect(problems).toHaveLength(2);
+      expect(problems).toHaveLength(4);
 
       const clean = findEnvProblems({
         MONGODB_URI: 'mongodb://localhost:27017/footzi',
         JWT_SECRET: 'a'.repeat(48),
         ORDER_LINK_SECRET: 'b'.repeat(48),
+        RAZORPAY_KEY_ID: 'rzp_live_123456',
+        RAZORPAY_KEY_SECRET: 'secret_live_123456',
+        RAZORPAY_WEBHOOK_SECRET: 'whsec_live_123456',
       } as any);
       expect(clean).toHaveLength(0);
+
+      const demoOptIn = findEnvProblems({
+        MONGODB_URI: 'mongodb://localhost:27017/footzi',
+        JWT_SECRET: 'a'.repeat(48),
+        ORDER_LINK_SECRET: 'b'.repeat(48),
+        ALLOW_DEMO_PAYMENT: 'true',
+      } as any);
+      expect(demoOptIn).toHaveLength(0);
     });
   });
 });

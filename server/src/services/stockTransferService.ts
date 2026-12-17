@@ -8,6 +8,7 @@ import { InventoryMovement } from '../models/InventoryMovement.js';
 import { withIdempotency } from '../models/IdempotencyKey.js';
 import { AuditActor, locationInventoryService } from './locationInventoryService.js';
 import { stockAlertService } from './stockAlertService.js';
+import { runInTransaction } from '../utils/transaction.js';
 
 const escapeRegex = (v: string): string => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const makeTransferNumber = () => `TRF-FTZ-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -281,41 +282,45 @@ export class StockTransferService {
       const dispatchedLines = existing.toObject().lines.map((l) => ({ ...l, dispatchedQty: l.requestedQty }));
       const totalDispatchedQty = dispatchedLines.reduce((s, l) => s + l.dispatchedQty, 0);
 
-      const claimed = await StockTransfer.findOneAndUpdate(
-        { _id: existing._id, status: 'approved' },
-        {
-          $set: {
-            status: 'dispatched',
-            lines: dispatchedLines,
-            totalDispatchedQty,
-            dispatchedAt: new Date(),
-            dispatchedBy: actor?.email,
+      const claimed = await runInTransaction(async (session) => {
+        const txClaimed = await StockTransfer.findOneAndUpdate(
+          { _id: existing._id, status: 'approved' },
+          {
+            $set: {
+              status: 'dispatched',
+              lines: dispatchedLines,
+              totalDispatchedQty,
+              dispatchedAt: new Date(),
+              dispatchedBy: actor?.email,
+            },
           },
-        },
-        { returnDocument: 'after' }
-      );
+          { returnDocument: 'after', ...(session ? { session } : {}) }
+        );
 
-      if (!claimed) {
-        throw new Error('This stock transfer was just updated by someone else. Refresh and try again.');
-      }
+        if (!txClaimed) {
+          throw new Error('This stock transfer was just updated by someone else. Refresh and try again.');
+        }
 
-      for (const line of claimed.lines) {
-        await locationInventoryService.applyLocationStockMutation({
-          location: fromLoc,
-          sku: line.sku,
-          onHandDelta: -line.dispatchedQty,
-          availableDelta: 0,
-          reservedDelta: -line.dispatchedQty,
-          movementType: 'transfer_out',
-          reason: `Dispatched transfer ${claimed.transferNumber} to ${claimed.toLocationSnapshot.code}`,
-          referenceType: 'stock_transfer',
-          referenceId: claimed._id as mongoose.Types.ObjectId,
-          referenceNumber: claimed.transferNumber,
-          relatedLocation: { _id: claimed.toLocation, code: claimed.toLocationSnapshot.code } as any,
-          actor,
-          idempotencyKey: `trf-out:${claimed._id}:${line.sku}`,
-        });
-      }
+        for (const line of txClaimed.lines) {
+          await locationInventoryService.applyLocationStockMutation({
+            location: fromLoc,
+            sku: line.sku,
+            onHandDelta: -line.dispatchedQty,
+            availableDelta: 0,
+            reservedDelta: -line.dispatchedQty,
+            movementType: 'transfer_out',
+            reason: `Dispatched transfer ${txClaimed.transferNumber} to ${txClaimed.toLocationSnapshot.code}`,
+            referenceType: 'stock_transfer',
+            referenceId: txClaimed._id as mongoose.Types.ObjectId,
+            referenceNumber: txClaimed.transferNumber,
+            relatedLocation: { _id: txClaimed.toLocation, code: txClaimed.toLocationSnapshot.code } as any,
+            actor,
+            idempotencyKey: `trf-out:${txClaimed._id}:${line.sku}`,
+            session,
+          });
+        }
+        return txClaimed;
+      });
 
       await locationInventoryService.writeAuditLog({
         action: 'stock_transfer.dispatched',
@@ -460,97 +465,111 @@ export class StockTransferService {
       );
       const nextStatus = allReconciled ? 'received' : 'partially_received';
 
-      const updated = await StockTransfer.findOneAndUpdate(
-        {
-          _id: transfer._id,
-          status: transfer.status,
-          totalReceivedQty: transfer.totalReceivedQty,
-          totalDamagedQty: transfer.totalDamagedQty,
-          totalMissingQty: transfer.totalMissingQty,
-        },
-        {
-          $set: {
-            lines: updatedLines,
-            totalReceivedQty,
-            totalDamagedQty,
-            totalMissingQty,
-            status: nextStatus,
-            ...(allReconciled ? { receivedAt: new Date(), receivedBy: actor?.email } : {}),
+      const { updated, receipt } = await runInTransaction(async (session) => {
+        const txUpdated = await StockTransfer.findOneAndUpdate(
+          {
+            _id: transfer._id,
+            status: transfer.status,
+            totalReceivedQty: transfer.totalReceivedQty,
+            totalDamagedQty: transfer.totalDamagedQty,
+            totalMissingQty: transfer.totalMissingQty,
           },
-        },
-        { returnDocument: 'after' }
-      );
+          {
+            $set: {
+              lines: updatedLines,
+              totalReceivedQty,
+              totalDamagedQty,
+              totalMissingQty,
+              status: nextStatus,
+              ...(allReconciled ? { receivedAt: new Date(), receivedBy: actor?.email } : {}),
+            },
+          },
+          { returnDocument: 'after', ...(session ? { session } : {}) }
+        );
 
-      if (!updated) {
-        throw new Error('This stock transfer was updated concurrently. Please refresh and try again.');
-      }
-
-      const receipt = await StockTransferReceipt.create({
-        receiptNumber: makeReceiptNumber(),
-        stockTransfer: updated._id,
-        transferNumber: updated.transferNumber,
-        location: toLoc._id,
-        locationCode: toLoc.code,
-        idempotencyKey: data.idempotencyKey?.trim() || undefined,
-        notes: data.notes?.trim() || '',
-        receivedBy: actor?.email,
-        receivedAt: new Date(),
-        lines: receiptLines,
-      });
-
-      for (const rl of receiptLines) {
-        if (rl.receivedQty > 0) {
-          await locationInventoryService.applyLocationStockMutation({
-            location: toLoc,
-            sku: rl.sku,
-            onHandDelta: rl.receivedQty,
-            availableDelta: rl.receivedQty,
-            reservedDelta: 0,
-            movementType: 'transfer_in',
-            reason: `Transfer receipt ${receipt.receiptNumber} from ${transfer.fromLocationSnapshot.code} (${updated.transferNumber})`,
-            referenceType: 'stock_transfer',
-            referenceId: updated._id as mongoose.Types.ObjectId,
-            referenceNumber: updated.transferNumber,
-            relatedLocation: fromLoc ?? undefined,
-            actor,
-            idempotencyKey: `trf-in:${receipt._id}:${rl.sku}`,
-          });
+        if (!txUpdated) {
+          throw new Error('This stock transfer was updated concurrently. Please refresh and try again.');
         }
 
-        if (rl.damagedQty + rl.missingQty > 0) {
-          const bal = await locationInventoryService.ensureLocationBalanceForSku(rl.sku, toLoc);
-          if (bal) {
-            await InventoryMovement.create({
-              variantSku: rl.sku,
-              product: bal.product,
-              size: rl.size,
-              color: rl.color,
+        const [txReceipt] = await StockTransferReceipt.create(
+          [
+            {
+              receiptNumber: makeReceiptNumber(),
+              stockTransfer: txUpdated._id,
+              transferNumber: txUpdated.transferNumber,
               location: toLoc._id,
               locationCode: toLoc.code,
-              relatedLocation: fromLoc?._id,
-              relatedLocationCode: transfer.fromLocationSnapshot.code,
-              movementType: 'transfer_discrepancy',
-              quantityDelta: 0,
-              availableDelta: 0,
+              idempotencyKey: data.idempotencyKey?.trim() || undefined,
+              notes: data.notes?.trim() || '',
+              receivedBy: actor?.email,
+              receivedAt: new Date(),
+              lines: receiptLines,
+            },
+          ],
+          session ? { session } : undefined
+        );
+
+        for (const rl of receiptLines) {
+          if (rl.receivedQty > 0) {
+            await locationInventoryService.applyLocationStockMutation({
+              location: toLoc,
+              sku: rl.sku,
+              onHandDelta: rl.receivedQty,
+              availableDelta: rl.receivedQty,
               reservedDelta: 0,
-              onHandBefore: bal.onHand,
-              onHandAfter: bal.onHand,
-              availableBefore: bal.available,
-              availableAfter: bal.available,
-              reservedBefore: bal.reserved,
-              reservedAfter: bal.reserved,
-              reason: `Discrepancy on ${updated.transferNumber}: ${rl.damagedQty} damaged, ${rl.missingQty} missing${rl.note ? ` — ${rl.note}` : ''}`,
+              movementType: 'transfer_in',
+              reason: `Transfer receipt ${txReceipt.receiptNumber} from ${transfer.fromLocationSnapshot.code} (${txUpdated.transferNumber})`,
               referenceType: 'stock_transfer',
-              referenceId: updated._id,
-              referenceNumber: updated.transferNumber,
-              actorId: actor?.id && mongoose.isValidObjectId(actor.id) ? new mongoose.Types.ObjectId(actor.id) : undefined,
-              actorEmail: actor?.email?.toLowerCase(),
-              actorRole: actor?.role,
-              idempotencyKey: `trf-disc:${receipt._id}:${rl.sku}`,
+              referenceId: txUpdated._id as mongoose.Types.ObjectId,
+              referenceNumber: txUpdated.transferNumber,
+              relatedLocation: fromLoc ?? undefined,
+              actor,
+              idempotencyKey: `trf-in:${txReceipt._id}:${rl.sku}`,
+              session,
             });
           }
+
+          if (rl.damagedQty + rl.missingQty > 0) {
+            const bal = await locationInventoryService.ensureLocationBalanceForSku(rl.sku, toLoc);
+            if (bal) {
+              await InventoryMovement.create(
+                [
+                  {
+                    variantSku: rl.sku,
+                    product: bal.product,
+                    size: rl.size,
+                    color: rl.color,
+                    location: toLoc._id,
+                    locationCode: toLoc.code,
+                    relatedLocation: fromLoc?._id,
+                    relatedLocationCode: transfer.fromLocationSnapshot.code,
+                    movementType: 'transfer_discrepancy',
+                    quantityDelta: 0,
+                    availableDelta: 0,
+                    reservedDelta: 0,
+                    onHandBefore: bal.onHand,
+                    onHandAfter: bal.onHand,
+                    availableBefore: bal.available,
+                    availableAfter: bal.available,
+                    reservedBefore: bal.reserved,
+                    reservedAfter: bal.reserved,
+                    reason: `Discrepancy on ${txUpdated.transferNumber}: ${rl.damagedQty} damaged, ${rl.missingQty} missing${rl.note ? ` — ${rl.note}` : ''}`,
+                    referenceType: 'stock_transfer',
+                    referenceId: txUpdated._id,
+                    referenceNumber: txUpdated.transferNumber,
+                    actorId: actor?.id && mongoose.isValidObjectId(actor.id) ? new mongoose.Types.ObjectId(actor.id) : undefined,
+                    actorEmail: actor?.email?.toLowerCase(),
+                    actorRole: actor?.role,
+                    idempotencyKey: `trf-disc:${txReceipt._id}:${rl.sku}`,
+                  },
+                ],
+                session ? { session } : undefined
+              );
+            }
+          }
         }
-      }
+        return { updated: txUpdated, receipt: txReceipt };
+      });
 
       if (incomingGood > 0 && toLoc.fulfillsOnlineOrders) {
         const restockedSkus = receiptLines.filter((rl) => rl.receivedQty > 0).map((rl) => rl.sku);
@@ -578,46 +597,50 @@ export class StockTransferService {
   async cancel(id: string, reason?: string, actor?: AuditActor) {
     if (!mongoose.isValidObjectId(id)) throw new Error('Stock transfer not found.');
 
-    const before = await StockTransfer.findOneAndUpdate(
-      { _id: id, status: { $in: ['draft', 'approved'] } },
-      {
-        $set: {
-          status: 'cancelled',
-          cancelledAt: new Date(),
-          cancelledBy: actor?.email,
-          cancelReason: reason?.trim() || 'Cancelled before dispatch',
+    const before = await runInTransaction(async (session) => {
+      const txBefore = await StockTransfer.findOneAndUpdate(
+        { _id: id, status: { $in: ['draft', 'approved'] } },
+        {
+          $set: {
+            status: 'cancelled',
+            cancelledAt: new Date(),
+            cancelledBy: actor?.email,
+            cancelReason: reason?.trim() || 'Cancelled before dispatch',
+          },
         },
-      },
-      { returnDocument: 'before' }
-    );
+        { returnDocument: 'before', ...(session ? { session } : {}) }
+      );
 
-    if (!before) {
-      const current = await StockTransfer.findById(id).lean();
-      if (!current) throw new Error('Stock transfer not found.');
-      throw new Error(`Transfer ${current.transferNumber} in '${current.status}' state cannot be cancelled after dispatch.`);
-    }
+      if (!txBefore) {
+        const current = await StockTransfer.findById(id).session(session ?? null).lean();
+        if (!current) throw new Error('Stock transfer not found.');
+        throw new Error(`Transfer ${current.transferNumber} in '${current.status}' state cannot be cancelled after dispatch.`);
+      }
 
-    if (before.status === 'approved') {
-      const fromLoc = await Location.findById(before.fromLocation);
-      if (fromLoc) {
-        for (const line of before.lines) {
-          await locationInventoryService.applyLocationStockMutation({
-            location: fromLoc,
-            sku: line.sku,
-            onHandDelta: 0,
-            availableDelta: line.requestedQty,
-            reservedDelta: -line.requestedQty,
-            movementType: 'transfer_release',
-            reason: `Released reserved stock for cancelled transfer ${before.transferNumber}`,
-            referenceType: 'stock_transfer',
-            referenceId: before._id as mongoose.Types.ObjectId,
-            referenceNumber: before.transferNumber,
-            actor,
-            idempotencyKey: `trf-cancel:${before._id}:${line.sku}`,
-          });
+      if (txBefore.status === 'approved') {
+        const fromLoc = await Location.findById(txBefore.fromLocation).session(session ?? null);
+        if (fromLoc) {
+          for (const line of txBefore.lines) {
+            await locationInventoryService.applyLocationStockMutation({
+              location: fromLoc,
+              sku: line.sku,
+              onHandDelta: 0,
+              availableDelta: line.requestedQty,
+              reservedDelta: -line.requestedQty,
+              movementType: 'transfer_release',
+              reason: `Released reserved stock for cancelled transfer ${txBefore.transferNumber}`,
+              referenceType: 'stock_transfer',
+              referenceId: txBefore._id as mongoose.Types.ObjectId,
+              referenceNumber: txBefore.transferNumber,
+              actor,
+              idempotencyKey: `trf-cancel:${txBefore._id}:${line.sku}`,
+              session,
+            });
+          }
         }
       }
-    }
+      return txBefore;
+    });
 
     const cancelled = (await StockTransfer.findById(before._id).lean())!;
     await locationInventoryService.writeAuditLog({

@@ -19,7 +19,9 @@ export const connectDB = async (): Promise<void> => {
     });
     console.log(`[Footzi DB] MongoDB connected successfully to ${redact(uri)}`);
     await ensureDefaultCoupons().catch((e) => console.error('[Footzi DB] Could not seed default coupons:', e.message));
-    await ensureDemoAdminUser().catch((e) => console.error('[Footzi DB] Could not ensure demo admin:', e.message));
+    if (!isProduction || process.env.ENABLE_DEMO_ADMIN === 'true') {
+      await ensureDemoAdminUser().catch((e) => console.error('[Footzi DB] Could not ensure demo admin:', e.message));
+    }
   } catch (error: any) {
     if (isProduction) {
       // Without a database every request would hang; fail loudly so the host restarts us

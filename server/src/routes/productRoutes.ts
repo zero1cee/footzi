@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getProducts, getProductBySlug, addProductReview, suggestProducts } from '../controllers/productController.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, rejectDemoAdminWrite } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -14,6 +14,6 @@ router.get('/suggest', suggestProducts);
 router.get('/:slug', getProductBySlug);
 
 // POST /api/products/:id/reviews - Submit customer review
-router.post('/:id/reviews', authenticate, addProductReview);
+router.post('/:id/reviews', authenticate, rejectDemoAdminWrite, addProductReview);
 
 export default router;

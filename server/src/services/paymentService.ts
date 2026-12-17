@@ -12,10 +12,15 @@ import { emailService } from './emailService.js';
 import { OrderActor, orderFilterFor } from './orderAccess.js';
 import { locationInventoryService } from './locationInventoryService.js';
 import { withRetry } from '../utils/retry.js';
+import { isProduction } from '../config/env.js';
 
-// Demo mode = the server is running on the placeholder Razorpay credentials.
-const isDemoMode = (): boolean =>
-  RAZORPAY_CONFIG.key_id.includes('placeholder') || RAZORPAY_CONFIG.key_secret.includes('placeholder');
+// Demo mode = the server is running on placeholder Razorpay credentials (disabled in production unless ALLOW_DEMO_PAYMENT=true).
+export const isDemoMode = (): boolean => {
+  if (isProduction && process.env.ALLOW_DEMO_PAYMENT !== 'true') {
+    return false;
+  }
+  return RAZORPAY_CONFIG.key_id.includes('placeholder') || RAZORPAY_CONFIG.key_secret.includes('placeholder');
+};
 
 const safeEqual = (a: string, b: string): boolean => {
   const x = Buffer.from(a, 'utf8');
@@ -125,12 +130,8 @@ export class PaymentService {
       throw new Error('Associated payment record not found.');
     }
 
-    // Idempotency: a repeated verification of an already-paid order changes nothing
-    if (order.paymentStatus === 'paid') {
-      return this.alreadyPaidResult(order);
-    }
-
-    // Compute HMAC SHA256 signature
+    // Compute HMAC SHA256 signature BEFORE idempotent replay so unauthenticated callers
+    // cannot probe paid order payloads using only an orderId + gatewayOrderId.
     const generatedSignature = crypto
       .createHmac('sha256', RAZORPAY_CONFIG.key_secret)
       .update(`${razorpayOrderId}|${razorpayPaymentId}`)
@@ -143,6 +144,17 @@ export class PaymentService {
       safeEqual(generatedSignature, razorpaySignature) ||
       (isDemoMode() && razorpaySignature === 'mock_valid_signature_test_mode');
 
+    // Idempotency: a repeated verified verification of an already-paid order changes nothing
+    if (order.paymentStatus === 'paid') {
+      if (!isSignatureValid) {
+        return {
+          verified: false,
+          message: 'Payment verification failed: Signature mismatch.',
+        };
+      }
+      return this.alreadyPaidResult(order);
+    }
+
     if (order.orderStatus !== 'pending_payment') {
       // A genuine payment for an order that expired or was cancelled meanwhile: the
       // customer was charged for nothing, so it is refunded rather than just rejected.
@@ -153,40 +165,48 @@ export class PaymentService {
     }
 
     if (!isSignatureValid) {
-      payment.status = 'failed';
-      payment.failureReason = 'Cryptographic signature mismatch';
-      await payment.save();
+      await Payment.updateOne(
+        { _id: payment._id, status: { $ne: 'captured' } },
+        { $set: { status: 'failed', failureReason: 'Cryptographic signature mismatch' } }
+      );
 
-      // The order is closed so its stock is released exactly once and it cannot be retried
-      order.paymentStatus = 'failed';
-      order.orderStatus = 'cancelled';
-      order.statusHistory.push({
-        status: 'cancelled',
-        timestamp: new Date(),
-        note: 'Payment signature verification failed. Order cancelled and stock released.',
-      });
-      await order.save();
+      // Conditionally claim pending_payment so a bad signature never overwrites or releases stock on an order just paid by webhook
+      const failedOrder = await Order.findOneAndUpdate(
+        { _id: order._id, orderStatus: 'pending_payment', paymentStatus: { $ne: 'paid' } },
+        {
+          $set: { paymentStatus: 'failed', orderStatus: 'cancelled' },
+          $push: {
+            statusHistory: {
+              status: 'cancelled',
+              timestamp: new Date(),
+              note: 'Payment signature verification failed. Order cancelled and stock released.',
+            },
+          },
+        },
+        { returnDocument: 'after' }
+      );
 
-      // Release reserved inventory
-      for (const item of order.items) {
-        const inv = await Inventory.findOne({ variantSku: item.sku });
-        if (inv) {
-          const preAvailable = inv.availableStock;
-          const preReserved = inv.reservedStock;
-          const released = await inv.releaseStock(item.quantity);
-          if (released) {
-            await locationInventoryService.syncFromStorefrontEvent({
-              sku: item.sku,
-              movementType: 'order_release',
-              quantity: item.quantity,
-              allocations: item.allocations,
-              preAvailable,
-              preReserved,
-              reason: `Released stock after signature verification failure on ${order.orderNumber}`,
-              referenceType: 'customer_order',
-              referenceId: order._id as any,
-              referenceNumber: order.orderNumber,
-            });
+      if (failedOrder) {
+        for (const item of failedOrder.items) {
+          const inv = await Inventory.findOne({ variantSku: item.sku });
+          if (inv) {
+            const preAvailable = inv.availableStock;
+            const preReserved = inv.reservedStock;
+            const released = await inv.releaseStock(item.quantity);
+            if (released) {
+              await locationInventoryService.syncFromStorefrontEvent({
+                sku: item.sku,
+                movementType: 'order_release',
+                quantity: item.quantity,
+                allocations: item.allocations,
+                preAvailable,
+                preReserved,
+                reason: `Released stock after signature verification failure on ${failedOrder.orderNumber}`,
+                referenceType: 'customer_order',
+                referenceId: failedOrder._id as any,
+                referenceNumber: failedOrder.orderNumber,
+              });
+            }
           }
         }
       }
@@ -326,12 +346,16 @@ export class PaymentService {
     );
   }
 
-  private async refundLatePayment(payment: any): Promise<string> {
+  private async refundLatePayment(
+    payment: any,
+    reference = `late-payment:${payment._id}`,
+    reason = `Payment received after order ${payment.orderNumber} expired`
+  ): Promise<string> {
     try {
       await refundService.refundOrder({
         orderId: payment.order,
-        reference: `late-payment:${payment._id}`,
-        reason: `Payment received after order ${payment.orderNumber} expired`,
+        reference,
+        reason,
       });
       return 'Payment received after the order was cancelled; refunded automatically';
     } catch (error: any) {
@@ -412,7 +436,9 @@ export class PaymentService {
         await WebhookEvent.updateOne({ _id: webhookRecordId }, { $set: { status: 'processed', processedAt: new Date() } });
         return { status: 'processed', event, eventId };
       }
-      payment.webhookEvents.push(body);
+
+      // Append webhook audit payload atomically so late refunds never get overwritten by stale in-memory saves
+      await Payment.updateOne({ _id: payment._id }, { $push: { webhookEvents: body } });
 
       if (event === 'payment.captured') {
         const order = await Order.findById(payment.order);
@@ -421,7 +447,10 @@ export class PaymentService {
         // webhook is unauthenticated, so it is recorded but never trusted to pay.
         if (hasRealSecret && order) {
           if (paymentEntity.amount !== Math.round(order.total * 100)) {
-            payment.failureReason = 'Captured amount does not match the order total';
+            await Payment.updateOne(
+              { _id: payment._id },
+              { $set: { failureReason: 'Captured amount does not match the order total' } }
+            );
             console.error(`[Razorpay Webhook] Amount mismatch on order ${order.orderNumber}`);
           } else if (order.paymentStatus !== 'paid') {
             const outcome = await this.fulfillPaidOrder(
@@ -432,22 +461,46 @@ export class PaymentService {
               'confirmed-by-webhook'
             );
             if (outcome.status === 'not_payable') {
+              await Payment.updateOne(
+                { _id: payment._id },
+                { $set: { status: 'captured', gatewayPaymentId: paymentEntity.id } }
+              );
               payment.status = 'captured';
               payment.gatewayPaymentId = paymentEntity.id;
-              await payment.save();
-              payment.failureReason = await this.refundLatePayment(payment);
-              console.error(`[Razorpay Webhook] Payment for cancelled order ${order.orderNumber}: ${payment.failureReason}`);
+              const failureReason = await this.refundLatePayment(payment);
+              await Payment.updateOne({ _id: payment._id }, { $set: { failureReason } });
+              console.error(`[Razorpay Webhook] Payment for cancelled order ${order.orderNumber}: ${failureReason}`);
             }
+          } else if (
+            order.paymentDetails?.gatewayOrderId &&
+            order.paymentDetails.gatewayOrderId !== paymentEntity.order_id &&
+            payment.status !== 'captured'
+          ) {
+            // A second gateway order for an already-paid order was captured: record and refund the duplicate charge
+            await Payment.updateOne(
+              { _id: payment._id },
+              { $set: { status: 'captured', gatewayPaymentId: paymentEntity.id } }
+            );
+            payment.status = 'captured';
+            payment.gatewayPaymentId = paymentEntity.id;
+            const failureReason = await this.refundLatePayment(
+              payment,
+              `duplicate-payment:${payment._id}`,
+              `Duplicate payment captured for already-paid order ${order.orderNumber}`
+            );
+            await Payment.updateOne({ _id: payment._id }, { $set: { failureReason } });
+            console.error(`[Razorpay Webhook] Duplicate payment for paid order ${order.orderNumber}: ${failureReason}`);
           }
         } else {
-          payment.status = 'captured';
+          await Payment.updateOne({ _id: payment._id }, { $set: { status: 'captured' } });
         }
-      } else if (event === 'payment.failed' && payment.status !== 'captured') {
-        payment.status = 'failed';
-        payment.failureReason = paymentEntity.error_description || 'Gateway failed';
+      } else if (event === 'payment.failed') {
+        await Payment.updateOne(
+          { _id: payment._id, status: { $ne: 'captured' } },
+          { $set: { status: 'failed', failureReason: paymentEntity.error_description || 'Gateway failed' } }
+        );
       }
 
-      await payment.save();
       await WebhookEvent.updateOne({ _id: webhookRecordId }, { $set: { status: 'processed', processedAt: new Date() } });
 
       return { status: 'processed', event, eventId };

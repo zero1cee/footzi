@@ -306,7 +306,23 @@ export class LocationInventoryService {
       location: { $in: locIds },
     }).lean();
 
-    if (rows.length === 0) return;
+    if (rows.length === 0) {
+      const existingInv = await Inventory.findOne({ variantSku: sku }).select('product').lean();
+      if (existingInv) {
+        await Inventory.updateOne(
+          { variantSku: sku },
+          { $set: { availableStock: 0, reservedStock: 0 } },
+          session ? { session } : undefined
+        );
+        await Product.updateOne(
+          { _id: existingInv.product, 'variants.sku': sku },
+          { $set: { 'variants.$.stock': 0 } },
+          session ? { session } : undefined
+        );
+        cacheService.invalidatePrefix('products:');
+      }
+      return;
+    }
 
     const totalAvailable = rows.reduce((sum, r) => sum + Math.max(0, r.available), 0);
     const totalReserved = rows.reduce((sum, r) => sum + Math.max(0, r.reserved), 0);
@@ -336,41 +352,45 @@ export class LocationInventoryService {
     cacheService.invalidatePrefix('products:');
   }
 
-  private async recordMovementSafe(payload: {
-    variantSku: string;
-    product: mongoose.Types.ObjectId;
-    size: any;
-    color: string;
-    location: mongoose.Types.ObjectId;
-    locationCode: string;
-    relatedLocation?: mongoose.Types.ObjectId;
-    relatedLocationCode?: string;
-    movementType: MovementType;
-    quantityDelta: number;
-    availableDelta: number;
-    reservedDelta: number;
-    onHandBefore: number;
-    onHandAfter: number;
-    availableBefore: number;
-    availableAfter: number;
-    reservedBefore: number;
-    reservedAfter: number;
-    reason: string;
-    referenceType: MovementReferenceType;
-    referenceId?: mongoose.Types.ObjectId;
-    referenceNumber?: string;
-    actor?: AuditActor;
-    idempotencyKey?: string;
-  }) {
+  private async recordMovementSafe(
+    payload: {
+      variantSku: string;
+      product: mongoose.Types.ObjectId;
+      size: any;
+      color: string;
+      location: mongoose.Types.ObjectId;
+      locationCode: string;
+      relatedLocation?: mongoose.Types.ObjectId;
+      relatedLocationCode?: string;
+      movementType: MovementType;
+      quantityDelta: number;
+      availableDelta: number;
+      reservedDelta: number;
+      onHandBefore: number;
+      onHandAfter: number;
+      availableBefore: number;
+      availableAfter: number;
+      reservedBefore: number;
+      reservedAfter: number;
+      reason: string;
+      referenceType: MovementReferenceType;
+      referenceId?: mongoose.Types.ObjectId;
+      referenceNumber?: string;
+      actor?: AuditActor;
+      idempotencyKey?: string;
+    },
+    session?: ClientSession
+  ) {
     const { actor, ...rest } = payload;
     try {
-      return await InventoryMovement.create({
-        ...rest,
-        ...actorFields(actor),
-      });
+      const [created] = await InventoryMovement.create(
+        [{ ...rest, ...actorFields(actor) }],
+        session ? { session } : undefined
+      );
+      return created;
     } catch (err: any) {
       if (err?.code === 11000 && payload.idempotencyKey) {
-        return InventoryMovement.findOne({ idempotencyKey: payload.idempotencyKey });
+        return InventoryMovement.findOne({ idempotencyKey: payload.idempotencyKey }).session(session ?? null);
       }
       throw err;
     }
@@ -557,6 +577,7 @@ export class LocationInventoryService {
     relatedLocation?: ILocation;
     actor?: AuditActor;
     idempotencyKey?: string;
+    session?: ClientSession;
   }) {
     const sku = params.sku.trim().toUpperCase();
     const balance = await this.ensureLocationBalanceForSku(sku, params.location);
@@ -579,7 +600,7 @@ export class LocationInventoryService {
         },
         $set: { lastMovementAt: new Date() },
       },
-      { returnDocument: 'before' }
+      { returnDocument: 'before', ...(params.session ? { session: params.session } : {}) }
     );
 
     if (!beforeDoc) {
@@ -588,36 +609,39 @@ export class LocationInventoryService {
       );
     }
 
-    const afterDoc = (await LocationInventory.findById(balance._id).lean())!;
+    const afterDoc = (await LocationInventory.findById(balance._id).session(params.session ?? null).lean())!;
 
-    const movement = await this.recordMovementSafe({
-      variantSku: sku,
-      product: afterDoc.product,
-      size: afterDoc.size,
-      color: afterDoc.color,
-      location: params.location._id,
-      locationCode: params.location.code,
-      relatedLocation: params.relatedLocation?._id,
-      relatedLocationCode: params.relatedLocation?.code,
-      movementType: params.movementType,
-      quantityDelta: params.onHandDelta,
-      availableDelta: params.availableDelta,
-      reservedDelta: params.reservedDelta,
-      onHandBefore: beforeDoc.onHand,
-      onHandAfter: afterDoc.onHand,
-      availableBefore: beforeDoc.available,
-      availableAfter: afterDoc.available,
-      reservedBefore: beforeDoc.reserved,
-      reservedAfter: afterDoc.reserved,
-      reason: params.reason,
-      referenceType: params.referenceType,
-      referenceId: params.referenceId,
-      referenceNumber: params.referenceNumber,
-      actor: params.actor,
-      idempotencyKey: params.idempotencyKey,
-    });
+    const movement = await this.recordMovementSafe(
+      {
+        variantSku: sku,
+        product: afterDoc.product,
+        size: afterDoc.size,
+        color: afterDoc.color,
+        location: params.location._id,
+        locationCode: params.location.code,
+        relatedLocation: params.relatedLocation?._id,
+        relatedLocationCode: params.relatedLocation?.code,
+        movementType: params.movementType,
+        quantityDelta: params.onHandDelta,
+        availableDelta: params.availableDelta,
+        reservedDelta: params.reservedDelta,
+        onHandBefore: beforeDoc.onHand,
+        onHandAfter: afterDoc.onHand,
+        availableBefore: beforeDoc.available,
+        availableAfter: afterDoc.available,
+        reservedBefore: beforeDoc.reserved,
+        reservedAfter: afterDoc.reserved,
+        reason: params.reason,
+        referenceType: params.referenceType,
+        referenceId: params.referenceId,
+        referenceNumber: params.referenceNumber,
+        actor: params.actor,
+        idempotencyKey: params.idempotencyKey,
+      },
+      params.session
+    );
 
-    await this.syncStorefrontInventoryForSku(sku);
+    await this.syncStorefrontInventoryForSku(sku, params.session);
     return { before: beforeDoc, after: afterDoc, movement };
   }
 
@@ -668,22 +692,13 @@ export class LocationInventoryService {
           wh,
           { availableStock: params.preAvailable!, reservedStock: params.preReserved ?? 0 }
         );
-      } else {
-        const shortfall = qty - totalAvail;
-        if (shortfall > 0) {
-          await LocationInventory.updateOne(
-            { _id: whBal._id },
-            { $inc: { onHand: shortfall, available: shortfall } },
-            params.session ? { session: params.session } : undefined
-          );
-        }
+        balances = await LocationInventory.find({
+          variantSku: sku,
+          location: { $in: onlineLocs.map((l) => l._id) },
+        })
+          .session(params.session ?? null)
+          .lean();
       }
-      balances = await LocationInventory.find({
-        variantSku: sku,
-        location: { $in: onlineLocs.map((l) => l._id) },
-      })
-        .session(params.session ?? null)
-        .lean();
     }
 
     const normCity = params.shippingCity?.trim().toLowerCase() || '';
@@ -788,32 +803,36 @@ export class LocationInventoryService {
       referenceId?: mongoose.Types.ObjectId;
       referenceNumber?: string;
       actor?: AuditActor;
+      session?: ClientSession;
     }
   ): Promise<void> {
     for (const s of slices) {
-      await this.recordMovementSafe({
-        variantSku: s.sku,
-        product: s.product,
-        size: s.size,
-        color: s.color,
-        location: s.location,
-        locationCode: s.locationCode,
-        movementType: 'order_reserve',
-        quantityDelta: 0,
-        availableDelta: -s.quantity,
-        reservedDelta: s.quantity,
-        onHandBefore: s.onHandBefore,
-        onHandAfter: s.onHandAfter,
-        availableBefore: s.availableBefore,
-        availableAfter: s.availableAfter,
-        reservedBefore: s.reservedBefore,
-        reservedAfter: s.reservedAfter,
-        reason: meta.reason,
-        referenceType: meta.referenceType,
-        referenceId: meta.referenceId,
-        referenceNumber: meta.referenceNumber,
-        actor: meta.actor,
-      });
+      await this.recordMovementSafe(
+        {
+          variantSku: s.sku,
+          product: s.product,
+          size: s.size,
+          color: s.color,
+          location: s.location,
+          locationCode: s.locationCode,
+          movementType: 'order_reserve',
+          quantityDelta: 0,
+          availableDelta: -s.quantity,
+          reservedDelta: s.quantity,
+          onHandBefore: s.onHandBefore,
+          onHandAfter: s.onHandAfter,
+          availableBefore: s.availableBefore,
+          availableAfter: s.availableAfter,
+          reservedBefore: s.reservedBefore,
+          reservedAfter: s.reservedAfter,
+          reason: meta.reason,
+          referenceType: meta.referenceType,
+          referenceId: meta.referenceId,
+          referenceNumber: meta.referenceNumber,
+          actor: meta.actor,
+        },
+        meta.session
+      );
     }
   }
 
@@ -850,9 +869,12 @@ export class LocationInventoryService {
           ? { availableStock: params.preAvailable, reservedStock: params.preReserved }
           : undefined;
 
+      let remainingQty = totalQty;
       for (const slice of slices) {
-        const qty = Math.max(0, slice.quantity);
+        if (remainingQty <= 0) break;
+        const qty = Math.min(remainingQty, Math.max(0, slice.quantity));
         if (qty === 0) continue;
+        remainingQty -= qty;
 
         let targetLoc: ILocation | null = null;
         if (slice.location && mongoose.isValidObjectId(slice.location)) {

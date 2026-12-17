@@ -8,6 +8,7 @@ import { Product } from '../models/Product.js';
 import { withIdempotency } from '../models/IdempotencyKey.js';
 import { AuditActor, locationInventoryService } from './locationInventoryService.js';
 import { stockAlertService } from './stockAlertService.js';
+import { runInTransaction } from '../utils/transaction.js';
 
 const escapeRegex = (v: string): string => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const makePoNumber = () => `PO-FTZ-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -489,63 +490,72 @@ export class PurchaseOrderService {
       const allComplete = updatedLines.every((l) => l.receivedQty + l.damagedQty >= l.orderedQty);
       const nextStatus = allComplete ? 'received' : 'partially_received';
 
-      // Optimistic atomic transition: guards against concurrent receive races
-      const updatedPo = await PurchaseOrder.findOneAndUpdate(
-        {
-          _id: po._id,
-          status: po.status,
-          totalReceivedQty: po.totalReceivedQty,
-          totalDamagedQty: po.totalDamagedQty,
-        },
-        {
-          $set: {
-            lines: updatedLines,
-            totalReceivedQty: nextTotalReceived,
-            totalDamagedQty: nextTotalDamaged,
-            status: nextStatus,
-            ...(allComplete ? { receivedAt: new Date() } : {}),
+      const { updatedPo, receipt, movements } = await runInTransaction(async (session) => {
+        // Optimistic atomic transition: guards against concurrent receive races
+        const txPo = await PurchaseOrder.findOneAndUpdate(
+          {
+            _id: po._id,
+            status: po.status,
+            totalReceivedQty: po.totalReceivedQty,
+            totalDamagedQty: po.totalDamagedQty,
           },
-        },
-        { returnDocument: 'after' }
-      );
+          {
+            $set: {
+              lines: updatedLines,
+              totalReceivedQty: nextTotalReceived,
+              totalDamagedQty: nextTotalDamaged,
+              status: nextStatus,
+              ...(allComplete ? { receivedAt: new Date() } : {}),
+            },
+          },
+          { returnDocument: 'after', ...(session ? { session } : {}) }
+        );
 
-      if (!updatedPo) {
-        throw new Error('This purchase order was updated concurrently. Please refresh and try again.');
-      }
-
-      const receipt = await PurchaseOrderReceipt.create({
-        receiptNumber: makeReceiptNumber(),
-        purchaseOrder: updatedPo._id,
-        poNumber: updatedPo.poNumber,
-        location: targetLoc._id,
-        locationCode: targetLoc.code,
-        idempotencyKey: data.idempotencyKey?.trim() || undefined,
-        notes: data.notes?.trim() || '',
-        receivedBy: actor?.email,
-        receivedAt: new Date(),
-        lines: receiptLines,
-      });
-
-      const movements = [];
-      for (const rl of receiptLines) {
-        if (rl.receivedQty > 0) {
-          const mut = await locationInventoryService.applyLocationStockMutation({
-            location: targetLoc,
-            sku: rl.sku,
-            onHandDelta: rl.receivedQty,
-            availableDelta: rl.receivedQty,
-            reservedDelta: 0,
-            movementType: 'po_receipt',
-            reason: `PO receipt ${receipt.receiptNumber} (${updatedPo.poNumber})${rl.note ? `: ${rl.note}` : ''}`,
-            referenceType: 'purchase_order',
-            referenceId: updatedPo._id as mongoose.Types.ObjectId,
-            referenceNumber: updatedPo.poNumber,
-            actor,
-            idempotencyKey: `po-rcpt:${receipt._id}:${rl.sku}`,
-          });
-          movements.push(mut.movement);
+        if (!txPo) {
+          throw new Error('This purchase order was updated concurrently. Please refresh and try again.');
         }
-      }
+
+        const [txReceipt] = await PurchaseOrderReceipt.create(
+          [
+            {
+              receiptNumber: makeReceiptNumber(),
+              purchaseOrder: txPo._id,
+              poNumber: txPo.poNumber,
+              location: targetLoc._id,
+              locationCode: targetLoc.code,
+              idempotencyKey: data.idempotencyKey?.trim() || undefined,
+              notes: data.notes?.trim() || '',
+              receivedBy: actor?.email,
+              receivedAt: new Date(),
+              lines: receiptLines,
+            },
+          ],
+          session ? { session } : undefined
+        );
+
+        const txMovements = [];
+        for (const rl of receiptLines) {
+          if (rl.receivedQty > 0) {
+            const mut = await locationInventoryService.applyLocationStockMutation({
+              location: targetLoc,
+              sku: rl.sku,
+              onHandDelta: rl.receivedQty,
+              availableDelta: rl.receivedQty,
+              reservedDelta: 0,
+              movementType: 'po_receipt',
+              reason: `PO receipt ${txReceipt.receiptNumber} (${txPo.poNumber})${rl.note ? `: ${rl.note}` : ''}`,
+              referenceType: 'purchase_order',
+              referenceId: txPo._id as mongoose.Types.ObjectId,
+              referenceNumber: txPo.poNumber,
+              actor,
+              idempotencyKey: `po-rcpt:${txReceipt._id}:${rl.sku}`,
+              session,
+            });
+            txMovements.push(mut.movement);
+          }
+        }
+        return { updatedPo: txPo, receipt: txReceipt, movements: txMovements };
+      });
 
       if (incomingTotalGood > 0 && targetLoc.fulfillsOnlineOrders) {
         const restockedSkus = receiptLines.filter((rl) => rl.receivedQty > 0).map((rl) => rl.sku);

@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { paymentService } from '../services/paymentService.js';
-import { AuthRequest } from '../middleware/auth.js';
+import { AuthRequest, forViewer } from '../middleware/auth.js';
 import { z } from 'zod';
 import { required } from '../validators/messages.js';
 
@@ -20,7 +20,7 @@ export const createPaymentOrder = async (req: AuthRequest, res: Response): Promi
     const { orderId } = createPaymentOrderSchema.parse(req.body);
     const gatewayOrder = await paymentService.createGatewayOrder(orderId, req.orderActor!);
 
-    res.status(200).json(gatewayOrder);
+    res.status(200).json(forViewer(req.user, gatewayOrder));
   } catch (error: any) {
     if (error.name === 'ZodError') {
       res.status(400).json({ error: 'Validation error', details: error.issues });
@@ -43,7 +43,7 @@ export const verifyPayment = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    res.status(200).json(result);
+    res.status(200).json(forViewer(req.user, result));
   } catch (error: any) {
     if (error.name === 'ZodError') {
       res.status(400).json({ error: 'Validation error', details: error.issues });

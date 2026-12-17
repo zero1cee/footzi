@@ -3,10 +3,12 @@ import { ReturnRequest, IReturnRequest, ReturnStatus, ReturnType, IReturnItem } 
 import { Order, IOrderAllocation } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Inventory } from '../models/Inventory.js';
+import { IdempotencyKey } from '../models/IdempotencyKey.js';
 import { refundService } from './refundService.js';
 import { emailService } from './emailService.js';
 import { settingsService } from './settingsService.js';
 import { locationInventoryService, ReservedOnlineSlice } from './locationInventoryService.js';
+import { stockAlertService } from './stockAlertService.js';
 import { cacheService } from '../utils/cache.js';
 
 export const RETURN_REASONS = [
@@ -67,7 +69,11 @@ export const restock = async (
   }
 ) => {
   const preInv = await Inventory.findOne({ variantSku: sku }).lean();
-  await Inventory.updateOne({ variantSku: sku }, { $inc: { availableStock: quantity } });
+  const updatedInv = await Inventory.findOneAndUpdate(
+    { variantSku: sku },
+    { $inc: { availableStock: quantity } },
+    { returnDocument: 'after' }
+  ).lean();
   await Product.updateOne({ 'variants.sku': sku }, { $inc: { 'variants.$.stock': quantity } });
   cacheService.invalidatePrefix('products:');
   await locationInventoryService.syncFromStorefrontEvent({
@@ -82,6 +88,9 @@ export const restock = async (
     referenceId: reference?.id,
     referenceNumber: reference?.number,
   });
+  if ((updatedInv?.availableStock ?? 0) > 0 && quantity > 0) {
+    void stockAlertService.sweep([sku]).catch(() => {});
+  }
 };
 
 export class ReturnService {
@@ -109,13 +118,19 @@ export class ReturnService {
       throw new Error(`The ${returnWindowDays}-day return window for this order has closed`);
     }
 
-    // 2. Pairs already covered by earlier, non-rejected requests cannot be claimed twice
-    const earlier = await ReturnRequest.find({ order: order._id, status: { $ne: 'rejected' } }).lean();
-    const claimed = new Map<string, number>();
-    for (const request of earlier) {
-      for (const item of request.items) {
-        claimed.set(item.sku, (claimed.get(item.sku) ?? 0) + item.quantity);
+    // Serialize concurrent return submissions on the same order so two requests cannot double-claim items
+    const claimLockKey = `${order._id.toString()}`;
+    try {
+      await IdempotencyKey.create({
+        key: claimLockKey,
+        scope: 'return-claim',
+        status: 'processing',
+      });
+    } catch (lockErr: any) {
+      if (lockErr?.code === 11000) {
+        throw new Error('Another return or exchange request for this order is already being submitted. Please try again in a moment.');
       }
+      throw lockErr;
     }
 
     // Everything about an item comes from the order itself, never from the request
@@ -131,6 +146,15 @@ export class ReturnService {
     };
 
     try {
+      // 2. Pairs already covered by earlier, non-rejected requests cannot be claimed twice
+      const earlier = await ReturnRequest.find({ order: order._id, status: { $ne: 'rejected' } }).lean();
+      const claimed = new Map<string, number>();
+      for (const request of earlier) {
+        for (const item of request.items) {
+          claimed.set(item.sku, (claimed.get(item.sku) ?? 0) + item.quantity);
+        }
+      }
+
       const returnItems: IReturnItem[] = [];
       const discountShare = order.subtotal > 0 ? order.discount / order.subtotal : 0;
 
@@ -234,6 +258,8 @@ export class ReturnService {
     } catch (error) {
       await releaseReservations();
       throw error;
+    } finally {
+      await IdempotencyKey.deleteOne({ scope: 'return-claim', key: claimLockKey }).catch(() => {});
     }
   }
 
@@ -371,7 +397,11 @@ export class ReturnService {
             }
           }
           await Product.updateOne(
-            { 'variants.sku': item.replacementSku },
+            {
+              variants: {
+                $elemMatch: { sku: item.replacementSku, stock: { $gte: item.quantity } },
+              },
+            },
             { $inc: { 'variants.$.stock': -item.quantity } }
           );
         }

@@ -10,7 +10,7 @@
 ![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Razorpay-02042B?style=for-the-badge&logo=razorpay&logoColor=3395FF)
-![Vitest](https://img.shields.io/badge/Vitest-471_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-479_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
 [![CI](https://github.com/zero1cee/footzi/actions/workflows/ci.yml/badge.svg)](https://github.com/zero1cee/footzi/actions/workflows/ci.yml)
 
 <p align="center">
@@ -60,7 +60,7 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 **Payments and orders**
 - **Razorpay & Cash on Delivery (COD)**: gateway orders in paise, HMAC-SHA256 signature verification, an authenticated webhook for customers who close the tab before returning, and idempotent confirmation (a payment can only confirm an order once). With placeholder keys the app runs in **demo mode** with a sandbox payment sheet and simulated refunds; with real keys only a genuine signature is accepted. Supports **Cash on Delivery (COD)** controlled in real time from Admin Settings, reflecting live availability across checkout and product pages.
 - **Stock safety**: stock is reserved atomically when an order is created, deducted on payment, and released when payment fails, the order is cancelled, or it goes unpaid for 30 minutes.
-- **Cancellation and refunds**: customers can cancel before dispatch for a full refund. Completing a return refunds through Razorpay. A genuine payment that arrives after an order expired is refunded automatically. Every refund is idempotent, so retries can never pay twice.
+- **Cancellation and refunds**: customers can cancel before dispatch for a full refund (serialized against concurrent workshop dispatch). Completing a return refunds through Razorpay or records an idempotent COD payout (`refunded` ceiling enforced atomically). A genuine payment that arrives after an order expired is refunded automatically without inflating sales reports, and webhook retries never overwrite refund records. Every refund is idempotent, so retries can never pay twice.
 - **Order pages and email**: an order detail page with tracking and history, a printable receipt (print or save as PDF; it is a receipt, not a GST tax invoice), and email for welcome, order confirmation, shipping, delivery, cancellation, refunds, return updates and password reset (Brevo or Resend).
 - **Agra dropshipping simulation**: a paid order queues a supplier order for `SUP-AGR-01` with a BlueDart tracking number. The workshop pipeline moves one step at a time (*Accepted → Processing → Shipped → Delivered*); a workshop cancellation refunds the customer.
 - **7-Day Size Exchange & Returns**: delivered orders only, priced from the order itself, with stock held for the replacement pair and reverse-pickup tracking.
@@ -397,14 +397,14 @@ Open **[http://localhost:5173](http://localhost:5173)** in your browser.
 
 ### 4. Running Automated Tests
 
-Footzi includes **471 automated unit and integration tests** ensuring test-driven reliability:
+Footzi includes **479 automated unit and integration tests** ensuring test-driven reliability:
 
 ```bash
 # Client Vitest Suite (223 tests across 27 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, owner operations dashboard, scoped staff RBAC UI & TeamPanel, location inventory matrix, purchase orders & stock transfers, order fulfillment hub badges & filters, customer profile drilldown, admin panels, storefront themes, statutory billing/GST entity config, email domain diagnostics, page titles/canonicals/JSON-LD meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, newsletter & contact inquiries, Turnstile bot protection, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
 cd client
 npm test
 
-# Server Integration Suite (248 tests across 23 suites: Auth & Google OAuth, Scoped Staff RBAC & Team Management, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
+# Server Integration Suite (256 tests across 24 suites: Auth & Google OAuth, Scoped Staff RBAC & Team Management, Patch B Webhooks/COD Returns/Races/Sync Integrity, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
 # Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers & sender domain diagnostics, Newsletter & Contact inquiries, Turnstile verification, Coupons, Product editing, Workshop pipeline, Operations procurement, location-aware inventory, multi-location online order fulfillment routing & split allocation, factory POs, stock transfers, idempotency, audit logs, IST overview KPIs, SEO, Monitoring, ETag/Cache headers, Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings & statutory GST entity, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
 # MONGODB_URI at a scratch database, because the tests create and delete orders.
 cd server
@@ -463,8 +463,10 @@ MONGODB_URI="<atlas connection string>" npm run seed:demo-admin
 | `NODE_ENV` | yes (`production`) | Enables fail-fast config checks and production logging |
 | `MONGODB_URI` | yes | Atlas connection string |
 | `JWT_SECRET` | yes | At least 32 random characters; the server refuses to start otherwise |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | no | Real Razorpay keys (use `rzp_test_...` to try it with test money). Unset = demo mode: the sandbox payment sheet, and refunds are simulated |
-| `RAZORPAY_WEBHOOK_SECRET` | with real keys | Webhook URL: `https://<service>.onrender.com/api/payments/webhook` |
+| `ORDER_LINK_SECRET` | recommended | Dedicated 32+ char secret for guest tracking tokens (falls back to `JWT_SECRET` if unset) |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | yes (unless `ALLOW_DEMO_PAYMENT=true`) | Real Razorpay keys (use `rzp_test_...` for test payments). Production startup refuses placeholder keys unless `ALLOW_DEMO_PAYMENT=true` |
+| `RAZORPAY_WEBHOOK_SECRET` | yes (with live payments) | Webhook URL: `https://<service>.onrender.com/api/payments/webhook` |
+| `ALLOW_DEMO_PAYMENT`, `ENABLE_DEMO_ADMIN` | no | Explicit showcase opt-ins (`true`) to allow sandbox payment bypass or auto-provision `demo-admin@footzi.in` in `NODE_ENV=production` |
 | `BREVO_API_KEY` | no | Sends order, shipping, refund and password-reset emails through [Brevo](https://www.brevo.com) (free: 300/day). Needs `EMAIL_FROM` set to a sender you verified in Brevo, which can be a plain Gmail address. Used first when both keys are set |
 | `RESEND_API_KEY` | no | Same emails through [Resend](https://resend.com). Resend can only mail your own address until you verify a domain |
 | `EMAIL_FROM` | with Brevo | Sender, e.g. `Footzi <customer@support.footzi.in>`. Required for Brevo; optional for Resend. With neither key set, emails are only written to the server log, so **password reset cannot reach customers** |

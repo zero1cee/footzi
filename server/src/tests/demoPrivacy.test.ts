@@ -137,4 +137,41 @@ describe('Shared demo accounts never show customer details', () => {
     expect(mine.status).toBe(201);
     expect(mine.body.user.addresses[0].addressLine).toBe('1 Shared Road');
   });
+
+  it('masks payment gateway responses, requires valid signatures on replay, blocks demo claim & demo_admin storefront mutations', async () => {
+    const order = await place(patron);
+    const gw = await request(app).post('/api/payments/create-order').set(auth(patron)).send({ orderId: order._id });
+    expect(gw.status).toBe(200);
+    expect(leaks(gw.body)).toEqual([]);
+
+    const pay = await request(app).post('/api/payments/verify').set(auth(patron)).send({
+      orderId: order._id,
+      razorpayOrderId: gw.body.gatewayOrderId,
+      razorpayPaymentId: `pay_dp_${stamp}`,
+      razorpaySignature: 'mock_valid_signature_test_mode',
+    });
+    expect(pay.status).toBe(200);
+    expect(leaks(pay.body)).toEqual([]);
+
+    // Tampered replay signature must not return the paid order payload
+    const badReplay = await request(app).post('/api/payments/verify').set(auth(patron)).send({
+      orderId: order._id,
+      razorpayOrderId: gw.body.gatewayOrderId,
+      razorpayPaymentId: `pay_dp_${stamp}`,
+      razorpaySignature: 'tampered_sig',
+    });
+    expect(badReplay.status).toBe(400);
+    expect(badReplay.body.verified).toBe(false);
+    expect(badReplay.body.order).toBeUndefined();
+
+    // Shared demo accounts cannot claim guest orders
+    const claimRes = await request(app).post(`/api/orders/${order._id}/claim`).set(auth(patron)).send({ token: 'x'.repeat(24) });
+    expect(claimRes.status).toBe(403);
+
+    // demo_admin is blocked from mutating storefront cart, wishlist, orders, and returns
+    expect((await request(app).post('/api/cart/items').set(auth(demoAdmin)).send({})).status).toBe(403);
+    expect((await request(app).put(`/api/wishlist/${product._id}`).set(auth(demoAdmin)).send({})).status).toBe(403);
+    expect((await request(app).post('/api/orders').set(auth(demoAdmin)).send({})).status).toBe(403);
+    expect((await request(app).post('/api/returns').set(auth(demoAdmin)).send({})).status).toBe(403);
+  });
 });

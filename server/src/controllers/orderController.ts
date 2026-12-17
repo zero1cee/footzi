@@ -3,6 +3,7 @@ import { orderService } from '../services/orderService.js';
 import { orderAccessToken } from '../services/orderAccess.js';
 import { OrderActor, orderFilterFor, ownerFilter } from '../services/orderAccess.js';
 import { AuthRequest, hasPermission, forViewer } from '../middleware/auth.js';
+import { isSharedDemoAccount } from '../config/demo.js';
 import { z } from 'zod';
 
 const createOrderSchema = z.object({
@@ -46,7 +47,7 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
 
     res.status(201).json({
       message: order.paymentDetails?.method === 'cod' ? 'Order confirmed with Cash on Delivery.' : 'Order created successfully. Ready for payment.',
-      order,
+      order: forViewer(req.user, order),
     });
   } catch (error: any) {
     if (error.name === 'ZodError') {
@@ -99,9 +100,13 @@ export const lookupOrder = async (req: AuthRequest, res: Response): Promise<void
 /** Adds a guest order to the signed-in customer's account, proving ownership with the order link's secret. */
 export const claimOrder = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    if (isSharedDemoAccount(req.user)) {
+      res.status(403).json({ error: 'Shared demo accounts cannot claim guest orders.' });
+      return;
+    }
     const { token } = z.object({ token: z.string().min(10).max(200) }).parse(req.body);
     const order = await orderService.claimGuestOrder(req.params.id as string, req.user!.id, token);
-    res.status(200).json({ message: 'This order is now in your account.', order });
+    res.status(200).json({ message: 'This order is now in your account.', order: forViewer(req.user, order) });
   } catch (error: any) {
     res.status(400).json({ error: error.name === 'ZodError' ? 'Order link is missing.' : error.message });
   }

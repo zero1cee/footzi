@@ -6,6 +6,10 @@ import { Inventory } from '../models/Inventory.js';
 import { LocationInventory } from '../models/LocationInventory.js';
 import { StockAlert } from '../models/StockAlert.js';
 import { Cart } from '../models/Cart.js';
+import { PurchaseOrder } from '../models/PurchaseOrder.js';
+import { StockTransfer } from '../models/StockTransfer.js';
+import { ReturnRequest } from '../models/ReturnRequest.js';
+import { runInTransaction } from '../utils/transaction.js';
 import { cacheService } from '../utils/cache.js';
 import { locationInventoryService, AuditActor } from './locationInventoryService.js';
 import type { CreateProductInput, UpdateProductInput } from '../validators/productValidators.js';
@@ -115,55 +119,39 @@ export class ProductService {
 
     const skip = (page - 1) * limit;
 
-    try {
-      const findQuery = Product.find(mongoQuery)
-        .sort(sortOption)
-        .skip(skip)
-        .limit(limit);
-      if (!includeInactive) {
-        findQuery.select('-reviews');
-      }
-
-      const [total, rawProducts] = await Promise.all([
-        Product.countDocuments(mongoQuery),
-        findQuery.lean(),
-      ]);
-
-      const products = rawProducts.map(formatProduct);
-      const totalPages = Math.ceil(total / limit) || 1;
-
-      return {
-        products,
-        total,
-        page,
-        totalPages,
-      };
-    } catch {
-      return {
-        products: [],
-        total: 0,
-        page,
-        totalPages: 1,
-      };
+    const findQuery = Product.find(mongoQuery)
+      .sort(sortOption)
+      .skip(skip)
+      .limit(limit);
+    if (!includeInactive) {
+      findQuery.select('-reviews');
     }
+
+    const [total, rawProducts] = await Promise.all([
+      Product.countDocuments(mongoQuery),
+      findQuery.lean(),
+    ]);
+
+    const products = rawProducts.map(formatProduct);
+    const totalPages = Math.ceil(total / limit) || 1;
+
+    return {
+      products,
+      total,
+      page,
+      totalPages,
+    };
   }
 
   async getProductBySlug(slug: string) {
-    try {
-      const product = await Product.findOne({ slug, isActive: true }).lean();
-      return formatProduct(product);
-    } catch {
-      return null;
-    }
+    const product = await Product.findOne({ slug, isActive: true }).lean();
+    return formatProduct(product);
   }
 
   async getProductById(id: string) {
-    try {
-      const product = await Product.findById(id).lean();
-      return formatProduct(product);
-    } catch {
-      return null;
-    }
+    if (!mongoose.isValidObjectId(id)) return null;
+    const product = await Product.findById(id).lean();
+    return formatProduct(product);
   }
 
   /**
@@ -389,41 +377,69 @@ export class ProductService {
     const product = await Product.findById(id);
     if (!product) return false;
 
-    // Protect any active unpaid checkout holding stock for this style
-    const [hasPendingOrder, hasReservedInventory] = await Promise.all([
+    const skus = product.variants.map((v) => v.sku);
+
+    // Protect active checkouts, returns, open POs, and open transfers referencing this style
+    const [hasPendingOrder, hasReservedInventory, hasOpenPo, hasOpenTransfer, hasOpenReturn] = await Promise.all([
       Order.exists({ 'items.product': product._id, orderStatus: 'pending_payment' }),
       Inventory.exists({ product: product._id, reservedStock: { $gt: 0 } }),
+      PurchaseOrder.exists({
+        status: { $in: ['draft', 'submitted', 'partially_received'] },
+        'lines.sku': { $in: skus },
+      }),
+      StockTransfer.exists({
+        status: { $in: ['draft', 'approved', 'dispatched', 'partially_received'] },
+        'lines.sku': { $in: skus },
+      }),
+      ReturnRequest.exists({
+        status: { $in: ['requested', 'approved', 'pickup_scheduled', 'inspected'] },
+        $or: [{ 'items.sku': { $in: skus } }, { 'items.replacementSku': { $in: skus } }],
+      }),
     ]);
     if (hasPendingOrder || hasReservedInventory) {
       throw new Error('This style has an unpaid order in checkout right now. Archive it or wait until checkout finishes before deleting.');
     }
-
-    const carts = await Cart.find({ 'items.product': product._id });
-    for (const cart of carts) {
-      cart.items = cart.items.filter((item) => item.product.toString() !== product._id.toString());
-      cart.calculateSubtotal();
-      await cart.save();
+    if (hasOpenPo || hasOpenTransfer || hasOpenReturn) {
+      throw new Error(
+        'This style has an open return, purchase order, or stock transfer. Archive it instead of deleting until active workflows finish.'
+      );
     }
 
-    await Promise.all([
-      Inventory.deleteMany({ product: product._id }),
-      LocationInventory.deleteMany({ product: product._id }),
-      StockAlert.deleteMany({ product: product._id }),
-      User.updateMany({ wishlist: product._id }, { $pull: { wishlist: product._id } }),
-      Product.deleteOne({ _id: product._id }),
-    ]);
+    await runInTransaction(async (session) => {
+      const carts = await Cart.find({ 'items.product': product._id }).session(session ?? null);
+      for (const cart of carts) {
+        cart.items = cart.items.filter((item) => item.product.toString() !== product._id.toString());
+        cart.calculateSubtotal();
+        await cart.save(session ? { session } : undefined);
+      }
+
+      await Promise.all([
+        Inventory.deleteMany({ product: product._id }, session ? { session } : undefined),
+        LocationInventory.deleteMany({ product: product._id }, session ? { session } : undefined),
+        StockAlert.deleteMany({ product: product._id }, session ? { session } : undefined),
+        User.updateMany({ wishlist: product._id }, { $pull: { wishlist: product._id } }, session ? { session } : undefined),
+        Product.deleteOne({ _id: product._id }, session ? { session } : undefined),
+      ]);
+    });
 
     cacheService.invalidatePrefix('products:');
     return true;
   }
 
-  async updateInventoryStock(sku: string, newStock: number, actor?: AuditActor, reason?: string): Promise<any> {
+  async updateInventoryStock(
+    sku: string,
+    newStock: number,
+    actor?: AuditActor,
+    reason?: string,
+    locationId?: string
+  ): Promise<any> {
     const cleanSku = sku.trim().toUpperCase();
     const existing = await Inventory.findOne({ variantSku: cleanSku }).lean();
     if (!existing) return null;
 
     const result = await locationInventoryService.adjustStock({
       sku: cleanSku,
+      locationId,
       mode: 'set',
       quantity: Math.max(0, Math.floor(newStock)),
       reason: reason?.trim() || 'Admin direct variant stock update',

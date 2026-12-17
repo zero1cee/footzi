@@ -6,6 +6,7 @@ import { verifyGoogleIdToken } from './googleAuthService.js';
 
 // Shared public demo logins: anyone may use them, so nobody may change their credentials
 import { DEMO_ACCOUNT_EMAILS } from '../config/demo.js';
+import { isAdminRole } from '../config/rbac.js';
 export { DEMO_ACCOUNT_EMAILS };
 
 const RESET_TOKEN_MINUTES = 60;
@@ -82,6 +83,12 @@ export class AuthService {
 
     const existing = await User.findOne({ $or: [{ googleId: profile.sub }, { email }] }).select('+googleId');
     if (existing) {
+      if (DEMO_ACCOUNT_EMAILS.has(existing.email.toLowerCase()) || isAdminRole(existing.role)) {
+        throw new AuthError('Staff and administrator accounts must sign in with email and password.');
+      }
+      if (existing.googleId && existing.googleId !== profile.sub) {
+        throw new AuthError('This email is already linked to a different Google account.');
+      }
       if (!existing.googleId) {
         existing.googleId = profile.sub;
         await existing.save();

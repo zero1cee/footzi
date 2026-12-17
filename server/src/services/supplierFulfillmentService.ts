@@ -120,6 +120,9 @@ export class SupplierFulfillmentService {
     }
 
     const customerOrder = await Order.findById(supplierOrder.customerOrder);
+    if (customerOrder && ['cancelled', 'returned'].includes(customerOrder.orderStatus)) {
+      throw new Error(`Order #${customerOrder.orderNumber} has already been ${customerOrder.orderStatus}.`);
+    }
 
     const update: Record<string, unknown> = { status: nextStatus };
     let eventLocation = 'Agra Workshop';
@@ -158,21 +161,36 @@ export class SupplierFulfillmentService {
     }
 
     if (customerOrder && customerStatus) {
-      customerOrder.orderStatus = customerStatus as any;
-      if (customerStatus === 'shipped') customerOrder.trackingNumber = moved.trackingNumber;
+      const orderSet: Record<string, unknown> = { orderStatus: customerStatus };
+      if (customerStatus === 'shipped') orderSet.trackingNumber = moved.trackingNumber;
       if (nextStatus === 'delivered' && customerOrder.paymentDetails?.method === 'cod' && customerOrder.paymentStatus === 'pending') {
-        customerOrder.paymentStatus = 'paid';
-        customerOrder.paymentDetails = { ...customerOrder.paymentDetails, method: 'cod', paidAt: new Date() };
+        orderSet.paymentStatus = 'paid';
+        orderSet.paymentDetails = { ...customerOrder.paymentDetails, method: 'cod', paidAt: new Date() };
       }
-      customerOrder.statusHistory.push({
-        status: customerOrder.orderStatus,
-        timestamp: new Date(),
-        note: `[Supplier Update] ${defaultNote}`,
-      });
-      await customerOrder.save();
 
-      if (nextStatus === 'shipped') void emailService.orderShipped(customerOrder);
-      if (nextStatus === 'delivered') void emailService.orderDelivered(customerOrder);
+      const updatedOrder = await Order.findOneAndUpdate(
+        { _id: customerOrder._id, orderStatus: { $nin: ['cancelled', 'returned'] } },
+        {
+          $set: orderSet,
+          $push: {
+            statusHistory: {
+              status: customerStatus,
+              timestamp: new Date(),
+              note: `[Supplier Update] ${defaultNote}`,
+            },
+          },
+        },
+        { returnDocument: 'after' }
+      );
+
+      if (!updatedOrder) {
+        // Customer/admin cancelled the order concurrently before we updated it: restore SupplierOrder status
+        await SupplierOrder.updateOne({ _id: moved._id }, { $set: { status: 'cancelled' } });
+        throw new Error(`Order #${customerOrder.orderNumber} was cancelled concurrently and cannot move to ${nextStatus}.`);
+      }
+
+      if (nextStatus === 'shipped') void emailService.orderShipped(updatedOrder);
+      if (nextStatus === 'delivered') void emailService.orderDelivered(updatedOrder);
     }
 
     return moved;

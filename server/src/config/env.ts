@@ -26,6 +26,18 @@ export const findEnvProblems = (env: NodeJS.ProcessEnv = process.env): string[] 
     problems.push('ORDER_LINK_SECRET must be at least 32 characters and not a repository placeholder');
   }
 
+  if (env.ALLOW_DEMO_PAYMENT !== 'true') {
+    const keyId = env.RAZORPAY_KEY_ID || '';
+    const keySecret = env.RAZORPAY_KEY_SECRET || '';
+    const webhookSecret = env.RAZORPAY_WEBHOOK_SECRET || '';
+    if (!keyId || keyId.includes('placeholder') || !keySecret || keySecret.includes('placeholder')) {
+      problems.push('RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be configured in production (or set ALLOW_DEMO_PAYMENT=true for showcase demos)');
+    }
+    if (!webhookSecret || webhookSecret.includes('placeholder')) {
+      problems.push('RAZORPAY_WEBHOOK_SECRET must be configured in production (or set ALLOW_DEMO_PAYMENT=true for showcase demos)');
+    }
+  }
+
   return problems;
 };
 
@@ -53,7 +65,7 @@ export const getOrderSecret = (): string => process.env.ORDER_LINK_SECRET || get
 /** Comma-separated list of allowed browser origins, e.g. "https://a.com,https://b.com". */
 export const getCorsOrigins = (): string[] =>
   [
-    ...(process.env.CORS_ORIGIN || 'http://localhost:5173').split(','),
+    ...(process.env.CORS_ORIGIN || (isProduction ? '' : 'http://localhost:5173')).split(','),
     // Render sets this to the service's public URL
     process.env.RENDER_EXTERNAL_URL || '',
   ]

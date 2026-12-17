@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import mongoose from 'mongoose';
-import { AuthRequest } from '../middleware/auth.js';
+import { AuthRequest, hasPermission, maskPersonalData } from '../middleware/auth.js';
 import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Inventory } from '../models/Inventory.js';
@@ -44,16 +44,27 @@ export const getDashboardAnalytics = async (req: AuthRequest, res: Response): Pr
     // 2. Total active products
     const totalProducts = await Product.countDocuments({ isActive: true });
 
+    const canReadOrders = hasPermission(req.user?.role, 'orders:read');
+    const canReadCustomers = hasPermission(req.user?.role, 'customers:read');
+    const canManageOrders = hasPermission(req.user?.role, 'orders:manage');
+    const canReadTeam = hasPermission(req.user?.role, 'team:read');
+
     // 3. Low stock and out-of-stock variants
-    const [lowStockVariants, outOfStockCount, activeSupplierOrders, totalReturnsCount, pendingReturnsCount, recentOrders] =
+    const [lowStockVariants, outOfStockCount, activeSupplierOrders, totalReturnsCount, pendingReturnsCount, rawRecentOrders] =
       await Promise.all([
         Inventory.find({ availableStock: { $lte: 5 } }).populate('product', 'name category').lean(),
         Inventory.countDocuments({ availableStock: 0 }),
         SupplierOrder.countDocuments({ status: { $in: ['submitted', 'accepted', 'processing'] } }),
         ReturnRequest.countDocuments(),
         ReturnRequest.countDocuments({ status: { $in: ['requested', 'approved', 'pickup_scheduled', 'inspected'] } }),
-        Order.find().sort({ createdAt: -1 }).limit(8).lean(),
+        canReadOrders
+          ? Order.find().select('-paymentDetails.gatewaySignature').sort({ createdAt: -1 }).limit(8).lean()
+          : Promise.resolve([]),
       ]);
+
+    const recentOrders = canReadCustomers || canManageOrders
+      ? rawRecentOrders
+      : rawRecentOrders.map((ord: any) => maskPersonalData(ord));
 
     const returnRatePercent =
       totalPaidOrders > 0 ? Number(((totalReturnsCount / totalPaidOrders) * 100).toFixed(1)) : 0;
@@ -67,7 +78,7 @@ export const getDashboardAnalytics = async (req: AuthRequest, res: Response): Pr
       transfersAwaitingReceipt,
       openTransfers,
       locationSummary,
-      recentActivity,
+      rawRecentActivity,
     ] = await Promise.all([
       reportService.overviewPeriodSummary(req.query.days, req.query.from, req.query.to),
       Order.countDocuments({ orderStatus: { $in: ['confirmed', 'processing'] } }),
@@ -80,8 +91,15 @@ export const getDashboardAnalytics = async (req: AuthRequest, res: Response): Pr
       StockTransfer.countDocuments({ status: { $in: ['dispatched', 'partially_received'] } }),
       StockTransfer.countDocuments({ status: { $in: ['draft', 'approved', 'dispatched', 'partially_received'] } }),
       locationInventoryService.listLocations(false),
-      AuditLog.find().sort({ createdAt: -1 }).limit(8).lean(),
+      AuditLog.find(canReadTeam ? {} : { entityType: { $ne: 'team' } }).sort({ createdAt: -1 }).limit(8).lean(),
     ]);
+
+    const recentActivity = canReadTeam
+      ? rawRecentActivity
+      : rawRecentActivity.map((log: any) => ({
+          ...log,
+          actorEmail: log.actorEmail ? maskPersonalData({ actorEmail: log.actorEmail }).actorEmail : log.actorEmail,
+        }));
 
     res.status(200).json({
       metrics: {
@@ -335,21 +353,28 @@ export const toggleProductActiveAdmin = async (req: AuthRequest, res: Response):
 export const updateInventoryStockAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const sku = req.params.sku as string;
-    const { availableStock, reason } = req.body;
+    const { availableStock, reason, locationId } = req.body;
+    const parsedStock =
+      typeof availableStock === 'number'
+        ? availableStock
+        : typeof availableStock === 'string' && availableStock.trim().length > 0
+          ? Number(availableStock.trim())
+          : NaN;
 
-    if (availableStock === undefined || !Number.isInteger(Number(availableStock)) || Number(availableStock) < 0) {
+    if (!Number.isInteger(parsedStock) || parsedStock < 0) {
       res.status(400).json({ error: 'Valid non-negative whole stock number required' });
       return;
     }
 
     const updated = await productService.updateInventoryStock(
       sku,
-      Number(availableStock),
+      parsedStock,
       { id: req.user?.id, email: req.user?.email, role: req.user?.role },
-      typeof reason === 'string' ? reason : undefined
+      typeof reason === 'string' ? reason : undefined,
+      typeof locationId === 'string' ? locationId : undefined
     );
     // Anyone waiting on this size hears about it straight away rather than at the next sweep
-    if (updated && Number(availableStock) > 0) void stockAlertService.sweep([updated.variantSku]).catch(() => {});
+    if (updated && parsedStock > 0) void stockAlertService.sweep([updated.variantSku]).catch(() => {});
     if (!updated) {
       res.status(404).json({ error: `Variant with SKU ${sku} not found` });
       return;

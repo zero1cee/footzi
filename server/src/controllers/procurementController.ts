@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { AuthRequest } from '../middleware/auth.js';
+import { AuthRequest, hasPermission, maskPersonalData } from '../middleware/auth.js';
 import { locationInventoryService, AuditActor } from '../services/locationInventoryService.js';
 import { supplierService } from '../services/supplierService.js';
 import { purchaseOrderService } from '../services/purchaseOrderService.js';
@@ -369,9 +369,19 @@ export const cancelStockTransferAdmin = async (req: AuthRequest, res: Response):
 
 export const listAuditLogsAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    const canReadTeam = hasPermission(req.user?.role, 'team:read');
+    const requestedType = typeof req.query.entityType === 'string' ? req.query.entityType : 'all';
+
+    if (!canReadTeam && requestedType === 'team') {
+      res.status(200).json({ logs: [], total: 0, page: 1, totalPages: 1 });
+      return;
+    }
+
     const filter: Record<string, unknown> = {};
-    if (typeof req.query.entityType === 'string' && req.query.entityType !== 'all') {
-      filter.entityType = req.query.entityType;
+    if (requestedType !== 'all') {
+      filter.entityType = requestedType;
+    } else if (!canReadTeam) {
+      filter.entityType = { $ne: 'team' };
     }
     if (typeof req.query.search === 'string' && req.query.search.trim()) {
       const rx = new RegExp(req.query.search.trim().slice(0, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -381,10 +391,17 @@ export const listAuditLogsAdmin = async (req: AuthRequest, res: Response): Promi
     const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
     const limit = Math.min(100, Math.max(1, Math.floor(Number(req.query.limit)) || 25));
 
-    const [total, logs] = await Promise.all([
+    const [total, rawLogs] = await Promise.all([
       AuditLog.countDocuments(filter),
       AuditLog.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     ]);
+
+    const logs = canReadTeam
+      ? rawLogs
+      : rawLogs.map((log: any) => ({
+          ...log,
+          actorEmail: log.actorEmail ? maskPersonalData({ actorEmail: log.actorEmail }).actorEmail : log.actorEmail,
+        }));
 
     res.status(200).json({
       logs,

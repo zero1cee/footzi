@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Cart, ICart } from '../models/Cart.js';
 import { Product } from '../models/Product.js';
+import { Inventory } from '../models/Inventory.js';
 
 export interface AddItemDTO {
   productId: string;
@@ -37,7 +38,10 @@ export class CartService {
       throw new Error('The selected size or color variant does not exist.');
     }
 
-    if (variant.stock <= 0) {
+    const inv = await Inventory.findOne({ variantSku: variant.sku }).select('availableStock').lean();
+    const sellableStock = inv ? Math.max(0, inv.availableStock) : variant.stock;
+
+    if (sellableStock <= 0) {
       throw new Error('This footwear variant is currently out of stock.');
     }
 
@@ -53,15 +57,15 @@ export class CartService {
       const currentQty = cart.items[existingIndex].quantity;
       const newQty = currentQty + data.quantity;
 
-      if (newQty > variant.stock) {
-        throw new Error(`Cannot add ${data.quantity} more. Maximum available stock is ${variant.stock}.`);
+      if (newQty > sellableStock) {
+        throw new Error(`Cannot add ${data.quantity} more. Maximum available stock is ${sellableStock}.`);
       }
 
       cart.items[existingIndex].quantity = newQty;
       cart.items[existingIndex].lineTotal = newQty * price;
     } else {
-      if (data.quantity > variant.stock) {
-        throw new Error(`Only ${variant.stock} pairs are currently available.`);
+      if (data.quantity > sellableStock) {
+        throw new Error(`Only ${sellableStock} pairs are currently available.`);
       }
 
       cart.items.push({
@@ -100,14 +104,23 @@ export class CartService {
       cart = new Cart({ user: userId, items: [] });
     }
 
+    const invRecords = await Inventory.find({
+      variantSku: { $in: items.map((i) => i.variantSku) },
+    })
+      .select('variantSku availableStock')
+      .lean();
+    const availBySku = new Map(invRecords.map((r) => [r.variantSku, Math.max(0, r.availableStock)]));
+
     for (const wanted of items) {
       const product = byId.get(wanted.productId);
       const variant = product?.variants.find((v) => v.sku === wanted.variantSku);
-      if (!product || !variant || variant.stock <= 0) continue;
+      if (!product || !variant) continue;
+      const sellable = availBySku.get(variant.sku) ?? variant.stock;
+      if (sellable <= 0) continue;
 
       const price = variant.priceOverride ?? product.price;
       const existing = cart.items.find((item) => item.variantSku === variant.sku);
-      const quantity = Math.min(Math.max(existing?.quantity ?? 0, wanted.quantity), variant.stock, 10);
+      const quantity = Math.min(Math.max(existing?.quantity ?? 0, wanted.quantity), sellable, 10);
 
       if (existing) {
         existing.quantity = quantity;
@@ -150,8 +163,11 @@ export class CartService {
     const product = await Product.findById(item.product);
     const variant = product?.variants.find((v) => v.sku === item.variantSku);
 
-    if (variant && quantity > variant.stock) {
-      throw new Error(`Only ${variant.stock} pairs are available for this size/shade.`);
+    const inv = await Inventory.findOne({ variantSku: item.variantSku }).select('availableStock').lean();
+    const sellable = inv ? Math.max(0, inv.availableStock) : variant?.stock;
+
+    if (sellable !== undefined && quantity > sellable) {
+      throw new Error(`Only ${sellable} pairs are available for this size/shade.`);
     }
 
     cart.items[itemIndex].quantity = quantity;

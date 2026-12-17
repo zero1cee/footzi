@@ -38,7 +38,8 @@ export const suggestProducts = async (req: Request, res: Response): Promise<void
 
     res.status(200).json(payload);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(503).json({ error: 'Search suggestions temporarily unavailable.', message: error.message });
   }
 };
 
@@ -93,7 +94,8 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
 
     res.status(200).json(result);
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to retrieve footwear products', message: error.message });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(503).json({ error: 'Catalog is temporarily unavailable. Please retry shortly.', message: error.message });
   }
 };
 
@@ -123,7 +125,8 @@ export const getProductBySlug = async (req: Request, res: Response): Promise<voi
 
     res.status(200).json(product);
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to retrieve product details', message: error.message });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(503).json({ error: 'Product details are temporarily unavailable. Please retry shortly.', message: error.message });
   }
 };
 

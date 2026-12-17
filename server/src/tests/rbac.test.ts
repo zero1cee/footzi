@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { createApp } from '../app.js';
 import { connectDB } from '../config/db.js';
+import * as googleAuthService from '../services/googleAuthService.js';
+import { authService } from '../services/authService.js';
 import { User } from '../models/User.js';
 import { Product } from '../models/Product.js';
 import { Inventory } from '../models/Inventory.js';
@@ -175,7 +177,7 @@ describe('Scoped Staff RBAC & Team Management', () => {
 
     // AuditLog recorded member creation
     const auditRes = await request(app)
-      .get('/api/admin/audit-logs?entityType=team')
+      .get(`/api/admin/audit-logs?entityType=team&search=${encodeURIComponent(staffEmails.invOp)}`)
       .set(auth(adminToken));
     expect(auditRes.status).toBe(200);
     expect(auditRes.body.logs.some((l: any) => l.entityNumber === staffEmails.invOp)).toBe(true);
@@ -299,6 +301,55 @@ describe('Scoped Staff RBAC & Team Management', () => {
     expect((await request(app).get('/api/admin/export/orders.csv').set(auth(repViewToken))).status).toBe(403);
     expect((await request(app).get('/api/admin/export/customers.csv').set(auth(repViewToken))).status).toBe(403);
     expect((await request(app).post(`/api/admin/orders/${customerOrder._id}/cancel`).set(auth(repViewToken)).send({})).status).toBe(403);
+  });
+
+  it('redacts customer PII, gatewaySignature, and team audit logs on analytics & orders for scoped staff', async () => {
+    const invAnalytics = await request(app).get('/api/admin/analytics').set(auth(invOpToken));
+    expect(invAnalytics.status).toBe(200);
+    expect(invAnalytics.body.recentOrders).toEqual([]);
+    expect(invAnalytics.body.recentActivity.some((l: any) => l.entityType === 'team')).toBe(false);
+
+    const repAnalytics = await request(app).get('/api/admin/analytics').set(auth(repViewToken));
+    expect(repAnalytics.status).toBe(200);
+    expect(repAnalytics.body.recentOrders.length).toBeGreaterThanOrEqual(1);
+    const sampleOrder = repAnalytics.body.recentOrders.find((o: any) => o.orderNumber === customerOrder.orderNumber);
+    if (sampleOrder) {
+      expect(sampleOrder.customerEmail).not.toBe('patron@footzi.in');
+      expect(sampleOrder.paymentDetails?.gatewaySignature).toBeUndefined();
+    }
+
+    const repAuditTeam = await request(app).get('/api/admin/audit-logs?entityType=team').set(auth(repViewToken));
+    expect(repAuditTeam.status).toBe(200);
+    expect(repAuditTeam.body.logs).toEqual([]);
+
+    const fulfOrders = await request(app).get('/api/admin/orders').set(auth(fulfOpToken));
+    expect(fulfOrders.status).toBe(200);
+    for (const ord of fulfOrders.body.orders || []) {
+      expect(ord.paymentDetails?.gatewaySignature).toBeUndefined();
+    }
+  });
+
+  it('blocks Google OAuth auto-linking and login for staff and admin accounts', async () => {
+    const prevClientId = process.env.GOOGLE_CLIENT_ID;
+    process.env.GOOGLE_CLIENT_ID = 'test-google-client-id';
+    const spy = vi.spyOn(googleAuthService, 'verifyGoogleIdToken').mockResolvedValue({
+      sub: `google-sub-${stamp}`,
+      email: staffEmails.invOp,
+      name: 'Staff User',
+    });
+
+    try {
+      await expect(authService.authenticateWithGoogle('fake.jwt.token')).rejects.toThrow(
+        /Staff and administrator accounts/i
+      );
+      await expect(
+        authService.authenticateWithGoogle('fake.jwt.token')
+      ).rejects.toThrow();
+    } finally {
+      spy.mockRestore();
+      if (prevClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+      else process.env.GOOGLE_CLIENT_ID = prevClientId;
+    }
   });
 
   it('immediately revokes admin access when an owner changes a staff member role back to customer', async () => {

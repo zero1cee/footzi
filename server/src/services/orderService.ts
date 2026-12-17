@@ -22,6 +22,7 @@ import { runInTransaction } from '../utils/transaction.js';
 import { cacheService } from '../utils/cache.js';
 
 const MAX_UNPAID_GUEST_ORDERS = 3;
+const MAX_UNPAID_USER_ORDERS = 5;
 
 export interface CreateOrderDTO {
   /** Absent for a guest order. */
@@ -51,16 +52,26 @@ export class OrderService {
       }
     }
 
-    // Placing an order holds stock for 30 minutes without paying. A guest needs no account, so the number of
-    // unpaid orders one email can hold at a time is capped, or someone could lock up the shelves for free.
-    if (data.isGuest && data.paymentMethod !== 'cod') {
-      const waiting = await Order.countDocuments({
-        isGuest: true,
-        customerEmail: data.customerEmail.trim().toLowerCase(),
-        orderStatus: 'pending_payment',
-      });
-      if (waiting >= MAX_UNPAID_GUEST_ORDERS) {
-        throw new Error('You already have unpaid orders waiting. Please complete or cancel one before placing another.');
+    // Placing an order holds stock for 30 minutes without paying. Cap concurrent unpaid orders
+    // for both guests and signed-in accounts so stock cannot be locked indefinitely.
+    if (data.paymentMethod !== 'cod') {
+      if (data.isGuest) {
+        const waiting = await Order.countDocuments({
+          isGuest: true,
+          customerEmail: data.customerEmail.trim().toLowerCase(),
+          orderStatus: 'pending_payment',
+        });
+        if (waiting >= MAX_UNPAID_GUEST_ORDERS) {
+          throw new Error('You already have unpaid orders waiting. Please complete or cancel one before placing another.');
+        }
+      } else if (data.userId) {
+        const waiting = await Order.countDocuments({
+          user: data.userId,
+          orderStatus: 'pending_payment',
+        });
+        if (waiting >= MAX_UNPAID_USER_ORDERS) {
+          throw new Error('You already have unpaid orders waiting. Please complete or cancel one before placing another.');
+        }
       }
     }
 
@@ -81,7 +92,6 @@ export class OrderService {
         return this.reserveAndCreateOrder(data, reservations, session);
       });
     } catch (error) {
-      // Roll back every reservation made before the failure so stock is not stranded (for standalone fallback)
       if (!txUsedSession) {
         for (const { inventory, quantity, reservedSlices } of reservations) {
           await inventory.releaseStock(quantity).catch(() => false);
@@ -270,7 +280,7 @@ export class OrderService {
     let discount = 0;
     let cleanCoupon: string | undefined;
     if (couponCode && couponCode.trim()) {
-      const check = await couponService.evaluate(couponCode, subtotal, userId, customerEmail);
+      const check = await couponService.evaluate(couponCode, subtotal, userId, customerEmail, session);
       if (!check.ok) throw new Error(check.reason);
       discount = check.discount;
       cleanCoupon = check.coupon.code;
@@ -321,6 +331,7 @@ export class OrderService {
         referenceType: 'customer_order',
         referenceId: order._id as any,
         referenceNumber: order.orderNumber,
+        session,
       });
     }
 
@@ -472,12 +483,46 @@ export class OrderService {
     };
     if (opts.actor) Object.assign(filter, ownerFilter(opts.actor));
 
+    // Serialize against concurrent workshop dispatch: claim SupplierOrder before cancelling Order
+    const workshopEvent = {
+      timestamp: new Date(),
+      status: 'CANCELLED',
+      location: 'Footzi Central Atelier, Agra',
+      note: opts.byWorkshop ? 'Cancelled by the workshop before dispatch.' : 'Cancelled by the customer before dispatch.',
+    };
+    const existingSup = await SupplierOrder.findOne({ customerOrder: orderId as any })
+      .select('_id status')
+      .lean<{ _id: any; status: string }>();
+    let cancelledSupPrevStatus: string | undefined;
+    if (existingSup) {
+      if (existingSup.status === 'shipped' || existingSup.status === 'delivered') {
+        throw new Error(
+          `Order can no longer be cancelled after workshop dispatch (${existingSup.status}). Request a return after delivery.`
+        );
+      }
+      const supClaim = await SupplierOrder.findOneAndUpdate(
+        { _id: existingSup._id, status: { $nin: ['shipped', 'delivered', 'cancelled'] } },
+        { $set: { status: 'cancelled' }, $push: { shipmentEvents: workshopEvent } },
+        { returnDocument: 'before' }
+      ).lean();
+      if (!supClaim && existingSup.status !== 'cancelled') {
+        throw new Error('Order was just dispatched by the workshop and can no longer be cancelled.');
+      }
+      cancelledSupPrevStatus = supClaim?.status;
+    }
+
     const order = await Order.findOneAndUpdate(
       filter,
       { $set: { orderStatus: 'cancelled' }, $push: { statusHistory: { status: 'cancelled', timestamp: new Date(), note } } },
       { returnDocument: 'after' }
     );
     if (!order) {
+      if (cancelledSupPrevStatus && existingSup) {
+        await SupplierOrder.updateOne(
+          { _id: existingSup._id, status: 'cancelled' },
+          { $set: { status: cancelledSupPrevStatus } }
+        ).catch(() => {});
+      }
       const current = await Order.findById(orderId);
       throw new Error(
         `Order in '${current?.orderStatus}' state can no longer be cancelled. Once an order has shipped, request a return after delivery.`
@@ -493,13 +538,6 @@ export class OrderService {
         allocations: item.allocations,
       });
     }
-    await SupplierOrder.updateOne(
-      { customerOrder: order._id, status: { $nin: ['shipped', 'delivered', 'cancelled'] } },
-      {
-        $set: { status: 'cancelled' },
-        $push: { shipmentEvents: { timestamp: new Date(), status: 'CANCELLED', location: 'Footzi Central Atelier, Agra', note: opts.byWorkshop ? 'Cancelled by the workshop before dispatch.' : 'Cancelled by the customer before dispatch.' } },
-      }
-    );
 
     let refund: { amount: number; pending: boolean } | undefined;
     if (order.paymentStatus === 'paid') {
@@ -600,6 +638,7 @@ export class OrderService {
 
     const total = await Order.countDocuments(filter);
     const orders = await Order.find(filter)
+      .select('-paymentDetails.gatewaySignature')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -624,6 +663,50 @@ export class OrderService {
 
     if (order.orderStatus === 'pending_payment') {
       await this.cancelUnpaidOrder(order._id, 'Order deleted by administrator');
+    } else if (order.orderStatus === 'confirmed' || order.orderStatus === 'processing') {
+      for (const item of order.items) {
+        await restock(item.sku, item.quantity, {
+          reason: `Restocked after admin deleted order ${order.orderNumber}`,
+          type: 'customer_order',
+          id: order._id as any,
+          number: order.orderNumber,
+          allocations: item.allocations,
+        });
+      }
+    }
+
+    // Release any held replacement stock for pending exchange return requests tied to this order
+    const activeExchanges = await ReturnRequest.find({
+      order: order._id,
+      type: 'exchange',
+      status: { $in: ['requested', 'approved', 'pickup_scheduled', 'inspected'] },
+    }).lean();
+    for (const ret of activeExchanges) {
+      for (const item of ret.items) {
+        if (!item.replacementSku) continue;
+        const inv = await Inventory.findOne({ variantSku: item.replacementSku });
+        if (inv && (await inv.releaseStock(item.quantity).catch(() => false))) {
+          if (item.replacementAllocations && item.replacementAllocations.length > 0) {
+            await locationInventoryService.releaseReservedSlices(
+              item.replacementAllocations.map((a) => ({
+                sku: item.replacementSku!,
+                product: inv.product,
+                size: item.replacementSize || item.size,
+                color: item.replacementColor || item.color,
+                location: a.location,
+                locationCode: a.locationCode,
+                quantity: a.quantity,
+                onHandBefore: 0,
+                onHandAfter: 0,
+                availableBefore: 0,
+                availableAfter: 0,
+                reservedBefore: 0,
+                reservedAfter: 0,
+              }))
+            ).catch(() => {});
+          }
+        }
+      }
     }
 
     await Promise.all([
@@ -631,6 +714,14 @@ export class OrderService {
       SupplierOrder.deleteMany({ customerOrder: order._id }),
       ReturnRequest.deleteMany({ order: order._id }),
       Order.deleteOne({ _id: order._id }),
+      locationInventoryService.writeAuditLog({
+        action: 'order.deleted',
+        entityType: 'order',
+        entityId: order._id.toString(),
+        entityNumber: order.orderNumber,
+        summary: `Deleted order ${order.orderNumber} (status: ${order.orderStatus})`,
+        before: { orderStatus: order.orderStatus, paymentStatus: order.paymentStatus, total: order.total },
+      }),
     ]);
 
     cacheService.invalidatePrefix('products:');

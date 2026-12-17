@@ -7,12 +7,12 @@ import {
   removeItem,
   clearCart,
 } from '../controllers/cartController.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, rejectDemoAdminWrite } from '../middleware/auth.js';
 
 const router = Router();
 
 // All cart endpoints require user authentication
-router.use(authenticate);
+router.use(authenticate, rejectDemoAdminWrite);
 
 router.get('/', getCart);
 router.post('/items', addItem);

@@ -4,12 +4,12 @@ import {
   getMyReturns,
   getReturnById,
 } from '../controllers/returnController.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, rejectDemoAdminWrite } from '../middleware/auth.js';
 
 const router = Router();
 
 // Protect all patron return routes
-router.use(authenticate);
+router.use(authenticate, rejectDemoAdminWrite);
 
 router.post('/', createReturn);
 router.get('/my-returns', getMyReturns);

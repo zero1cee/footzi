@@ -1,12 +1,11 @@
 import crypto from 'crypto';
-import { razorpayInstance, RAZORPAY_CONFIG } from '../config/razorpay.js';
+import { razorpayInstance } from '../config/razorpay.js';
 import { Order } from '../models/Order.js';
 import { Payment } from '../models/Payment.js';
+import { withIdempotency } from '../models/IdempotencyKey.js';
 import { emailService } from './emailService.js';
+import { isDemoMode } from './paymentService.js';
 import { withRetry } from '../utils/retry.js';
-
-const isDemoMode = (): boolean =>
-  RAZORPAY_CONFIG.key_id.includes('placeholder') || RAZORPAY_CONFIG.key_secret.includes('placeholder');
 
 export interface RefundResult {
   refundId: string;
@@ -18,13 +17,12 @@ export interface RefundResult {
 
 export class RefundService {
   /**
-   * Sends money back to the customer's original payment method.
+   * Sends money back to the customer's original payment method (or records an
+   * idempotent manual payout for delivered COD orders).
    *
    * `reference` identifies the business event (a return request, a cancellation)
-   * and makes the call idempotent: the reference is claimed with a conditional
-   * update before the gateway is contacted, so a retry or a race can never refund
-   * the same event twice. If the gateway call fails, the claim is released and the
-   * error is thrown so the caller can retry later.
+   * and makes the call idempotent via atomic conditional claiming so retries or
+   * concurrent requests can never over-refund an order.
    */
   async refundOrder(params: {
     orderId: unknown;
@@ -36,12 +34,25 @@ export class RefundService {
   }): Promise<RefundResult> {
     const { orderId, reference, reason, notify = true } = params;
 
-    const payment = await Payment.findOne({
-      order: orderId as any,
-      status: { $in: ['captured', 'refunded'] },
-      gatewayPaymentId: { $exists: true, $ne: null },
-    }).sort({ createdAt: -1 });
+    const [payment, targetOrder] = await Promise.all([
+      Payment.findOne({
+        order: orderId as any,
+        status: { $in: ['captured', 'refunded'] },
+        gatewayPaymentId: { $exists: true, $ne: null },
+      }).sort({ createdAt: -1 }),
+      Order.findById(orderId).select('paymentStatus paymentDetails total refundedAmount orderNumber orderStatus').lean(),
+    ]);
+
     if (!payment) {
+      if (targetOrder && targetOrder.paymentDetails?.method === 'cod' && targetOrder.paymentStatus === 'paid') {
+        return this.refundCodOrder({
+          order: targetOrder,
+          reference,
+          reason,
+          requestedAmount: params.amount,
+          notify,
+        });
+      }
       throw new Error('No captured payment was found for this order, so there is nothing to refund.');
     }
 
@@ -59,9 +70,18 @@ export class RefundService {
 
     const simulated = isDemoMode();
 
-    // Claim the reference before talking to the gateway
+    // Claim the reference AND enforce remaining-balance ceiling atomically before talking to the gateway
     const claim = await Payment.updateOne(
-      { _id: payment._id, 'refunds.reference': { $ne: reference } },
+      {
+        _id: payment._id,
+        'refunds.reference': { $ne: reference },
+        $expr: {
+          $lte: [
+            { $add: [{ $sum: '$refunds.amount' }, amount] },
+            '$amount',
+          ],
+        },
+      },
       {
         $push: {
           refunds: { refundId: 'pending', amount, reason, reference, simulated, status: 'pending', createdAt: new Date() },
@@ -69,10 +89,12 @@ export class RefundService {
       }
     );
     if (claim.modifiedCount === 0) {
-      // Another request claimed this exact refund a moment ago
       const current = await Payment.findById(payment._id);
       const mine = current?.refunds.find((r) => r.reference === reference);
-      return { refundId: mine?.refundId ?? 'pending', amount: mine?.amount ?? amount, simulated, alreadyIssued: true };
+      if (mine) {
+        return { refundId: mine.refundId ?? 'pending', amount: mine.amount ?? amount, simulated, alreadyIssued: true };
+      }
+      throw new Error('This payment has already been refunded in full.');
     }
 
     let refundId: string;
@@ -99,24 +121,104 @@ export class RefundService {
       throw new Error(`The payment gateway could not process the refund: ${detail}`);
     }
 
-    await Payment.updateOne(
+    const updatedPayment = await Payment.findOneAndUpdate(
       { _id: payment._id, 'refunds.reference': reference },
-      { $set: { 'refunds.$.refundId': refundId, 'refunds.$.status': 'processed' } }
+      { $set: { 'refunds.$.refundId': refundId, 'refunds.$.status': 'processed' } },
+      { returnDocument: 'after' }
     );
-    if (alreadyRefunded + amount >= payment.amount) {
+    const totalRefundedOnPayment = (updatedPayment?.refunds || []).reduce((sum, r) => sum + r.amount, 0);
+    if (totalRefundedOnPayment >= payment.amount) {
       await Payment.updateOne({ _id: payment._id }, { $set: { status: 'refunded' } });
     }
 
-    const order = await Order.findByIdAndUpdate(orderId, { $inc: { refundedAmount: amount } }, { returnDocument: 'after' });
-    if (order && order.refundedAmount >= order.total) {
-      order.paymentStatus = 'refunded';
-      await order.save();
+    // Only real paid orders move to paymentStatus='refunded'; late auto-refunds on expired/cancelled
+    // orders must not inflate sales or conversion reports as settled paid orders.
+    let order = null as any;
+    if (targetOrder?.paymentStatus === 'paid') {
+      order = await Order.findByIdAndUpdate(orderId, { $inc: { refundedAmount: amount } }, { returnDocument: 'after' });
+      if (order && order.refundedAmount >= order.total) {
+        order.paymentStatus = 'refunded';
+        await order.save();
+      }
+    } else {
+      order = await Order.findById(orderId);
     }
+
     if (order && notify) {
       void emailService.refundIssued(order, amount, reason);
     }
 
     return { refundId, amount, simulated, alreadyIssued: false };
+  }
+
+  private async refundCodOrder(params: {
+    order: any;
+    reference: string;
+    reason: string;
+    requestedAmount?: number;
+    notify: boolean;
+  }): Promise<RefundResult> {
+    const { order, reference, reason, requestedAmount, notify } = params;
+    const { result, replayed } = await withIdempotency<RefundResult>(
+      'cod-refund',
+      `${order._id}:${reference}`,
+      async () => {
+        const latest = await Order.findById(order._id)
+          .select('paymentStatus total refundedAmount orderStatus')
+          .lean();
+        if (!latest || latest.paymentStatus !== 'paid') {
+          throw new Error('This COD order is not eligible for a refund.');
+        }
+
+        const remaining = Math.max(0, Math.round((latest.total - (latest.refundedAmount || 0)) * 100) / 100);
+        const amount = Math.min(requestedAmount ?? remaining, remaining);
+        if (!(amount > 0)) {
+          throw new Error('This COD order has already been refunded in full.');
+        }
+
+        const updatedOrder = await Order.findOneAndUpdate(
+          {
+            _id: order._id,
+            paymentStatus: 'paid',
+            $expr: {
+              $lte: [{ $add: [{ $ifNull: ['$refundedAmount', 0] }, amount] }, '$total'],
+            },
+          },
+          {
+            $inc: { refundedAmount: amount },
+            $push: {
+              statusHistory: {
+                status: latest.orderStatus,
+                timestamp: new Date(),
+                note: `COD return refund payout of ₹${amount} approved (${reason}).`,
+              },
+            },
+          },
+          { returnDocument: 'after' }
+        );
+        if (!updatedOrder) {
+          throw new Error('This COD order has already been refunded in full.');
+        }
+
+        if (updatedOrder.refundedAmount >= updatedOrder.total) {
+          updatedOrder.paymentStatus = 'refunded';
+          await updatedOrder.save();
+        }
+
+        if (notify) {
+          void emailService.refundIssued(updatedOrder, amount, reason);
+        }
+
+        return {
+          refundId: `rfnd_cod_${crypto.randomBytes(6).toString('hex')}`,
+          amount,
+          simulated: true,
+          alreadyIssued: false,
+        };
+      }
+    );
+
+    return replayed ? { ...result, alreadyIssued: true } : result;
   }
 }
 

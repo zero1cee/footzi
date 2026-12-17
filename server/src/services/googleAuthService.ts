@@ -33,7 +33,7 @@ const fetchGoogleCerts = async (forceRefresh = false): Promise<GoogleJwk[]> => {
     return cachedCerts.keys;
   }
 
-  const res = await fetch(GOOGLE_CERTS_URL);
+  const res = await fetch(GOOGLE_CERTS_URL, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) {
     throw new Error('Could not reach Google to verify sign-in.');
   }

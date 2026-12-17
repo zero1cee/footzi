@@ -87,7 +87,7 @@ export const optionalAuthenticate = async (req: AuthRequest, _res: Response, nex
 /** Enforces fine-grained RBAC capability checks on top of admin/staff authentication. */
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-// Contact details of real customers and sensitive supplier contacts are blanked for the public demo admin
+// Contact details of real customers and sensitive supplier/staff contacts are blanked for the public demo admin
 const MASKED_KEYS = new Set([
   'email',
   'customerEmail',
@@ -98,8 +98,14 @@ const MASKED_KEYS = new Set([
   'customerName',
   'contactPerson',
   'actorEmail',
+  'createdBy',
+  'submittedBy',
+  'approvedBy',
+  'dispatchedBy',
+  'receivedBy',
+  'cancelledBy',
 ]);
-const MASKED_PERSON_PARENTS = new Set(['user', 'shippingAddress']);
+const MASKED_PERSON_PARENTS = new Set(['user', 'shippingAddress', 'customer']);
 const MASKED_SUPPLIER_PARENTS = new Set(['supplier', 'supplierSnapshot']);
 
 const maskValue = (key: string, value: string): string =>
@@ -108,17 +114,20 @@ const maskValue = (key: string, value: string): string =>
     : '••••••';
 
 const maskDeep = (node: any, parentKey = ''): any => {
+  if (node === undefined || node === null) return node;
   if (Array.isArray(node)) return node.map((n) => maskDeep(n, parentKey));
   if (node && typeof node === 'object' && !(node instanceof Date) && typeof node.toHexString !== 'function') {
     const out: any = {};
     const isSupplierRecord = typeof node.code === 'string' && typeof node.contactPerson === 'string';
+    const isTeamAudit = node.entityType === 'team';
     for (const [key, value] of Object.entries(node)) {
       const isPersonName = key === 'name' && MASKED_PERSON_PARENTS.has(parentKey);
       const isSupplierAddress =
         key === 'address' && (MASKED_SUPPLIER_PARENTS.has(parentKey) || isSupplierRecord);
+      const isTeamPii = isTeamAudit && (key === 'entityNumber' || key === 'summary');
       out[key] =
-        typeof value === 'string' && (MASKED_KEYS.has(key) || isPersonName || isSupplierAddress)
-          ? maskValue(key, value)
+        typeof value === 'string' && (MASKED_KEYS.has(key) || isPersonName || isSupplierAddress || isTeamPii)
+          ? maskValue(isTeamPii ? 'email' : key, value)
           : maskDeep(value, key);
     }
     return out;
@@ -127,11 +136,24 @@ const maskDeep = (node: any, parentKey = ''): any => {
 };
 
 /** Hides names, emails, phones and street addresses in anything shown to a shared demo account. */
-export const maskPersonalData = <T>(body: T): T => maskDeep(JSON.parse(JSON.stringify(body)));
+export const maskPersonalData = <T>(body: T): T =>
+  body === undefined || body === null ? body : maskDeep(JSON.parse(JSON.stringify(body)));
 
 /** Returns the response unchanged for real customers and staff, masked for the public demo accounts. */
 export const forViewer = <T>(user: { email?: string; role?: string } | undefined | null, body: T): T =>
   isSharedDemoAccount(user) ? maskPersonalData(body) : body;
+
+/** Blocks storefront mutations when authenticated as the read-only demo_admin account. */
+export const rejectDemoAdminWrite = (req: AuthRequest, res: Response, next: NextFunction): void => {
+  if (req.user?.role === 'demo_admin' && !SAFE_METHODS.has(req.method)) {
+    res.status(403).json({
+      error: 'Read-only demo: changes are disabled for this account.',
+      message: 'The demo admin account is read-only. Sign in with the private admin account to make changes.',
+    });
+    return;
+  }
+  next();
+};
 
 export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction): void => {
   if (!req.user) {
@@ -158,7 +180,7 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
 
     // Mask customer contact details in everything this session reads
     const json = res.json.bind(res);
-    res.json = (body: any) => json(maskDeep(JSON.parse(JSON.stringify(body))));
+    res.json = (body: any) => json(body === undefined || body === null ? body : maskDeep(JSON.parse(JSON.stringify(body))));
   }
 
   next();
