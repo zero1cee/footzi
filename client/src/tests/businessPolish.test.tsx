@@ -425,4 +425,40 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
 
     Object.defineProperty(window, 'scrollY', { value: originalScrollY, configurable: true, writable: true });
   });
+
+  it('Navbar pins header to viewport with fixed positioning while mobile menu is open after scrolling', () => {
+    const originalScrollY = window.scrollY;
+    Object.defineProperty(window, 'scrollY', { value: 420, configurable: true, writable: true });
+
+    renderWithProviders(<Navbar />);
+    fireEvent.scroll(window);
+
+    const header = screen.getByRole('banner');
+    vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      bottom: 64,
+      left: 0,
+      right: 390,
+      width: 390,
+      height: 64,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    const toggle = screen.getByRole('button', { name: /open mobile menu/i });
+    fireEvent.click(toggle);
+
+    expect(header.className).toContain('fixed');
+    expect(header.className).toContain('inset-x-0');
+    expect(header.style.top).toBe('0px');
+    expect(header.className).toContain('bg-transparent');
+    expect(screen.getByRole('link', { name: 'Track an Order' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /close mobile menu/i }));
+    expect(header.className).toContain('sticky');
+    expect(header.className).not.toContain('inset-x-0');
+
+    Object.defineProperty(window, 'scrollY', { value: originalScrollY, configurable: true, writable: true });
+  });
 });

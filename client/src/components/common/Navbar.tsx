@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, ShoppingBag, Heart, User, Menu, X, ArrowRight, LogOut, Shield } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
@@ -13,6 +13,8 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<{ top: number; height: number } | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
   
   const location = useLocation();
   const navigate = useNavigate();
@@ -50,6 +52,21 @@ export const Navbar: React.FC = () => {
   }, [mobileMenuOpen]);
 
 
+  const toggleMobileMenu = () => {
+    setMobileMenuOpen((prev) => {
+      if (!prev) {
+        const rect = headerRef.current?.getBoundingClientRect();
+        setMenuAnchor({
+          top: Math.max(0, Math.round(rect?.top ?? 0)),
+          height: Math.round(rect?.height ?? 0),
+        });
+        setUserMenuOpen(false);
+        setSearchOpen(false);
+      }
+      return !prev;
+    });
+  };
+
   const navLinks = [
     { name: 'Collections', href: '/shop' },
     { name: 'Sports', href: '/shop?category=Sports' },
@@ -59,12 +76,21 @@ export const Navbar: React.FC = () => {
     { name: 'Heritage Edit', href: '/shop?badge=Artisan+Heritage' },
   ];
 
+  const floatingScrolled = isV62 && isScrolled;
+
   return (
     <>
+    {mobileMenuOpen && menuAnchor && menuAnchor.height > 0 && (
+      <div aria-hidden="true" className="lg:hidden shrink-0" style={{ height: menuAnchor.height }} />
+    )}
     <header
-      className={`print:hidden sticky top-0 ${userMenuOpen || mobileMenuOpen ? 'z-50' : 'z-40'} w-full transition-all duration-300 ${
+      ref={headerRef}
+      style={mobileMenuOpen ? { top: `${menuAnchor?.top ?? 0}px` } : undefined}
+      className={`print:hidden ${
+        mobileMenuOpen ? 'fixed inset-x-0 lg:sticky lg:!top-0' : 'sticky top-0'
+      } ${userMenuOpen || mobileMenuOpen ? 'z-50' : 'z-40'} w-full transition-[padding,background-color] duration-300 ${
         isV62
-          ? isScrolled && !mobileMenuOpen
+          ? floatingScrolled
             ? 'bg-transparent py-2 pointer-events-none'
             : `bg-[#ECEEEB]/90 ${mobileMenuOpen ? '' : 'backdrop-blur-md'} py-3 sm:py-3.5`
           : isScrolled
@@ -85,9 +111,11 @@ export const Navbar: React.FC = () => {
           {/* Mobile hamburger menu toggle */}
           <div className="flex items-center lg:hidden shrink-0">
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              type="button"
+              onClick={toggleMobileMenu}
               className="p-2 sm:p-2.5 text-charcoal-800 hover:text-charcoal-950 focus:outline-none"
-              aria-label="Open mobile menu"
+              aria-label={mobileMenuOpen ? 'Close mobile menu' : 'Open mobile menu'}
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -317,8 +345,8 @@ export const Navbar: React.FC = () => {
           <div
             className={
               isV62
-                ? 'lg:hidden absolute inset-x-3 top-[calc(100%+8px)] bg-white border border-[#E5E8E3] rounded-[24px] px-5 py-5 shadow-2xl animate-fade-in z-50 max-h-[calc(100vh-110px)] overflow-y-auto'
-                : 'lg:hidden absolute inset-x-0 top-full bg-ivory-100 border-b border-ivory-300 px-6 py-6 shadow-2xl animate-fade-in z-50 max-h-[calc(100vh-90px)] overflow-y-auto'
+                ? 'lg:hidden absolute inset-x-3 top-[calc(100%+8px)] bg-white border border-[#E5E8E3] rounded-[24px] px-5 py-5 shadow-2xl animate-fade-in z-50 max-h-[calc(100vh-110px)] overflow-y-auto overscroll-contain pointer-events-auto'
+                : 'lg:hidden absolute inset-x-0 top-full bg-ivory-100 border-b border-ivory-300 px-6 py-6 shadow-2xl animate-fade-in z-50 max-h-[calc(100vh-90px)] overflow-y-auto overscroll-contain pointer-events-auto'
             }
           >
             <div className="flex flex-col space-y-2.5">
