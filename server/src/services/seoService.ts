@@ -2,7 +2,7 @@ import { Request } from 'express';
 import { Product } from '../models/Product.js';
 import { cacheService } from '../utils/cache.js';
 import { supportEmail } from './emailService.js';
-import { settingsService } from './settingsService.js';
+import { settingsService, shippingFor } from './settingsService.js';
 
 /** Public origin of the site. APP_URL wins, then Render's URL, then sanitized request host. */
 export const publicBaseUrl = (req: Request): string => {
@@ -375,7 +375,8 @@ export const seoForPath = async (
   const productMatch = pathname.match(/^\/product\/([a-z0-9-]+)\/?$/i);
   if (productMatch) {
     const slug = productMatch[1].toLowerCase();
-    const cacheKey = `products:seo:${base}:${slug}`;
+    const settings = await settingsService.get();
+    const cacheKey = `products:seo:${base}:${slug}:${settings.freeShippingThreshold}:${settings.shippingFee}:${settings.returnWindowDays}`;
     const cached = cacheService.get<SeoResult>(cacheKey);
     if (cached) return cached;
 
@@ -420,6 +421,9 @@ export const seoForPath = async (
           }))
         : undefined;
 
+    const shippingCost = shippingFor(product.price, settings);
+    const priceValidUntil = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
+
     const result: SeoResult = {
       status: 200,
       seo: {
@@ -444,12 +448,48 @@ export const seoForPath = async (
             url,
             priceCurrency: 'INR',
             price: product.price,
+            priceValidUntil,
             availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
             itemCondition: 'https://schema.org/NewCondition',
             seller: {
               '@type': 'Organization',
               name: SITE_NAME,
               url: `${base}/`,
+            },
+            shippingDetails: {
+              '@type': 'OfferShippingDetails',
+              shippingRate: {
+                '@type': 'MonetaryAmount',
+                value: shippingCost,
+                currency: 'INR',
+              },
+              shippingDestination: {
+                '@type': 'DefinedRegion',
+                addressCountry: 'IN',
+              },
+              deliveryTime: {
+                '@type': 'ShippingDeliveryTime',
+                handlingTime: {
+                  '@type': 'QuantitativeValue',
+                  minValue: 1,
+                  maxValue: 2,
+                  unitCode: 'DAY',
+                },
+                transitTime: {
+                  '@type': 'QuantitativeValue',
+                  minValue: 2,
+                  maxValue: 6,
+                  unitCode: 'DAY',
+                },
+              },
+            },
+            hasMerchantReturnPolicy: {
+              '@type': 'MerchantReturnPolicy',
+              applicableCountry: 'IN',
+              returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+              merchantReturnDays: settings.returnWindowDays,
+              returnMethod: 'https://schema.org/ReturnByMail',
+              returnFees: 'https://schema.org/FreeReturn',
             },
           },
           ...(hasValidRating

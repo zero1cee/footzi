@@ -32,7 +32,7 @@ export const NewArrivalsGrid: React.FC = () => {
           : 'pt-6 pb-12 sm:py-12 lg:py-24 bg-ivory-100 border-b border-ivory-200'
       }
     >
-      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {/* Section Header with Category Tabs */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-5 mb-5 sm:mb-8 lg:mb-10">
           <div>
@@ -110,9 +110,9 @@ export const NewArrivalsGrid: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-8">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 lg:gap-8">
             {displayedProducts.map((product, index) => (
-              <div key={product.id || product.slug} className={index >= 9 ? 'hidden lg:flex' : 'flex'}>
+              <div key={product.id || product.slug} className={index >= 8 ? 'hidden lg:flex' : 'flex'}>
                 <ProductCard product={product} compactMobile className="w-full" />
               </div>
             ))}

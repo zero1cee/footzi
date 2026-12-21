@@ -136,6 +136,20 @@ describe('SEO', () => {
       const ld = seo.jsonLd as any;
       expect(ld['@type']).toBe('Product');
       expect(ld.offers).toMatchObject({ priceCurrency: 'INR', price: 4200, availability: 'https://schema.org/InStock' });
+      expect(ld.offers.priceValidUntil).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(ld.offers.shippingDetails).toMatchObject({
+        '@type': 'OfferShippingDetails',
+        shippingRate: { '@type': 'MonetaryAmount', value: 0, currency: 'INR' },
+        shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
+      });
+      expect(ld.offers.hasMerchantReturnPolicy).toMatchObject({
+        '@type': 'MerchantReturnPolicy',
+        applicableCountry: 'IN',
+        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+        returnMethod: 'https://schema.org/ReturnByMail',
+        returnFees: 'https://schema.org/FreeReturn',
+      });
+      expect(ld.offers.hasMerchantReturnPolicy.merchantReturnDays).toBeGreaterThan(0);
       expect(ld.image).toEqual([`${BASE}/images/products/test.jpg`, 'https://cdn.example/second.jpg']);
       expect(ld.aggregateRating).toMatchObject({ ratingValue: 4.5, reviewCount: 3 });
       expect(seo.extraJsonLd?.[0]?.['@type']).toBe('BreadcrumbList');

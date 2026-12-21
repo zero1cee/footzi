@@ -365,7 +365,7 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     expect(await screen.findByRole('heading', { name: /Customer Orders/i })).toBeInTheDocument();
   });
 
-  it('HomePage surfaces The Curated Collection first on mobile & tablet and NewArrivalsGrid caps mobile/tablet at 3x3 before Explore All', async () => {
+  it('HomePage surfaces The Curated Collection first on mobile & tablet and NewArrivalsGrid caps mobile/tablet at 2x4 before Explore All', async () => {
     const twelveShoes = Array.from({ length: 12 }, (_, idx) => ({
       ...MOCK_PRODUCTS[0],
       id: `shoe-${idx + 1}`,
@@ -384,7 +384,7 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
 
     renderWithProviders(<HomePage />);
 
-    await screen.findByText('Shoe Model 9');
+    await screen.findByText('Shoe Model 8');
     const curatedHeading = screen.getByRole('heading', { name: /The Curated Collection/i });
     const heroHeading = screen.getByRole('heading', { level: 1 });
     const curatedSection = curatedHeading.closest('section');
@@ -396,12 +396,12 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     expect(heroWrapper?.className).toContain('order-2');
     expect(heroWrapper?.className).toContain('lg:order-1');
 
-    const grid = curatedSection?.querySelector('.grid.grid-cols-3');
+    const grid = curatedSection?.querySelector('.grid.grid-cols-2.lg\\:grid-cols-3');
     expect(grid).toBeTruthy();
     const cells = Array.from(grid!.children);
     expect(cells).toHaveLength(12);
-    expect(cells.slice(0, 9).every((el) => !el.className.includes('hidden'))).toBe(true);
-    expect(cells.slice(9).every((el) => el.className.includes('hidden') && el.className.includes('lg:flex'))).toBe(true);
+    expect(cells.slice(0, 8).every((el) => !el.className.includes('hidden'))).toBe(true);
+    expect(cells.slice(8).every((el) => el.className.includes('hidden') && el.className.includes('lg:flex'))).toBe(true);
     expect(screen.getByRole('button', { name: /Explore All Footwear Styles/i })).toBeInTheDocument();
   });
 
