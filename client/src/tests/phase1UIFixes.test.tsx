@@ -37,6 +37,11 @@ describe('Phase 1 UI Interaction Fixes', () => {
     expect(dialog).toBeInTheDocument();
     expect(dialog.className).toContain('max-h-[90vh]');
     expect(dialog.className).toContain('overflow-y-auto');
+    expect(dialog.className).toContain('no-scrollbar');
+
+    const gallery = screen.getByLabelText('Scrollable shoe gallery');
+    expect(gallery.className).toContain('overflow-x-auto');
+    expect(gallery.className).toContain('overflow-y-hidden');
 
     // Clean up store
     useCartStore.getState().setQuickViewProduct(null);

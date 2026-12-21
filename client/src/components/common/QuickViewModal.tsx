@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Star, Check, ShoppingBag, ArrowRight, Maximize2, ChevronUp, ChevronDown } from 'lucide-react';
+import { X, Star, Check, ShoppingBag, ArrowRight, Maximize2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { formatINR, optimizeImageUrl } from '@/lib/utils';
@@ -21,17 +21,17 @@ export const QuickViewModal: React.FC = () => {
   const scrollToAngle = (index: number) => {
     setSelectedImageIndex(index);
     const el = galleryRef.current;
-    if (el && el.clientHeight > 0 && typeof el.scrollTo === 'function') {
-      el.scrollTo({ top: index * el.clientHeight, behavior: 'smooth' });
+    if (el && el.clientWidth > 0 && typeof el.scrollTo === 'function') {
+      el.scrollTo({ left: index * el.clientWidth, behavior: 'smooth' });
     }
   };
 
   const handleGalleryScroll = () => {
     const el = galleryRef.current;
-    if (!el || el.clientHeight <= 0 || !quickViewProduct) return;
+    if (!el || el.clientWidth <= 0 || !quickViewProduct) return;
     const nextIdx = Math.max(
       0,
-      Math.min(quickViewProduct.images.length - 1, Math.round(el.scrollTop / el.clientHeight))
+      Math.min(quickViewProduct.images.length - 1, Math.round(el.scrollLeft / el.clientWidth))
     );
     if (nextIdx !== selectedImageIndex) {
       setSelectedImageIndex(nextIdx);
@@ -42,7 +42,7 @@ export const QuickViewModal: React.FC = () => {
     if (quickViewProduct) {
       setSelectedImageIndex(0);
       if (galleryRef.current) {
-        galleryRef.current.scrollTop = 0;
+        galleryRef.current.scrollLeft = 0;
       }
       setSelectedSize(quickViewProduct.sizes[0] || null);
       if (quickViewProduct.colors.length > 0) {
@@ -93,26 +93,30 @@ export const QuickViewModal: React.FC = () => {
         aria-modal="true"
         aria-label={`Quick view: ${quickViewProduct.name}`}
         tabIndex={-1}
-        className={`relative max-w-3xl w-full shadow-2xl border overflow-y-auto max-h-[90vh] z-10 animate-fade-in focus:outline-none ${
+        className={`relative max-w-3xl w-full shadow-2xl border overflow-y-auto no-scrollbar overscroll-contain max-h-[90vh] z-10 animate-fade-in focus:outline-none ${
           isV62 ? 'bg-[#ECEEEB] rounded-[28px] border-[#DFE3DC]' : 'bg-ivory-100 rounded-sm border-ivory-300'
         }`}
       >
-        {/* Close Button */}
-        <button
-          onClick={() => setQuickViewProduct(null)}
-          className={`absolute top-4 right-4 z-20 w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-            isV62 ? 'bg-white hover:bg-[#F3F5F2] text-[#181A18] border border-[#E5E8E3]' : 'bg-ivory-200/90 hover:bg-ivory-300 text-charcoal-800'
-          }`}
-          aria-label="Close dialog"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {/* Sticky Close Button so it stays accessible while scrolling on mobile */}
+        <div className="sticky top-0 z-30 h-0 overflow-visible flex justify-end pointer-events-none">
+          <button
+            onClick={() => setQuickViewProduct(null)}
+            className={`mt-3.5 mr-3.5 sm:mt-4 sm:mr-4 pointer-events-auto w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-xs focus:outline-none focus-visible:ring-2 ${
+              isV62
+                ? 'bg-white/95 hover:bg-[#F3F5F2] text-[#181A18] border border-[#E5E8E3] focus-visible:ring-[#3B664A]'
+                : 'bg-ivory-200/95 hover:bg-ivory-300 text-charcoal-800 focus-visible:ring-charcoal-700'
+            }`}
+            aria-label="Close dialog"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2">
-          {/* Product Gallery: Vertical Roll-Down Frame with Fixed Inspect Overlay */}
-          <div className={`p-5 sm:p-6 flex items-center justify-center ${isV62 ? 'bg-[#F4F6F3]' : 'bg-ivory-200/60'}`}>
+          {/* Product Gallery: Horizontal Swipe Carousel (keeps vertical page/modal scroll free) */}
+          <div className={`p-3.5 sm:p-5 md:p-6 flex items-center justify-center ${isV62 ? 'bg-[#F4F6F3]' : 'bg-ivory-200/60'}`}>
             <div
-              className={`aspect-square max-h-[55vh] w-full overflow-hidden bg-white shadow-inner relative ${
+              className={`aspect-[4/3] max-h-[38vh] md:aspect-square md:max-h-[55vh] w-full overflow-hidden bg-white shadow-inner relative ${
                 isV62 ? 'rounded-[20px]' : 'rounded-xs'
               }`}
             >
@@ -120,7 +124,7 @@ export const QuickViewModal: React.FC = () => {
                 ref={galleryRef}
                 onScroll={handleGalleryScroll}
                 aria-label="Scrollable shoe gallery"
-                className="h-full w-full overflow-y-auto snap-y snap-mandatory no-scrollbar scroll-smooth"
+                className="flex flex-row h-full w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar scroll-smooth"
               >
                 {quickViewProduct.images.map((img, idx) => (
                   <div
@@ -144,14 +148,14 @@ export const QuickViewModal: React.FC = () => {
                 ))}
               </div>
 
-              {/* Angle Counter & Vertical Indicator Dots (fixed position over active shoe) */}
+              {/* Angle Counter & Bottom Horizontal Control Bar (aligned cleanly with Inspect) */}
               {quickViewProduct.images.length > 1 && (
                 <>
                   <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-[#181A18] border border-[#E5E8E3] px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider shadow-xs pointer-events-none z-10">
                     {selectedImageIndex + 1} / {quickViewProduct.images.length}
                   </div>
 
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 bg-white/90 backdrop-blur-xs px-1.5 py-2 rounded-full border border-[#E5E8E3] shadow-xs z-10">
+                  <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-white/90 backdrop-blur-xs px-2 py-1.5 rounded-full border border-[#E5E8E3] shadow-xs z-10">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -160,9 +164,9 @@ export const QuickViewModal: React.FC = () => {
                       }}
                       disabled={selectedImageIndex === 0}
                       aria-label="Previous shoe angle"
-                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
+                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default focus:outline-none"
                     >
-                      <ChevronUp className="w-3.5 h-3.5" />
+                      <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
                     {quickViewProduct.images.map((_, idx) => (
                       <button
@@ -174,10 +178,10 @@ export const QuickViewModal: React.FC = () => {
                         }}
                         aria-label={`View angle ${idx + 1}`}
                         aria-pressed={selectedImageIndex === idx}
-                        className={`w-1.5 rounded-full transition-all cursor-pointer ${
+                        className={`h-1.5 rounded-full transition-all cursor-pointer focus:outline-none ${
                           selectedImageIndex === idx
-                            ? 'h-4 bg-[#111311]'
-                            : 'h-1.5 bg-[#C5CBC3] hover:bg-[#3B664A]'
+                            ? 'w-4 bg-[#111311]'
+                            : 'w-1.5 bg-[#C5CBC3] hover:bg-[#3B664A]'
                         }`}
                       />
                     ))}
@@ -189,9 +193,9 @@ export const QuickViewModal: React.FC = () => {
                       }}
                       disabled={selectedImageIndex >= quickViewProduct.images.length - 1}
                       aria-label="Next shoe angle"
-                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
+                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default focus:outline-none"
                     >
-                      <ChevronDown className="w-3.5 h-3.5" />
+                      <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </>
@@ -204,7 +208,7 @@ export const QuickViewModal: React.FC = () => {
                   e.stopPropagation();
                   setLightboxOpen(true);
                 }}
-                className={`absolute bottom-3 right-3 bg-charcoal-950/85 hover:bg-charcoal-900 text-ivory-100 backdrop-blur-xs px-3 py-1.5 rounded-full text-[10px] font-medium tracking-wider flex items-center gap-1 shadow-md border transition-all cursor-pointer z-10 ${
+                className={`absolute bottom-3 right-3 bg-charcoal-950/85 hover:bg-charcoal-900 text-ivory-100 backdrop-blur-xs px-3 py-1.5 rounded-full text-[10px] font-medium tracking-wider flex items-center gap-1 shadow-md border transition-all cursor-pointer z-10 focus:outline-none ${
                   isV62 ? 'border-[#98C19F]/40' : 'border-sand-500/40'
                 }`}
                 aria-label="Inspect craftsmanship"
@@ -216,21 +220,21 @@ export const QuickViewModal: React.FC = () => {
           </div>
 
           {/* Product Details & Selection */}
-          <div className={`p-6 md:p-8 flex flex-col justify-between ${isV62 ? 'bg-white' : 'bg-ivory-50'}`}>
+          <div className={`p-5 sm:p-6 md:p-8 flex flex-col justify-between ${isV62 ? 'bg-white' : 'bg-ivory-50'}`}>
             <div>
-              <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-sand-600 font-semibold mb-1">
+              <div className={`flex items-center gap-2 text-xs uppercase tracking-widest font-semibold mb-1 ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}>
                 <span>{quickViewProduct.category}</span>
                 <span>•</span>
                 <span className="text-charcoal-500 font-normal">Agra Atelier</span>
               </div>
 
-              <h2 className="font-serif text-2xl font-medium text-charcoal-900 leading-tight">
+              <h2 className={isV62 ? 'text-xl sm:text-2xl font-semibold text-[#181A18] leading-tight' : 'font-serif text-2xl font-medium text-charcoal-900 leading-tight'}>
                 {quickViewProduct.name}
               </h2>
 
               <div className="flex items-center gap-2 mt-2">
                 <div className="flex items-center text-xs text-charcoal-800 font-medium">
-                  <Star className="w-3.5 h-3.5 fill-sand-400 text-sand-400 mr-1" />
+                  <Star className={`w-3.5 h-3.5 mr-1 ${isV62 ? 'fill-[#3B664A] text-[#3B664A]' : 'fill-sand-400 text-sand-400'}`} />
                   {quickViewProduct.rating}
                 </div>
                 <span className="text-charcoal-400 text-xs">
@@ -239,7 +243,7 @@ export const QuickViewModal: React.FC = () => {
               </div>
 
               {/* Price */}
-              <div className="flex items-baseline gap-3 my-4">
+              <div className="flex items-baseline gap-3 my-3.5 sm:my-4">
                 <span className="text-xl font-bold text-charcoal-950 font-sans">
                   {formatINR(quickViewProduct.price)}
                 </span>
@@ -249,13 +253,17 @@ export const QuickViewModal: React.FC = () => {
                   </span>
                 )}
                 {quickViewProduct.discountPercent > 0 && (
-                  <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-xs">
+                  <span
+                    className={`text-[11px] font-semibold px-2.5 py-0.5 ${
+                      isV62 ? 'bg-[#E3F2E7] text-[#2F6242] rounded-full' : 'text-emerald-800 bg-emerald-100 rounded-xs'
+                    }`}
+                  >
                     Save {quickViewProduct.discountPercent}%
                   </span>
                 )}
               </div>
 
-              <p className="text-xs text-charcoal-600 line-clamp-3 leading-relaxed mb-5">
+              <p className="text-xs text-charcoal-600 line-clamp-3 leading-relaxed mb-4 sm:mb-5">
                 {quickViewProduct.description}
               </p>
 
@@ -279,7 +287,9 @@ export const QuickViewModal: React.FC = () => {
                         }}
                         className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all ${
                           selectedColor?.name === c.name
-                            ? 'border-charcoal-900 ring-2 ring-sand-400/50 scale-105'
+                            ? isV62
+                              ? 'border-[#111311] ring-2 ring-[#3B664A]/35 scale-105'
+                              : 'border-charcoal-900 ring-2 ring-sand-400/50 scale-105'
                             : 'border-white hover:scale-105'
                         }`}
                         style={{ backgroundColor: c.hex }}
@@ -295,10 +305,10 @@ export const QuickViewModal: React.FC = () => {
               )}
 
               {/* Size Selector */}
-              <div className="mb-6">
+              <div className="mb-5 sm:mb-6">
                 <div className="text-xs uppercase tracking-wider text-charcoal-700 font-medium mb-2 flex justify-between">
                   <span>Shoe Size: <strong>{selectedSize}</strong></span>
-                  <span className="text-[11px] text-sand-600 underline cursor-pointer">
+                  <span className={`text-[11px] underline cursor-pointer ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}>
                     Indian Fit Guide
                   </span>
                 </div>
@@ -314,11 +324,17 @@ export const QuickViewModal: React.FC = () => {
                         key={size}
                         disabled={!isAvailable}
                         onClick={() => setSelectedSize(size)}
-                        className={`py-2 text-xs font-semibold rounded-xs border transition-all ${
+                        className={`py-2 text-xs font-semibold border transition-all ${
+                          isV62 ? 'rounded-xl' : 'rounded-xs'
+                        } ${
                           selectedSize === size
-                            ? 'bg-charcoal-900 text-white border-charcoal-900 shadow-sm'
+                            ? isV62
+                              ? 'bg-[#111311] text-white border-[#111311] shadow-sm'
+                              : 'bg-charcoal-900 text-white border-charcoal-900 shadow-sm'
                             : isAvailable
-                            ? 'bg-white text-charcoal-800 border-ivory-300 hover:border-charcoal-700'
+                            ? isV62
+                              ? 'bg-white text-[#181A18] border-[#DFE3DC] hover:border-[#3B664A]'
+                              : 'bg-white text-charcoal-800 border-ivory-300 hover:border-charcoal-700'
                             : 'bg-ivory-200 text-charcoal-400 border-ivory-200 line-through cursor-not-allowed opacity-50'
                         }`}
                       >
@@ -336,13 +352,15 @@ export const QuickViewModal: React.FC = () => {
             </div>
 
             {/* Actions */}
-            <div className="space-y-3 pt-4 border-t border-ivory-200">
+            <div className={`space-y-3 pt-4 border-t ${isV62 ? 'border-[#ECEEEB]' : 'border-ivory-200'}`}>
               <Button
                 variant="primary"
                 size="md"
                 disabled={isOutOfStock || !selectedSize}
                 onClick={handleAddToCart}
-                className="w-full flex items-center justify-center gap-2"
+                className={`w-full flex items-center justify-center gap-2 ${
+                  isV62 ? '!rounded-full !bg-[#111311] hover:!bg-[#3B664A]' : ''
+                }`}
               >
                 {isAdded ? (
                   <>
@@ -362,7 +380,9 @@ export const QuickViewModal: React.FC = () => {
               <Link
                 to={`/product/${quickViewProduct.slug}`}
                 onClick={() => setQuickViewProduct(null)}
-                className="text-xs uppercase tracking-widest text-charcoal-700 hover:text-charcoal-950 font-medium flex items-center justify-center gap-1.5 py-1 text-center"
+                className={`text-xs uppercase tracking-widest font-medium flex items-center justify-center gap-1.5 py-1 text-center ${
+                  isV62 ? 'text-[#3B664A] hover:text-[#181A18]' : 'text-charcoal-700 hover:text-charcoal-950'
+                }`}
               >
                 View Full Product Details & Craft Notes <ArrowRight className="w-3.5 h-3.5" />
               </Link>
