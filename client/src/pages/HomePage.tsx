@@ -88,13 +88,25 @@ export const HomePage: React.FC = () => {
   });
 
   return (
-    <div className="animate-fade-in">
-      <HeroSection />
-      <FeaturedCollections />
-      <NewArrivalsGrid />
-      <AgraHeritageBanner />
-      <CraftsmanshipStory />
-      <TrustFeatures />
+    <div className="animate-fade-in flex flex-col">
+      <div className="order-2 lg:order-1">
+        <HeroSection />
+      </div>
+      <div className="order-3 lg:order-2">
+        <FeaturedCollections />
+      </div>
+      <div className="order-1 lg:order-3">
+        <NewArrivalsGrid />
+      </div>
+      <div className="order-4">
+        <AgraHeritageBanner />
+      </div>
+      <div className="order-5">
+        <CraftsmanshipStory />
+      </div>
+      <div className="order-6">
+        <TrustFeatures />
+      </div>
     </div>
   );
 };

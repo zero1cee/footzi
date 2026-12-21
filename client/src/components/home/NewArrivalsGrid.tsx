@@ -25,10 +25,16 @@ export const NewArrivalsGrid: React.FC = () => {
   }, [data, selectedCategory]);
 
   return (
-    <section className={isV62 ? 'py-12 md:py-16 bg-[#ECEEEB]' : 'py-16 md:py-24 bg-ivory-100 border-b border-ivory-200'}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section
+      className={
+        isV62
+          ? 'pt-5 pb-10 sm:py-10 lg:py-16 bg-[#ECEEEB]'
+          : 'pt-6 pb-12 sm:py-12 lg:py-24 bg-ivory-100 border-b border-ivory-200'
+      }
+    >
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
         {/* Section Header with Category Tabs */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-5 mb-5 sm:mb-8 lg:mb-10">
           <div>
             <span className={`text-[11px] uppercase tracking-widest font-semibold block mb-1 ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}>
               Seasonal Releases
@@ -104,16 +110,18 @@ export const NewArrivalsGrid: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {displayedProducts.map((product) => (
-              <ProductCard key={product.id || product.slug} product={product} />
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-8">
+            {displayedProducts.map((product, index) => (
+              <div key={product.id || product.slug} className={index >= 9 ? 'hidden lg:flex' : 'flex'}>
+                <ProductCard product={product} compactMobile className="w-full" />
+              </div>
             ))}
           </div>
         )}
 
         {/* View All Button */}
         {displayedProducts.length > 0 && (
-          <div className="mt-14 text-center">
+          <div className="mt-7 sm:mt-10 lg:mt-14 text-center">
             <Link to="/shop">
               <Button
                 variant="outline"

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TrustFeatures } from '@/components/home/TrustFeatures';
 import { AgraHeritageBanner } from '@/components/home/AgraHeritageBanner';
 import { NewArrivalsGrid } from '@/components/home/NewArrivalsGrid';
+import { HomePage } from '@/pages/HomePage';
 import { FeaturedCollections } from '@/components/home/FeaturedCollections';
 import { HeroSection } from '@/components/home/HeroSection';
 import { Footer } from '@/components/common/Footer';
@@ -361,5 +362,45 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     fireEvent.change(screen.getByLabelText(/quick search orders/i), { target: { value: 'FTZ-AGR-771122' } });
     fireEvent.click(screen.getByRole('button', { name: /run order search/i }));
     expect(await screen.findByRole('heading', { name: /Customer Orders/i })).toBeInTheDocument();
+  });
+
+  it('HomePage surfaces The Curated Collection first on mobile & tablet and NewArrivalsGrid caps mobile/tablet at 3x3 before Explore All', async () => {
+    const twelveShoes = Array.from({ length: 12 }, (_, idx) => ({
+      ...MOCK_PRODUCTS[0],
+      id: `shoe-${idx + 1}`,
+      slug: `shoe-${idx + 1}`,
+      name: `Shoe Model ${idx + 1}`,
+    }));
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ products: twelveShoes, total: 12, page: 1, totalPages: 1 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    renderWithProviders(<HomePage />);
+
+    await screen.findByText('Shoe Model 9');
+    const curatedHeading = screen.getByRole('heading', { name: /The Curated Collection/i });
+    const heroHeading = screen.getByRole('heading', { level: 1 });
+    const curatedSection = curatedHeading.closest('section');
+    const curatedWrapper = curatedSection?.parentElement;
+    const heroWrapper = heroHeading.closest('section')?.parentElement;
+
+    expect(curatedWrapper?.className).toContain('order-1');
+    expect(curatedWrapper?.className).toContain('lg:order-3');
+    expect(heroWrapper?.className).toContain('order-2');
+    expect(heroWrapper?.className).toContain('lg:order-1');
+
+    const grid = curatedSection?.querySelector('.grid.grid-cols-3');
+    expect(grid).toBeTruthy();
+    const cells = Array.from(grid!.children);
+    expect(cells).toHaveLength(12);
+    expect(cells.slice(0, 9).every((el) => !el.className.includes('hidden'))).toBe(true);
+    expect(cells.slice(9).every((el) => el.className.includes('hidden') && el.className.includes('lg:flex'))).toBe(true);
+    expect(screen.getByRole('button', { name: /Explore All Footwear Styles/i })).toBeInTheDocument();
   });
 });
