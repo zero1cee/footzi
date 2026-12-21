@@ -7,6 +7,10 @@ export const logEvent = (level: 'info' | 'warn' | 'error', event: string, fields
   (level === 'error' ? console.error : level === 'warn' ? console.warn : console.log)(line);
 };
 
+/** In production, never return raw database/runtime messages on 5xx responses. */
+export const safeServerError = (error: any, fallback = 'Something went wrong on our side. Please try again.'): string =>
+  isProduction ? fallback : error?.message || fallback;
+
 export const errorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(err);
 

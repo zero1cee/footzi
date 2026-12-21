@@ -2,13 +2,14 @@ import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth.js';
 import { couponService } from '../services/couponService.js';
 import { createCouponSchema, updateCouponSchema, validateCouponSchema } from '../validators/couponValidators.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 
 const fail = (res: Response, error: any, status = 400): void => {
   if (error.name === 'ZodError') {
     res.status(400).json({ error: error.issues[0]?.message || 'Validation failed', details: error.issues });
     return;
   }
-  res.status(status).json({ error: error.message });
+  res.status(status).json({ error: status >= 500 ? safeServerError(error) : error.message });
 };
 
 /** Lets the bag check a code against the server's rules. Guests get the general checks only. */

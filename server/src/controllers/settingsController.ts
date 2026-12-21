@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { AuthRequest } from '../middleware/auth.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 import { settingsService } from '../services/settingsService.js';
 import { updateSettingsSchema } from '../validators/settingsValidators.js';
 import { cacheService } from '../utils/cache.js';
@@ -42,7 +43,7 @@ export const getPublicSettings = async (req: Request, res: Response): Promise<vo
 
     res.status(200).json(publicPayload);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 
@@ -51,7 +52,7 @@ export const getSettingsAdmin = async (req: AuthRequest, res: Response): Promise
     const settings = await settingsService.get();
     res.status(200).json({ ...settings, emailStatus: visibleEmailStatus(req.user?.role) });
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 
@@ -109,7 +110,7 @@ export const sendTestEmailAdmin = async (req: AuthRequest, res: Response): Promi
       res.status(400).json({ error: error.issues[0]?.message || 'Enter a valid recipient email address.' });
       return;
     }
-    res.status(500).json({ error: error.message || 'Could not run email delivery check.' });
+    res.status(500).json({ error: safeServerError(error, 'Could not run email delivery check.') });
   }
 };
 

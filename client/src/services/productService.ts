@@ -93,8 +93,14 @@ export const productService = {
           products: (data.products || []).map((p: any) => storefrontView(normalizeProduct(p))),
         };
       }
-    } catch {
-      // Backend not running yet or unreachable, use client dataset
+      if (!import.meta.env.DEV) {
+        throw new Error('Unable to load products right now. Please try again.');
+      }
+    } catch (err) {
+      if (!import.meta.env.DEV) {
+        throw err instanceof Error ? err : new Error('Unable to load products right now. Please try again.');
+      }
+      // Backend not running yet in local dev, use client dataset
     }
 
     // Client-side fallback filter engine (loaded dynamically so live visits skip downloading 33 KB)
@@ -171,15 +177,21 @@ export const productService = {
   // Get single product by slug
   async getProductBySlug(slug: string): Promise<Product | null> {
     try {
-      const res = await fetch(`/api/products/${slug}`);
+      const res = await fetch(`/api/products/${encodeURIComponent(slug)}`);
       if (res.ok) {
         const data = await res.json();
         return storefrontView(normalizeProduct(data));
       }
       // The server answered: this style does not exist (or was retired), so do not invent one
       if (res.status === 404) return null;
-    } catch {
-      // Backend not running, use mock
+      if (!import.meta.env.DEV) {
+        throw new Error('Unable to load this product right now. Please try again.');
+      }
+    } catch (err) {
+      if (!import.meta.env.DEV) {
+        throw err instanceof Error ? err : new Error('Unable to load this product right now. Please try again.');
+      }
+      // Backend not running in local dev, use mock
     }
 
     const { MOCK_PRODUCTS } = await import('@/data/mockProducts');

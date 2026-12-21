@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { cartService } from '../services/cartService.js';
 import { addToCartSchema, updateCartItemSchema, mergeCartSchema } from '../validators/cartValidators.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 
 export const getCart = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
@@ -12,7 +13,7 @@ export const getCart = async (req: AuthRequest, res: Response): Promise<void> =>
     const cart = await cartService.getCart(req.user.id);
     res.status(200).json(cart);
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to retrieve cart', message: error.message });
+    res.status(500).json({ error: 'Failed to retrieve cart', message: safeServerError(error, 'Failed to retrieve cart') });
   }
 };
 
@@ -95,6 +96,6 @@ export const clearCart = async (req: AuthRequest, res: Response): Promise<void> 
     const cart = await cartService.clearCart(req.user.id);
     res.status(200).json({ message: 'Bag cleared', cart });
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to clear bag', message: error.message });
+    res.status(500).json({ error: 'Failed to clear bag', message: safeServerError(error, 'Failed to clear bag') });
   }
 };

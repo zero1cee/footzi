@@ -34,16 +34,18 @@ export const AdminRoute: React.FC<AdminRouteProps> = ({ children }) => {
             </p>
           </div>
           <div className="pt-2 flex flex-col gap-2.5">
-            <Button
-              variant="primary"
-              size="md"
-              onClick={async () => {
-                await loginAsDemo('admin');
-              }}
-              className="w-full gap-2 text-xs"
-            >
-              <Sparkles className="w-3.5 h-3.5" /> Switch to Admin Deck (1-Click)
-            </Button>
+            {import.meta.env.DEV && (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={async () => {
+                  await loginAsDemo('admin');
+                }}
+                className="w-full gap-2 text-xs"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Switch to Admin Deck (1-Click)
+              </Button>
+            )}
             <Link to="/account">
               <Button variant="outline" size="md" className="w-full gap-2 text-xs">
                 <ArrowLeft className="w-3.5 h-3.5" /> Return to Patron Account

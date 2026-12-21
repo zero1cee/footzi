@@ -12,6 +12,8 @@ export interface ICoupon extends Document {
   firstOrderOnly: boolean;
   /** Total redemptions allowed across all customers. */
   usageLimit?: number;
+  /** Atomic redemption counter used to prevent concurrent usageLimit bypasses. */
+  usedCount?: number;
   /** Redemptions allowed per customer. */
   perUserLimit?: number;
   expiresAt?: Date;
@@ -30,6 +32,7 @@ const CouponSchema = new Schema<ICoupon>(
     maxDiscount: { type: Number, min: 1 },
     firstOrderOnly: { type: Boolean, default: false },
     usageLimit: { type: Number, min: 1 },
+    usedCount: { type: Number, default: 0, min: 0 },
     perUserLimit: { type: Number, min: 1 },
     expiresAt: { type: Date },
     isActive: { type: Boolean, default: true },

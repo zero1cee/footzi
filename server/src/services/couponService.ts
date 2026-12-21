@@ -116,6 +116,46 @@ export class CouponService {
     }
     return Coupon.findByIdAndUpdate(id, { ...(Object.keys($set).length ? { $set } : {}), ...(Object.keys($unset).length ? { $unset } : {}) }, { returnDocument: 'after', runValidators: true });
   }
+
+  /**
+   * Atomically claims one coupon redemption against `usageLimit` using `usedCount`.
+   * Seeds `usedCount` from active Orders the first time an older coupon document is redeemed.
+   */
+  async claimUsage(codeInput: string, session?: mongoose.ClientSession): Promise<boolean> {
+    const code = normalizeCode(codeInput);
+    if (!code) return true;
+    const coupon = await Coupon.findOne({ code }).session(session ?? null).lean();
+    if (!coupon || !coupon.usageLimit) return true;
+
+    if (typeof coupon.usedCount !== 'number') {
+      const activeCount = await redemptions({ couponCode: code }, session);
+      await Coupon.updateOne(
+        { _id: coupon._id, usedCount: { $exists: false } },
+        { $set: { usedCount: activeCount } },
+        session ? { session } : undefined
+      );
+    }
+
+    const updated = await Coupon.updateOne(
+      {
+        _id: coupon._id,
+        $expr: { $lt: [{ $ifNull: ['$usedCount', 0] }, '$usageLimit'] },
+      },
+      { $inc: { usedCount: 1 } },
+      session ? { session } : undefined
+    );
+    return updated.modifiedCount > 0;
+  }
+
+  async releaseUsage(codeInput?: string, session?: mongoose.ClientSession): Promise<void> {
+    const code = normalizeCode(codeInput);
+    if (!code) return;
+    await Coupon.updateOne(
+      { code, usedCount: { $gt: 0 } },
+      { $inc: { usedCount: -1 } },
+      session ? { session } : undefined
+    );
+  }
 }
 
 export const couponService = new CouponService();

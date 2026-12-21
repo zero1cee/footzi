@@ -6,6 +6,7 @@ import { NewsletterSubscriber } from '../models/NewsletterSubscriber.js';
 import { ContactInquiry } from '../models/ContactInquiry.js';
 import { emailService } from '../services/emailService.js';
 import { settingsService } from '../services/settingsService.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 
 const newsletterSchema = z.object({
   email: z.string().trim().toLowerCase().email('Please enter a valid email address'),
@@ -99,7 +100,7 @@ export const listNewsletterAdmin = async (_req: Request, res: Response): Promise
       .lean();
     res.status(200).json({ subscribers, total: await NewsletterSubscriber.countDocuments() });
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to retrieve newsletter subscribers', message: error.message });
+    res.status(500).json({ error: 'Failed to retrieve newsletter subscribers', message: safeServerError(error, 'Failed to retrieve newsletter subscribers') });
   }
 };
 
@@ -108,7 +109,7 @@ export const listInquiriesAdmin = async (_req: Request, res: Response): Promise<
     const inquiries = await ContactInquiry.find().sort({ createdAt: -1 }).limit(100).lean();
     res.status(200).json({ inquiries });
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to retrieve contact inquiries', message: error.message });
+    res.status(500).json({ error: 'Failed to retrieve contact inquiries', message: safeServerError(error, 'Failed to retrieve contact inquiries') });
   }
 };
 
@@ -130,6 +131,6 @@ export const resolveInquiryAdmin = async (req: Request, res: Response): Promise<
     }
     res.status(200).json({ inquiry });
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to update inquiry status', message: error.message });
+    res.status(500).json({ error: 'Failed to update inquiry status', message: safeServerError(error, 'Failed to update inquiry status') });
   }
 };

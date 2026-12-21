@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { AuthRequest, hasPermission } from '../middleware/auth.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 import { reportService, toCsv } from '../services/reportService.js';
 
 export const getSalesReport = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -14,7 +15,7 @@ export const getCustomers = async (req: AuthRequest, res: Response): Promise<voi
   try {
     res.status(200).json(await reportService.customers(req.query));
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 

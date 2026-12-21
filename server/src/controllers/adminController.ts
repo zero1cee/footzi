@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import mongoose from 'mongoose';
 import { AuthRequest, hasPermission, maskPersonalData } from '../middleware/auth.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Inventory } from '../models/Inventory.js';
@@ -136,16 +137,18 @@ export const getDashboardAnalytics = async (req: AuthRequest, res: Response): Pr
     });
   } catch (error: any) {
     const status = /date|range/i.test(error?.message || '') ? 400 : 500;
-    res.status(status).json({ error: error.message || 'Failed to compute dashboard analytics', message: error.message });
+    const msg = status === 500 ? safeServerError(error, 'Failed to compute dashboard analytics') : error.message;
+    res.status(status).json({ error: msg, message: msg });
   }
 };
 
 export const getAllOrdersAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const orders = await orderService.getAllOrders(req.query);
-    res.status(200).json(orders);
+    const canSeePii = hasPermission(req.user?.role, 'customers:read') || hasPermission(req.user?.role, 'orders:manage');
+    res.status(200).json(canSeePii ? orders : maskPersonalData(orders));
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 
@@ -154,7 +157,7 @@ export const getSupplierOrders = async (_req: AuthRequest, res: Response): Promi
     const orders = await supplierFulfillmentService.getAllSupplierOrders();
     res.status(200).json(orders);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 
@@ -200,7 +203,7 @@ export const getInventoryOverview = async (req: AuthRequest, res: Response): Pro
 
     res.status(200).json(inventory);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 
@@ -220,9 +223,11 @@ export const getOrderDetailAdmin = async (req: AuthRequest, res: Response): Prom
       res.status(404).json({ error: 'Order not found' });
       return;
     }
-    res.status(200).json({ order, payments, returns });
+    const payload = { order, payments, returns };
+    const canSeePii = hasPermission(req.user?.role, 'customers:read') || hasPermission(req.user?.role, 'orders:manage');
+    res.status(200).json(canSeePii ? payload : maskPersonalData(payload));
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 
@@ -286,7 +291,7 @@ export const getProductsAdmin = async (_req: AuthRequest, res: Response): Promis
   try {
     res.status(200).json(await productService.getProducts({ limit: 200, includeInactive: true, sort: 'newest' }));
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 
@@ -463,6 +468,6 @@ export const populateProductReviewsAdmin = async (req: AuthRequest, res: Respons
           : 'All shoes already have reviews.',
     });
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Could not populate reviews' });
+    res.status(500).json({ error: safeServerError(error, 'Could not populate reviews') });
   }
 };

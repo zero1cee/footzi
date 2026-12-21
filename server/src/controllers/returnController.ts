@@ -3,6 +3,7 @@ import { AuthRequest } from '../middleware/auth.js';
 import { z } from 'zod';
 import { returnService, RETURN_REASONS } from '../services/returnService.js';
 import { hasPermission, forViewer } from '../middleware/auth.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 
 const SHOE_SIZES = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'] as const;
 
@@ -63,7 +64,7 @@ export const getMyReturns = async (req: AuthRequest, res: Response): Promise<voi
     const requests = await returnService.getUserReturns(userId);
     res.status(200).json(forViewer(req.user, requests));
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 
@@ -88,7 +89,7 @@ export const getReturnById = async (req: AuthRequest, res: Response): Promise<vo
 
     res.status(200).json(forViewer(req.user, request));
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 
@@ -97,7 +98,7 @@ export const getAllReturnsAdmin = async (req: AuthRequest, res: Response): Promi
     const returns = await returnService.getAllReturns(req.query);
     res.status(200).json(returns);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 

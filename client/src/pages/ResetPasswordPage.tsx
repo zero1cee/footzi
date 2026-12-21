@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Button } from '@/components/ui/Button';
@@ -8,9 +8,22 @@ import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 export const ResetPasswordPage: React.FC = () => {
   useDocumentMeta({ title: 'Choose a new password — Footzi', noindex: true });
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
-  const token = params.get('token') || '';
+  // Prefer the URL fragment (#token=...) so tokens are never sent to the server or access logs;
+  // fall back to legacy ?token=... links already delivered in older emails.
+  const [token] = useState(() => {
+    const hashParams = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+    return hashParams.get('token') || params.get('token') || '';
+  });
   const resetPassword = useAuthStore((s) => s.resetPassword);
+
+  // Strip the single-use reset token from the address bar immediately so history/referrers cannot leak it.
+  useEffect(() => {
+    if (typeof window !== 'undefined' && (window.location.hash.includes('token=') || window.location.search.includes('token='))) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');

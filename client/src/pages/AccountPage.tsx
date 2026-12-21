@@ -171,54 +171,64 @@ export const AccountPage: React.FC = () => {
   const [returnQty, setReturnQty] = useState(1);
   const [returnError, setReturnError] = useState<string | null>(null);
 
-  // Fallback sample orders only when backend is offline
-  const fallbackOrders = [
-    {
-      _id: 'ord_fallback_1',
-      orderNumber: 'FTZ-AGR-882194',
-      createdAt: new Date().toISOString(),
-      orderStatus: 'shipped',
-      carrier: 'Delhivery Express',
-      trackingNumber: 'DLV-AGR-98231456IN',
-      total: 3899,
-      items: [
+  const fallbackOrders = import.meta.env.DEV
+    ? [
         {
-          name: 'The Agra Belgravia Penny Loafer',
-          sku: 'FTZ-BLG-TAN-UK8',
-          size: 'UK 8',
-          color: 'Vintage Tan',
-          unitPrice: 3899,
-          quantity: 1,
-          image: 'https://images.unsplash.com/photo-1614252235316-8c857d38b5f4?auto=format&fit=crop&w=500&q=80',
+          _id: 'ord_fallback_1',
+          orderNumber: 'FTZ-AGR-882194',
+          createdAt: new Date().toISOString(),
+          orderStatus: 'shipped',
+          carrier: 'Delhivery Express',
+          trackingNumber: 'DLV-AGR-98231456IN',
+          total: 3899,
+          items: [
+            {
+              name: 'The Agra Belgravia Penny Loafer',
+              sku: 'FTZ-BLG-TAN-UK8',
+              size: 'UK 8',
+              color: 'Vintage Tan',
+              unitPrice: 3899,
+              quantity: 1,
+              image: 'https://images.unsplash.com/photo-1614252235316-8c857d38b5f4?auto=format&fit=crop&w=500&q=80',
+            },
+          ],
         },
-      ],
-    },
-  ];
+      ]
+    : [];
+
+  const [ordersError, setOrdersError] = useState<string | null>(null);
 
   const fetchUserData = async () => {
     if (!token || token.startsWith('demo-jwt-token')) {
-      setOrders(fallbackOrders);
+      setOrders(import.meta.env.DEV ? fallbackOrders : []);
+      setOrdersError(null);
       return;
     }
 
     try {
       setIsLoading(true);
+      setOrdersError(null);
       const [fetchedOrders, fetchedReturns] = await Promise.all([
-        orderService.getMyOrders(token).catch(() => null),
+        orderService.getMyOrders(token),
         returnService.getMyReturns(token).catch(() => null),
       ]);
 
-      if (fetchedOrders !== null && Array.isArray(fetchedOrders)) {
+      if (Array.isArray(fetchedOrders)) {
         setOrders(fetchedOrders);
       } else {
-        setOrders(fallbackOrders);
+        setOrders([]);
       }
 
       if (fetchedReturns && Array.isArray(fetchedReturns)) {
         setReturnsList(fetchedReturns);
       }
-    } catch {
-      setOrders(fallbackOrders);
+    } catch (err: any) {
+      if (import.meta.env.DEV) {
+        setOrders(fallbackOrders);
+      } else {
+        setOrders([]);
+        setOrdersError(err?.message || 'Unable to load your orders right now. Please try again.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -440,7 +450,14 @@ export const AccountPage: React.FC = () => {
         {/* Tab 1: Orders */}
         {activeTab === 'orders' && (
           <div className="space-y-4">
-            {orders.length === 0 ? (
+            {ordersError ? (
+              <div role="alert" className="bg-red-50 border border-red-200 p-8 text-center rounded-xs space-y-3">
+                <p className="text-sm font-medium text-red-800">{ordersError}</p>
+                <Button variant="outline" size="sm" onClick={() => fetchUserData()}>
+                  Retry
+                </Button>
+              </div>
+            ) : orders.length === 0 ? (
               <div className="bg-white p-12 text-center rounded-xs border border-ivory-200 shadow-sm">
                 <Package className="w-10 h-10 text-charcoal-300 mx-auto mb-3" />
                 <h3 className="font-serif text-lg font-medium text-charcoal-900">

@@ -31,8 +31,10 @@ export class RefundService {
     /** Rupees. Defaults to everything still refundable. */
     amount?: number;
     notify?: boolean;
+    /** False when refunding a duplicate secondary capture so the primary paid order is untouched. */
+    adjustOrderRefundedAmount?: boolean;
   }): Promise<RefundResult> {
-    const { orderId, reference, reason, notify = true } = params;
+    const { orderId, reference, reason, notify = true, adjustOrderRefundedAmount = true } = params;
 
     const [payment, targetOrder] = await Promise.all([
       Payment.findOne({
@@ -61,24 +63,32 @@ export class RefundService {
       return { refundId: existing.refundId, amount: existing.amount, simulated: existing.simulated, alreadyIssued: true };
     }
 
-    const alreadyRefunded = payment.refunds.reduce((sum, r) => sum + r.amount, 0);
-    const remaining = Math.round((payment.amount - alreadyRefunded) * 100) / 100;
-    const amount = Math.min(params.amount ?? remaining, remaining);
-    if (!(amount > 0)) {
+    const alreadyRefundedPaise = payment.refunds.reduce((sum, r) => sum + Math.round(r.amount * 100), 0);
+    const paymentPaise = Math.round(payment.amount * 100);
+    const remainingPaise = Math.max(0, paymentPaise - alreadyRefundedPaise);
+    const requestedPaise = params.amount !== undefined ? Math.round(params.amount * 100) : remainingPaise;
+    const amountPaise = Math.min(requestedPaise, remainingPaise);
+    const amount = amountPaise / 100;
+    if (!(amountPaise > 0)) {
       throw new Error('This payment has already been refunded in full.');
     }
 
     const simulated = isDemoMode();
 
-    // Claim the reference AND enforce remaining-balance ceiling atomically before talking to the gateway
+    // Claim the reference AND enforce remaining-balance ceiling in integer paise atomically before talking to the gateway
     const claim = await Payment.updateOne(
       {
         _id: payment._id,
         'refunds.reference': { $ne: reference },
         $expr: {
           $lte: [
-            { $add: [{ $sum: '$refunds.amount' }, amount] },
-            '$amount',
+            {
+              $add: [
+                { $round: [{ $multiply: [{ $sum: '$refunds.amount' }, 100] }, 0] },
+                amountPaise,
+              ],
+            },
+            { $round: [{ $multiply: ['$amount', 100] }, 0] },
           ],
         },
       },
@@ -115,7 +125,18 @@ export class RefundService {
         refundId = gateway.id;
       }
     } catch (err: any) {
-      await Payment.updateOne({ _id: payment._id }, { $pull: { refunds: { reference } } });
+      const statusCode = Number(err?.statusCode || err?.status || 0);
+      const isDefiniteRejection = statusCode >= 400 && statusCode < 500 && statusCode !== 408 && statusCode !== 429;
+      if (isDefiniteRejection) {
+        // Only release the claim when Razorpay clearly rejected the request; ambiguous timeouts/5xx
+        // stay claimed so retries cannot double-refund a customer whose refund already succeeded.
+        await Payment.updateOne({ _id: payment._id }, { $pull: { refunds: { reference } } });
+      } else {
+        await Payment.updateOne(
+          { _id: payment._id, 'refunds.reference': reference },
+          { $set: { 'refunds.$.refundId': 'pending_reconciliation', 'refunds.$.status': 'failed' } }
+        );
+      }
       const detail = err?.error?.description || err?.message || 'unknown gateway error';
       console.error(`[Footzi Refund] Gateway refused refund for ${payment.orderNumber}: ${detail}`);
       throw new Error(`The payment gateway could not process the refund: ${detail}`);
@@ -132,9 +153,9 @@ export class RefundService {
     }
 
     // Only real paid orders move to paymentStatus='refunded'; late auto-refunds on expired/cancelled
-    // orders must not inflate sales or conversion reports as settled paid orders.
+    // orders or duplicate secondary captures must not alter the primary order's paid/refunded ledger.
     let order = null as any;
-    if (targetOrder?.paymentStatus === 'paid') {
+    if (adjustOrderRefundedAmount && targetOrder?.paymentStatus === 'paid') {
       order = await Order.findByIdAndUpdate(orderId, { $inc: { refundedAmount: amount } }, { returnDocument: 'after' });
       if (order && order.refundedAmount >= order.total) {
         order.paymentStatus = 'refunded';

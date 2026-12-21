@@ -530,7 +530,7 @@ export class StockTransferService {
           }
 
           if (rl.damagedQty + rl.missingQty > 0) {
-            const bal = await locationInventoryService.ensureLocationBalanceForSku(rl.sku, toLoc);
+            const bal = await locationInventoryService.ensureLocationBalanceForSku(rl.sku, toLoc, undefined, session);
             if (bal) {
               await InventoryMovement.create(
                 [

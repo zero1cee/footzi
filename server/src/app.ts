@@ -118,8 +118,14 @@ export const createApp = (): Express => {
   app.use(express.urlencoded({ extended: true }));
   if (!isTest) {
     morgan.token('id', (req) => (req as Request).id || '-');
+    // Strip query strings in production logs so single-use tokens can never leak into HTTP access logs.
+    morgan.token('safe-url', (req) => {
+      const raw = (req as Request).originalUrl || req.url || '/';
+      const q = raw.indexOf('?');
+      return q === -1 ? raw : raw.slice(0, q);
+    });
     app.use(
-      morgan(isProduction ? ':id :remote-addr :method :url :status :res[content-length] :response-time ms ":user-agent"' : 'dev')
+      morgan(isProduction ? ':id :remote-addr :method :safe-url :status :res[content-length] :response-time ms ":user-agent"' : 'dev')
     );
   }
   app.use('/images', express.static(path.join(SERVER_ROOT, 'public/images'), { maxAge: '7d' }));
@@ -180,6 +186,10 @@ export const createApp = (): Express => {
     app.use(
       '/api/orders/guest',
       rateLimit({ ...limiterDefaults, windowMs: 60 * 60 * 1000, limit: 15, message: { error: 'Too many orders from this connection. Please try again later.' } })
+    );
+    app.post(
+      '/api/orders',
+      rateLimit({ ...limiterDefaults, windowMs: 15 * 60 * 1000, limit: 20, message: { error: 'Too many order attempts. Please try again shortly.' } })
     );
     app.use(
       '/api/orders/lookup',

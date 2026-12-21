@@ -81,6 +81,13 @@ export const CheckoutPage: React.FC = () => {
   // Interactive Payment Sheet Modal State
   const [pendingPayment, setPendingPayment] = useState<PendingPayment | null>(null);
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
+  const [verificationFailure, setVerificationFailure] = useState<{
+    pending: PendingPayment;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+    message: string;
+    orderLink: string | null;
+  } | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -277,8 +284,8 @@ export const CheckoutPage: React.FC = () => {
           rememberGuestOrder(createdOrder._id, createdOrder.accessToken);
         }
       } catch (err: any) {
-        // A real rejection from the API (out of stock, validation, auth) must reach the patron
-        const allowSimulated = import.meta.env.DEV || import.meta.env.VITE_ALLOW_SIMULATED_CHECKOUT === 'true';
+        // Offline simulation exists strictly for local development
+        const allowSimulated = import.meta.env.DEV;
         if (!isBackendUnreachable(err) || !allowSimulated) throw err;
 
         console.warn('[Checkout] Backend offline, simulating order:', err.message);
@@ -470,13 +477,26 @@ export const CheckoutPage: React.FC = () => {
         })),
       });
 
+      setVerificationFailure(null);
       setPendingPayment(null);
       clearCart();
     } catch (err: any) {
-      // Close the sheet so the message on the checkout form is visible; the bag is kept
+      // Close the payment modal, keep the order & payment references so a debited buyer can retry verification safely
+      const orderLink = createdOrder.simulated
+        ? null
+        : auth && typeof auth === 'object' && auth.orderToken
+          ? `/order/${createdOrder._id}#t=${auth.orderToken}`
+          : `/account/orders/${createdOrder._id}`;
       setPendingPayment(null);
+      setVerificationFailure({
+        pending,
+        razorpayPaymentId,
+        razorpaySignature,
+        message: err.message || 'We could not verify your payment right now.',
+        orderLink,
+      });
       setErrorMessage(
-        `${err.message || 'Payment verification failed.'} Your order was not confirmed and your bag is unchanged.`
+        `${err.message || 'Payment verification failed.'} If your account was debited, do NOT pay again—use Retry Verification below.`
       );
     } finally {
       setIsVerifyingPayment(false);
@@ -640,7 +660,54 @@ export const CheckoutPage: React.FC = () => {
           </div>
         )}
 
-        {errorMessage && (
+        {verificationFailure && (
+          <div
+            role="alert"
+            className="mb-6 p-4 sm:p-5 bg-amber-50 border border-amber-300 text-amber-950 text-xs rounded-xs space-y-2.5"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold">Payment confirmation needs another check</p>
+                <p className="leading-relaxed">
+                  {verificationFailure.message} If money was deducted from your bank/UPI/card,{' '}
+                  <strong>please do not pay again</strong>.
+                </p>
+                <p className="font-mono text-[11px] text-amber-900">
+                  Order: {verificationFailure.pending.createdOrder.orderNumber} · Payment ID:{' '}
+                  {verificationFailure.razorpayPaymentId}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pl-6">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                isLoading={isVerifyingPayment}
+                onClick={() =>
+                  finalizePayment(
+                    verificationFailure.pending,
+                    verificationFailure.razorpayPaymentId,
+                    verificationFailure.razorpaySignature
+                  )
+                }
+              >
+                Retry Verification
+              </Button>
+              {verificationFailure.orderLink && (
+                <Link
+                  to={verificationFailure.orderLink}
+                  className="text-xs font-semibold underline text-amber-900 hover:text-charcoal-950"
+                >
+                  Open order status
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+
+        {errorMessage && !verificationFailure && (
           <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>

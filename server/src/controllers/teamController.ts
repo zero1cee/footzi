@@ -7,6 +7,7 @@ import { User } from '../models/User.js';
 import { ADMIN_PANEL_ROLES, ASSIGNABLE_STAFF_ROLES, ROLE_METADATA, StaffRole } from '../config/rbac.js';
 import { isSharedDemoAccount } from '../config/demo.js';
 import { locationInventoryService } from '../services/locationInventoryService.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 
 const createMemberSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(60),
@@ -42,7 +43,7 @@ export const listTeamMembersAdmin = async (_req: AuthRequest, res: Response): Pr
       roles: ROLE_METADATA,
     });
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Could not load team members' });
+    res.status(500).json({ error: safeServerError(error, 'Could not load team members') });
   }
 };
 

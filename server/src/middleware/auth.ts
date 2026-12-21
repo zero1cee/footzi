@@ -104,8 +104,9 @@ const MASKED_KEYS = new Set([
   'dispatchedBy',
   'receivedBy',
   'cancelledBy',
+  'updatedBy',
 ]);
-const MASKED_PERSON_PARENTS = new Set(['user', 'shippingAddress', 'customer']);
+const MASKED_PERSON_PARENTS = new Set(['user', 'shippingAddress', 'customer', 'account', 'addresses']);
 const MASKED_SUPPLIER_PARENTS = new Set(['supplier', 'supplierSnapshot']);
 
 const maskValue = (key: string, value: string): string =>

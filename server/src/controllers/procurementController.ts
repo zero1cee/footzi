@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { AuthRequest, hasPermission, maskPersonalData } from '../middleware/auth.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 import { locationInventoryService, AuditActor } from '../services/locationInventoryService.js';
 import { supplierService } from '../services/supplierService.js';
 import { purchaseOrderService } from '../services/purchaseOrderService.js';
@@ -33,7 +34,7 @@ const sendError = (res: Response, error: any, status = 400): void => {
   }
   const msg = error?.message || 'Operation failed';
   const resolvedStatus = /not found/i.test(msg) ? 404 : status;
-  res.status(resolvedStatus).json({ error: msg });
+  res.status(resolvedStatus).json({ error: resolvedStatus >= 500 ? safeServerError(error) : msg });
 };
 
 // ============================================================================

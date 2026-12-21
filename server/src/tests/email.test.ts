@@ -181,7 +181,7 @@ describe('email providers', () => {
     expect(mailed.html).toContain('/logo.png');
     expect(mailed.html).toContain('Agra Atelier');
     expect(mailed.html).toContain('border-radius:9999px');
-    expect(mailed.html).toContain('/reset-password?token=tok_123');
+    expect(mailed.html).toContain('/reset-password#token=tok_123');
     testOutbox.length = before;
   });
 });

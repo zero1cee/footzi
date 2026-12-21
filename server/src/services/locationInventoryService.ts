@@ -214,18 +214,19 @@ export class LocationInventoryService {
   async ensureLocationBalanceForSku(
     skuInput: string,
     locationDoc?: ILocation,
-    seedFromInventory?: { availableStock: number; reservedStock: number; reorderThreshold?: number }
+    seedFromInventory?: { availableStock: number; reservedStock: number; reorderThreshold?: number },
+    session?: ClientSession
   ): Promise<ILocationInventory | null> {
     const sku = skuInput.trim().toUpperCase();
     const loc = locationDoc ?? (await this.ensureDefaultWarehouse());
 
-    const existing = await LocationInventory.findOne({ location: loc._id, variantSku: sku });
+    const existing = await LocationInventory.findOne({ location: loc._id, variantSku: sku }).session(session ?? null);
     if (existing) return existing;
 
-    const inv = await Inventory.findOne({ variantSku: sku }).lean();
+    const inv = await Inventory.findOne({ variantSku: sku }).session(session ?? null).lean();
     const product = inv
-      ? await Product.findById(inv.product).select('_id variants').lean()
-      : await Product.findOne({ 'variants.sku': sku }).select('_id variants').lean();
+      ? await Product.findById(inv.product).select('_id variants').session(session ?? null).lean()
+      : await Product.findOne({ 'variants.sku': sku }).select('_id variants').session(session ?? null).lean();
     const variant = product?.variants.find((v) => v.sku.toUpperCase() === sku);
 
     const productId = inv?.product ?? product?._id;
@@ -242,50 +243,58 @@ export class LocationInventoryService {
     const reorderThreshold = seedFromInventory?.reorderThreshold ?? inv?.reorderThreshold ?? 5;
 
     try {
-      const created = await LocationInventory.create({
-        location: loc._id,
-        locationCode: loc.code,
-        variantSku: sku,
-        product: productId,
-        size,
-        color,
-        onHand,
-        reserved,
-        available,
-        reorderThreshold,
-        lastMovementAt: onHand > 0 ? new Date() : undefined,
-      });
+      const [created] = await LocationInventory.create(
+        [
+          {
+            location: loc._id,
+            locationCode: loc.code,
+            variantSku: sku,
+            product: productId,
+            size,
+            color,
+            onHand,
+            reserved,
+            available,
+            reorderThreshold,
+            lastMovementAt: onHand > 0 ? new Date() : undefined,
+          },
+        ],
+        session ? { session } : undefined
+      );
 
       if (isDefault && onHand > 0) {
-        await this.recordMovementSafe({
-          variantSku: sku,
-          product: productId,
-          size,
-          color,
-          location: loc._id,
-          locationCode: loc.code,
-          movementType: 'opening_backfill',
-          quantityDelta: onHand,
-          availableDelta: available,
-          reservedDelta: reserved,
-          onHandBefore: 0,
-          onHandAfter: onHand,
-          availableBefore: 0,
-          availableAfter: available,
-          reservedBefore: 0,
-          reservedAfter: reserved,
-          reason: `Initialized location balance from global SKU inventory at ${loc.code}`,
-          referenceType: 'migration',
-          referenceId: loc._id,
-          referenceNumber: loc.code,
-          idempotencyKey: `backfill:${loc.code}:${sku}`,
-        });
+        await this.recordMovementSafe(
+          {
+            variantSku: sku,
+            product: productId,
+            size,
+            color,
+            location: loc._id,
+            locationCode: loc.code,
+            movementType: 'opening_backfill',
+            quantityDelta: onHand,
+            availableDelta: available,
+            reservedDelta: reserved,
+            onHandBefore: 0,
+            onHandAfter: onHand,
+            availableBefore: 0,
+            availableAfter: available,
+            reservedBefore: 0,
+            reservedAfter: reserved,
+            reason: `Initialized location balance from global SKU inventory at ${loc.code}`,
+            referenceType: 'migration',
+            referenceId: loc._id,
+            referenceNumber: loc.code,
+            idempotencyKey: `backfill:${loc.code}:${sku}`,
+          },
+          session
+        );
       }
 
       return created;
     } catch (err: any) {
       if (err?.code === 11000) {
-        return LocationInventory.findOne({ location: loc._id, variantSku: sku });
+        return LocationInventory.findOne({ location: loc._id, variantSku: sku }).session(session ?? null);
       }
       throw err;
     }
@@ -297,17 +306,25 @@ export class LocationInventoryService {
    */
   async syncStorefrontInventoryForSku(skuInput: string, session?: ClientSession): Promise<void> {
     const sku = skuInput.trim().toUpperCase();
-    const onlineLocs = await Location.find({ isActive: true, fulfillsOnlineOrders: true }).select('_id').lean();
+    const onlineLocs = await Location.find({ isActive: true, fulfillsOnlineOrders: true })
+      .select('_id')
+      .session(session ?? null)
+      .lean();
     const locIds: any[] =
       onlineLocs.length > 0 ? onlineLocs.map((l) => l._id) : [(await this.ensureDefaultWarehouse())._id];
 
     const rows = await LocationInventory.find({
       variantSku: sku,
       location: { $in: locIds },
-    }).lean();
+    })
+      .session(session ?? null)
+      .lean();
 
     if (rows.length === 0) {
-      const existingInv = await Inventory.findOne({ variantSku: sku }).select('product').lean();
+      const existingInv = await Inventory.findOne({ variantSku: sku })
+        .select('product')
+        .session(session ?? null)
+        .lean();
       if (existingInv) {
         await Inventory.updateOne(
           { variantSku: sku },
@@ -580,7 +597,7 @@ export class LocationInventoryService {
     session?: ClientSession;
   }) {
     const sku = params.sku.trim().toUpperCase();
-    const balance = await this.ensureLocationBalanceForSku(sku, params.location);
+    const balance = await this.ensureLocationBalanceForSku(sku, params.location, undefined, params.session);
     if (!balance) {
       throw new Error(`Variant with SKU ${sku} does not exist in catalog.`);
     }
@@ -663,7 +680,9 @@ export class LocationInventoryService {
     if (qty === 0) return { allocations: [], reservedSlices: [] };
 
     const wh = await this.ensureDefaultWarehouse();
-    let onlineLocs = await Location.find({ isActive: true, fulfillsOnlineOrders: true }).lean();
+    let onlineLocs = await Location.find({ isActive: true, fulfillsOnlineOrders: true })
+      .session(params.session ?? null)
+      .lean();
     if (onlineLocs.length === 0) {
       onlineLocs = [wh.toObject ? wh.toObject() : (wh as any)];
     }
@@ -690,7 +709,8 @@ export class LocationInventoryService {
         await this.ensureLocationBalanceForSku(
           sku,
           wh,
-          { availableStock: params.preAvailable!, reservedStock: params.preReserved ?? 0 }
+          { availableStock: params.preAvailable!, reservedStock: params.preReserved ?? 0 },
+          params.session
         );
         balances = await LocationInventory.find({
           variantSku: sku,

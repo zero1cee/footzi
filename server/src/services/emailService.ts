@@ -313,7 +313,7 @@ export const emailService = {
   },
 
   passwordReset(user: { name: string; email: string }, token: string, minutes: number) {
-    const link = `${appUrl()}/reset-password?token=${token}`;
+    const link = `${appUrl()}/reset-password#token=${token}`;
     return this.send({
       to: user.email,
       subject: 'Reset your Footzi password',

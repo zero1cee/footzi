@@ -46,9 +46,8 @@ export const useAuthStore = create<AuthState>()(
           });
           return true;
         } catch (err: any) {
-          // Simulated sessions exist only for offline demos: a real rejection from
-          // the API (wrong password, rate limit) is never papered over.
-          const offline = isBackendUnreachable(err);
+          // Simulated sessions exist only in local development; production always requires real API auth.
+          const offline = import.meta.env.DEV && isBackendUnreachable(err);
           if (offline && email === 'patron@footzi.in' && password === 'Footzi@2026') {
             console.warn('[Footzi Auth] Live login unavailable, falling back to simulated patron session.');
             set({

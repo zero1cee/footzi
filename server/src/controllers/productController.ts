@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { productService } from '../services/productService.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { cacheService } from '../utils/cache.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 
 // Query params can arrive as arrays or objects (?category[$ne]=x). Only plain
 // strings are passed on, so operators can never be smuggled into a Mongo query.
@@ -163,6 +164,6 @@ export const addProductReview = async (req: AuthRequest, res: Response): Promise
       res.status(400).json({ error: error.issues[0]?.message || 'Invalid review', details: error.issues });
       return;
     }
-    res.status(500).json({ error: 'Failed to record review', message: error.message });
+    res.status(500).json({ error: 'Failed to record review', message: safeServerError(error, 'Failed to record review') });
   }
 };

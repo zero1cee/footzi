@@ -164,7 +164,9 @@ export async function parseApiJson<T = any>(
   } catch {
     if (res.status >= 500) {
       throw new ApiUnreachableError(
-        'Footzi backend server is unreachable on port 5001. Run `cd server && npm run dev` or use 1-Click Demo Login.'
+        import.meta.env.DEV
+          ? 'Footzi backend server is unreachable on port 5001. Run `cd server && npm run dev` or use 1-Click Demo Login.'
+          : 'We are temporarily unable to reach the Footzi server. Please try again in a moment.'
       );
     }
     throw new Error(fallbackError);

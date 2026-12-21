@@ -2,7 +2,8 @@ import { Response } from 'express';
 import { orderService } from '../services/orderService.js';
 import { orderAccessToken } from '../services/orderAccess.js';
 import { OrderActor, orderFilterFor, ownerFilter } from '../services/orderAccess.js';
-import { AuthRequest, hasPermission, forViewer } from '../middleware/auth.js';
+import { AuthRequest, hasPermission, forViewer, maskPersonalData } from '../middleware/auth.js';
+import { safeServerError } from '../middleware/errorHandler.js';
 import { isSharedDemoAccount } from '../config/demo.js';
 import { z } from 'zod';
 
@@ -122,26 +123,28 @@ export const getMyOrders = async (req: AuthRequest, res: Response): Promise<void
     const orders = await orderService.getUserOrders(req.user.id);
     res.status(200).json(forViewer(req.user, orders));
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to retrieve orders', message: error.message });
+    res.status(500).json({ error: 'Failed to retrieve orders', message: safeServerError(error, 'Failed to retrieve orders') });
   }
 };
 
 export const getOrderById = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-    const order = await orderService.getOrderById(
-      id,
-      hasPermission(req.user?.role, 'orders:read') ? undefined : req.orderActor
-    );
+    const isStaffOrderReader = hasPermission(req.user?.role, 'orders:read');
+    const order = await orderService.getOrderById(id, isStaffOrderReader ? undefined : req.orderActor);
 
     if (!order) {
       res.status(404).json({ error: 'Order not found' });
       return;
     }
 
-    res.status(200).json(forViewer(req.user, order));
+    const canSeePii =
+      !isStaffOrderReader ||
+      hasPermission(req.user?.role, 'customers:read') ||
+      hasPermission(req.user?.role, 'orders:manage');
+    res.status(200).json(canSeePii ? forViewer(req.user, order) : maskPersonalData(order));
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: safeServerError(error) });
   }
 };
 

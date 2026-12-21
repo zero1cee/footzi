@@ -170,50 +170,13 @@ export class PaymentService {
         { $set: { status: 'failed', failureReason: 'Cryptographic signature mismatch' } }
       );
 
-      // Conditionally claim pending_payment so a bad signature never overwrites or releases stock on an order just paid by webhook
-      const failedOrder = await Order.findOneAndUpdate(
-        { _id: order._id, orderStatus: 'pending_payment', paymentStatus: { $ne: 'paid' } },
-        {
-          $set: { paymentStatus: 'failed', orderStatus: 'cancelled' },
-          $push: {
-            statusHistory: {
-              status: 'cancelled',
-              timestamp: new Date(),
-              note: 'Payment signature verification failed. Order cancelled and stock released.',
-            },
-          },
-        },
-        { returnDocument: 'after' }
-      );
-
-      if (failedOrder) {
-        for (const item of failedOrder.items) {
-          const inv = await Inventory.findOne({ variantSku: item.sku });
-          if (inv) {
-            const preAvailable = inv.availableStock;
-            const preReserved = inv.reservedStock;
-            const released = await inv.releaseStock(item.quantity);
-            if (released) {
-              await locationInventoryService.syncFromStorefrontEvent({
-                sku: item.sku,
-                movementType: 'order_release',
-                quantity: item.quantity,
-                allocations: item.allocations,
-                preAvailable,
-                preReserved,
-                reason: `Released stock after signature verification failure on ${failedOrder.orderNumber}`,
-                referenceType: 'customer_order',
-                referenceId: failedOrder._id as any,
-                referenceNumber: failedOrder.orderNumber,
-              });
-            }
-          }
-        }
-      }
+      // Do NOT cancel the pending_payment order or release reserved stock here:
+      // a malformed/retried client verify must never sabotage an in-flight genuine Razorpay payment.
+      console.warn(`[Footzi Payment] Signature verification mismatch on order ${order.orderNumber} (payment ${payment._id})`);
 
       return {
         verified: false,
-        message: 'Payment verification failed: Signature mismatch. Potential tampering detected.',
+        message: 'Payment verification failed: Signature mismatch. Your order remains pending until payment clears or expires.',
       };
     }
 
@@ -349,13 +312,15 @@ export class PaymentService {
   private async refundLatePayment(
     payment: any,
     reference = `late-payment:${payment._id}`,
-    reason = `Payment received after order ${payment.orderNumber} expired`
+    reason = `Payment received after order ${payment.orderNumber} expired`,
+    adjustOrderRefundedAmount = true
   ): Promise<string> {
     try {
       await refundService.refundOrder({
         orderId: payment.order,
         reference,
         reason,
+        adjustOrderRefundedAmount,
       });
       return 'Payment received after the order was cancelled; refunded automatically';
     } catch (error: any) {
@@ -486,7 +451,8 @@ export class PaymentService {
             const failureReason = await this.refundLatePayment(
               payment,
               `duplicate-payment:${payment._id}`,
-              `Duplicate payment captured for already-paid order ${order.orderNumber}`
+              `Duplicate payment captured for already-paid order ${order.orderNumber}`,
+              false
             );
             await Payment.updateOne({ _id: payment._id }, { $set: { failureReason } });
             console.error(`[Razorpay Webhook] Duplicate payment for paid order ${order.orderNumber}: ${failureReason}`);

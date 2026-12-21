@@ -23,6 +23,7 @@ import { cacheService } from '../utils/cache.js';
 
 const MAX_UNPAID_GUEST_ORDERS = 3;
 const MAX_UNPAID_USER_ORDERS = 5;
+const MAX_ACTIVE_COD_ORDERS = 3;
 
 export interface CreateOrderDTO {
   /** Absent for a guest order. */
@@ -49,6 +50,21 @@ export class OrderService {
       const settings = await settingsService.get();
       if (!settings.codEnabled) {
         throw new Error('Cash on Delivery is currently disabled. Please pay online via Razorpay.');
+      }
+
+      // Cap active unshipped COD orders so automated or repeat requests cannot drain inventory.
+      const cleanEmail = data.customerEmail.trim().toLowerCase();
+      const cleanPhone = data.customerPhone.trim();
+      const codOwnerFilter: Record<string, unknown> = data.userId
+        ? { $or: [{ user: data.userId }, { customerEmail: cleanEmail }, ...(cleanPhone ? [{ customerPhone: cleanPhone }] : [])] }
+        : { $or: [{ customerEmail: cleanEmail }, ...(cleanPhone ? [{ customerPhone: cleanPhone }] : [])] };
+      const activeCod = await Order.countDocuments({
+        ...codOwnerFilter,
+        'paymentDetails.method': 'cod',
+        orderStatus: { $in: ['confirmed', 'processing'] },
+      });
+      if (activeCod >= MAX_ACTIVE_COD_ORDERS) {
+        throw new Error('You already have active Cash on Delivery orders awaiting dispatch. Please wait for shipment or pay online.');
       }
     }
 
@@ -85,14 +101,26 @@ export class OrderService {
 
     let order: IOrder;
     let txUsedSession = false;
+    let claimedCouponCode: string | undefined;
     try {
       order = await runInTransaction(async (session) => {
         txUsedSession = Boolean(session);
         reservations.length = 0;
-        return this.reserveAndCreateOrder(data, reservations, session);
+        claimedCouponCode = undefined;
+        return this.reserveAndCreateOrder(
+          data,
+          reservations,
+          session,
+          (code) => {
+            claimedCouponCode = code;
+          }
+        );
       });
     } catch (error) {
       if (!txUsedSession) {
+        if (claimedCouponCode) {
+          await couponService.releaseUsage(claimedCouponCode).catch(() => {});
+        }
         for (const { inventory, quantity, reservedSlices } of reservations) {
           await inventory.releaseStock(quantity).catch(() => false);
           if (reservedSlices.length > 0) {
@@ -168,7 +196,8 @@ export class OrderService {
       preReserved: number;
       reservedSlices: ReservedOnlineSlice[];
     }[],
-    session?: mongoose.ClientSession
+    session?: mongoose.ClientSession,
+    onCouponClaimed?: (code: string) => void
   ): Promise<IOrder> {
     const {
       userId,
@@ -282,6 +311,9 @@ export class OrderService {
     if (couponCode && couponCode.trim()) {
       const check = await couponService.evaluate(couponCode, subtotal, userId, customerEmail, session);
       if (!check.ok) throw new Error(check.reason);
+      const claimed = await couponService.claimUsage(check.coupon.code, session);
+      if (!claimed) throw new Error('This coupon has been fully redeemed.');
+      onCouponClaimed?.(check.coupon.code);
       discount = check.discount;
       cleanCoupon = check.coupon.code;
     }
@@ -414,6 +446,10 @@ export class OrderService {
     );
     if (!order) return null;
 
+    if (order.couponCode) {
+      await couponService.releaseUsage(order.couponCode).catch(() => {});
+    }
+
     for (const item of order.items) {
       const inv = await Inventory.findOne({ variantSku: item.sku });
       if (inv) {
@@ -527,6 +563,10 @@ export class OrderService {
       throw new Error(
         `Order in '${current?.orderStatus}' state can no longer be cancelled. Once an order has shipped, request a return after delivery.`
       );
+    }
+
+    if (order.couponCode) {
+      await couponService.releaseUsage(order.couponCode).catch(() => {});
     }
 
     for (const item of order.items) {
