@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Ruler, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { useSettingsStore } from '@/store/useSettingsStore';
 
 interface SizeGuideModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface SizeGuideModalProps {
 
 export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({ isOpen, onClose }) => {
   const dialogRef = useDialogA11y<HTMLDivElement>(isOpen, onClose);
+  const returnWindowDays = useSettingsStore((s) => s.settings.returnWindowDays);
 
   if (!isOpen) return null;
 
@@ -99,7 +101,7 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({ isOpen, onClose 
           <div className="flex items-center gap-2 p-3 bg-sand-100/80 border border-sand-300 rounded-xs text-xs text-sand-900 font-medium">
             <ShieldCheck className="w-4 h-4 text-sand-700 shrink-0" />
             <span>
-              Unsure about fit? Every pair comes with a <strong>7-Day Free Doorstep Size Exchange</strong> guarantee.
+              Unsure about fit? Every pair comes with a <strong>{returnWindowDays}-Day Free Doorstep Size Exchange</strong> guarantee.
             </span>
           </div>
 

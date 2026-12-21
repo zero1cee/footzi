@@ -19,7 +19,8 @@ export const RegisterPage: React.FC = () => {
 
   const redirectTarget = () => {
     const fromState = (location.state as any)?.from;
-    return fromState?.pathname ? `${fromState.pathname}${fromState.search || ''}${fromState.hash || ''}` : '/account';
+    const raw = fromState?.pathname ? `${fromState.pathname}${fromState.search || ''}${fromState.hash || ''}` : '/account';
+    return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/account';
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

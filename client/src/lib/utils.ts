@@ -121,16 +121,25 @@ const STATE_CODE_MAP: Record<string, string> = {
   'andhra pradesh': '28',
   'karnataka': '29',
   'goa': '30',
+  'lakshadweep': '31',
   'kerala': '32',
   'tamil nadu': '33',
+  'puducherry': '34',
+  'pondicherry': '34',
+  'andaman and nicobar islands': '35',
+  'andaman & nicobar islands': '35',
   'telangana': '36',
+  'dadra and nagar haveli and daman and diu': '26',
+  'dadra & nagar haveli and daman & diu': '26',
+  'daman and diu': '26',
+  'dadra and nagar haveli': '26',
   'ladakh': '38',
 };
 
 export function getIndianStateCode(stateName?: string): string {
-  if (!stateName) return '09';
+  if (!stateName) return '';
   const clean = stateName.trim().toLowerCase();
-  return STATE_CODE_MAP[clean] || '09';
+  return STATE_CODE_MAP[clean] || '';
 }
 
 /** Thrown when the API could not be reached at all (as opposed to answering with an error). */

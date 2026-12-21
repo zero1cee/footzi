@@ -9,6 +9,9 @@ import { currentSettings } from '@/store/useSettingsStore';
 import { isBackendUnreachable } from '@/lib/utils';
 import { toast } from './useToastStore';
 
+// Monotonic per-product counter so an older failed wishlist request never reverts a newer toggle
+const wishlistSeq = new Map<string, number>();
+
 interface CartState {
   items: CartItem[];
   isOpen: boolean;
@@ -62,12 +65,18 @@ export const useCartStore = create<CartState>()(
 
       addItem: (product, size, color, colorHex, quantity = 1) => {
         const prodId = product.id || (product as any)._id || 'prod-default';
-        const variant =
-          product.variants?.find((v) => v.size === size && v.color === color) ||
-          product.variants?.[0];
+        const variant = product.variants?.find((v) => v.size === size && v.color === color);
+        if (product.variants?.length && !variant) {
+          toast.show('That size/color combination is currently unavailable.');
+          return;
+        }
         const sku = variant ? variant.sku : `FTZ-${prodId}-${size}`;
         const itemId = `${prodId}-${sku}`;
-        const stockLimit = variant ? variant.stock : 10;
+        const stockLimit = Math.min(10, variant ? variant.stock : 10);
+        if (stockLimit <= 0) {
+          toast.show('This variant is out of stock.');
+          return;
+        }
 
         const currentItems = get().items;
         const existingIndex = currentItems.findIndex((i) => i.id === itemId);
@@ -146,7 +155,7 @@ export const useCartStore = create<CartState>()(
       },
 
       clearCart: () => {
-        set({ items: [] });
+        set({ items: [], couponCode: null, coupon: null });
         const token = useAuthStore.getState().token;
         if (token && !token.startsWith('demo-jwt-token')) {
           cartService.clearCart(token).catch(() => {});
@@ -186,7 +195,7 @@ export const useCartStore = create<CartState>()(
               price: si.unitPrice,
               image: si.image || '',
               quantity: si.quantity,
-              stock: 10,
+              stock: typeof (si as any).stock === 'number' ? (si as any).stock : Math.max(si.quantity, 10),
             }));
             set({ items: mappedItems });
           }
@@ -200,16 +209,19 @@ export const useCartStore = create<CartState>()(
       toggleCart: () => set({ isOpen: !get().isOpen }),
 
       // The heart answers instantly. When signed in, the change is also saved to the account, and
-      // if that fails the heart goes back to how it was, so it never claims something that was not saved.
+      // if that fails the heart rolls back only when no newer toggle for the same product superseded it.
       toggleWishlist: (productId) => {
         const before = get().wishlist;
         const adding = !before.includes(productId);
+        const seq = (wishlistSeq.get(productId) ?? 0) + 1;
+        wishlistSeq.set(productId, seq);
         set({ wishlist: adding ? [...before, productId] : before.filter((id) => id !== productId) });
         toast.show(adding ? 'Added to your Private Wishlist' : 'Removed from Wishlist');
 
         const token = useAuthStore.getState().token;
         if (!token || token.startsWith('demo-jwt-token')) return;
         (adding ? wishlistService.add(productId, token) : wishlistService.remove(productId, token)).catch(() => {
+          if (wishlistSeq.get(productId) !== seq) return;
           const current = get().wishlist;
           set({ wishlist: adding ? current.filter((id) => id !== productId) : current.includes(productId) ? current : [...current, productId] });
         });

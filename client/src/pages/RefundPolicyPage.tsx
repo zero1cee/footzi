@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { RefreshCw, RotateCcw, CheckCircle2, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -95,7 +96,7 @@ export const RefundPolicyPage: React.FC = () => {
             </p>
             <ol className="list-decimal pl-5 space-y-1.5 text-charcoal-600">
               <li>Log in to your account and navigate to <strong>My Orders &rarr; Request Return / Exchange</strong>.</li>
-              <li>If you placed the order as a guest, simply visit <a href="/track-order" className="text-sand-600 font-semibold underline">Track Order</a> and enter your order number and phone number.</li>
+              <li>If you placed the order as a guest, simply visit <Link to="/track-order" className="text-sand-600 font-semibold underline">Track Order</Link> and enter your order number and email address.</li>
               <li>Select your replacement size or refund preference. A Delhivery reverse pickup AWB (e.g. <code>DLV-REV-XXXXXX</code>) will be scheduled automatically.</li>
             </ol>
           </section>

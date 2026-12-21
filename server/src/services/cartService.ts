@@ -57,6 +57,9 @@ export class CartService {
       const currentQty = cart.items[existingIndex].quantity;
       const newQty = currentQty + data.quantity;
 
+      if (newQty > 10) {
+        throw new Error('Maximum 10 pairs per variant are allowed in one bag.');
+      }
       if (newQty > sellableStock) {
         throw new Error(`Cannot add ${data.quantity} more. Maximum available stock is ${sellableStock}.`);
       }

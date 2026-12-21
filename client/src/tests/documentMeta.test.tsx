@@ -33,7 +33,7 @@ describe('useDocumentMeta', () => {
     expect(meta('meta[name="robots"]')).toBe('noindex, nofollow');
 
     rerender(<Page meta={{ title: 'Shop' }} />);
-    expect(meta('meta[name="robots"]')).toBeNull();
+    expect(meta('meta[name="robots"]')).toBe('index, follow, max-image-preview:large');
   });
 
   it('writes structured data that cannot break out of its script tag', () => {
@@ -52,7 +52,7 @@ describe('useDocumentMeta', () => {
 
     unmount();
     expect(document.title).toBe(DEFAULT_TITLE);
-    expect(meta('meta[name="robots"]')).toBeNull();
+    expect(meta('meta[name="robots"]')).toBe('index, follow, max-image-preview:large');
     expect(document.getElementById('seo-jsonld')).toBeNull();
   });
 

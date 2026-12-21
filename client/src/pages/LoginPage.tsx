@@ -18,12 +18,20 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { Button } from '@/components/ui/Button';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { isAdminRole } from '@/utils/rbac';
+import { useSettingsStore } from '@/store/useSettingsStore';
+
+const safeRedirectPath = (fromState: any): string => {
+  const raw = fromState?.pathname ? `${fromState.pathname}${fromState.search || ''}${fromState.hash || ''}` : '/account';
+  return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/account';
+};
 
 export const LoginPage: React.FC = () => {
   useDocumentMeta({ title: 'Sign In — Footzi Privé', noindex: true });
   const navigate = useNavigate();
   const location = useLocation();
   const { login, isLoading, error, clearError } = useAuthStore();
+  const returnWindowDays = useSettingsStore((s) => s.settings.returnWindowDays);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -34,9 +42,7 @@ export const LoginPage: React.FC = () => {
 
   // Return to previous target or account
   const fromState = (location.state as any)?.from;
-  const from = fromState?.pathname
-    ? `${fromState.pathname}${fromState.search || ''}${fromState.hash || ''}`
-    : '/account';
+  const from = safeRedirectPath(fromState);
 
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
@@ -45,7 +51,7 @@ export const LoginPage: React.FC = () => {
     clearError();
     const success = await login(email.trim(), password);
     if (success) {
-      if (email.includes('admin')) {
+      if (isAdminRole(useAuthStore.getState().user?.role)) {
         navigate('/admin');
       } else {
         navigate(from, { replace: true });
@@ -59,7 +65,7 @@ export const LoginPage: React.FC = () => {
     clearError();
     const success = await login(demoEmail, 'Footzi@2026');
     if (success) {
-      if (demoEmail.includes('admin')) {
+      if (isAdminRole(useAuthStore.getState().user?.role)) {
         navigate('/admin');
       } else {
         navigate(from, { replace: true });
@@ -120,7 +126,7 @@ export const LoginPage: React.FC = () => {
           <div className="flex items-start gap-3 bg-charcoal-900/60 p-3.5 rounded-xs border border-charcoal-800 backdrop-blur-xs">
             <RotateCcw className="w-4 h-4 text-sand-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-semibold text-ivory-100">Complimentary 7-Day Size Exchanges</p>
+              <p className="text-xs font-semibold text-ivory-100">Complimentary {returnWindowDays}-Day Size Exchanges</p>
               <p className="text-[11px] text-charcoal-300 mt-0.5">
                 Doorstep pickup and replacement pair dispatched in your ideal Indian fit.
               </p>

@@ -1,9 +1,13 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Truck, Clock, MapPin, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { useSettingsStore } from '@/store/useSettingsStore';
+import { formatINR } from '@/lib/utils';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
 
 export const ShippingPolicyPage: React.FC = () => {
+  const { freeShippingThreshold, shippingFee } = useSettingsStore((s) => s.settings);
   useDocumentMeta({
     title: 'Shipping & Delivery Policy — Footzi',
     description: 'Learn about Footzi pan-India express delivery powered by Delhivery, 24-hour dispatch, shipping fees, and live AWB tracking.',
@@ -77,10 +81,10 @@ export const ShippingPolicyPage: React.FC = () => {
             </h2>
             <ul className="list-disc pl-5 space-y-2 text-charcoal-600">
               <li>
-                <strong>Orders Above ₹1,999:</strong> 100% <strong>COMPLIMENTARY FREE SHIPPING</strong> across all serviceable pincodes in India.
+                <strong>Orders at or above {formatINR(freeShippingThreshold)}:</strong> 100% <strong>COMPLIMENTARY FREE SHIPPING</strong> across all serviceable pincodes in India.
               </li>
               <li>
-                <strong>Orders Below ₹1,999:</strong> A nominal flat logistics fee of <strong>₹99</strong> is applied at checkout to cover express air-freight packaging.
+                <strong>Orders below {formatINR(freeShippingThreshold)}:</strong> A nominal flat logistics fee of <strong>{formatINR(shippingFee)}</strong> is applied at checkout to cover express air-freight packaging.
               </li>
             </ul>
           </section>
@@ -94,7 +98,7 @@ export const ShippingPolicyPage: React.FC = () => {
               The moment your package is inducted into the Delhivery hub, an official Air Waybill (e.g. <code>DLV-AGR-XXXXXXXX</code>) is assigned. You will receive an immediate SMS and email notification containing your direct Delhivery tracking link.
             </p>
             <p>
-              You can also track your shipment at any hour by navigating to our dedicated <a href="/track-order" className="text-sand-600 font-semibold underline">Track Order Portal</a> or directly on <a href="https://www.delhivery.com" target="_blank" rel="noopener noreferrer" className="text-sand-600 font-semibold underline">Delhivery.com</a>.
+              You can also track your shipment at any hour by navigating to our dedicated <Link to="/track-order" className="text-sand-600 font-semibold underline">Track Order Portal</Link> or directly on <a href="https://www.delhivery.com" target="_blank" rel="noopener noreferrer" className="text-sand-600 font-semibold underline">Delhivery.com</a>.
             </p>
           </section>
 

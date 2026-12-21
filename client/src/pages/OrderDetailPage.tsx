@@ -26,10 +26,11 @@ const label = (status: string) => STATUS_LABELS[status] ?? status.replace(/_/g, 
 const formatDateTime = (value: string) =>
   new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-/** Mirrors the server: paid orders can be cancelled until they ship, unpaid ones any time before they expire. */
+/** Mirrors the server: paid and COD orders can be cancelled until they ship, unpaid ones any time before they expire. */
 const canCancel = (order: any) =>
   order.orderStatus === 'pending_payment' ||
-  (order.paymentStatus === 'paid' && ['confirmed', 'processing'].includes(order.orderStatus));
+  ((order.paymentStatus === 'paid' || order.paymentDetails?.method === 'cod') &&
+    ['confirmed', 'processing'].includes(order.orderStatus));
 
 interface Props {
   /** 'account' inside the signed-in area; 'guest' for the private link in a guest's order email. */

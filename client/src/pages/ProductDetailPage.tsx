@@ -181,6 +181,9 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   const activePrice = currentVariant?.priceOverride ?? product.price;
   const anyVariantInStock = (product.variants || []).some((v) => v.stock > 0);
   const displayReviewCount = product.reviewCount > 0 ? product.reviewCount : reviewsList.length;
+  const shopSettings = useSettingsStore.getState().settings;
+  const shippingCost = activePrice >= shopSettings.freeShippingThreshold ? 0 : shopSettings.shippingFee;
+  const priceValidUntil = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
 
   useDocumentMeta({
     title: `${product.name} — Footzi`,
@@ -206,12 +209,31 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
         url: `${window.location.origin}/product/${product.slug}`,
         priceCurrency: 'INR',
         price: activePrice,
+        priceValidUntil,
         availability: anyVariantInStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
         itemCondition: 'https://schema.org/NewCondition',
         seller: {
           '@type': 'Organization',
           name: 'Footzi',
           url: `${window.location.origin}/`,
+        },
+        shippingDetails: {
+          '@type': 'OfferShippingDetails',
+          shippingRate: { '@type': 'MonetaryAmount', value: shippingCost, currency: 'INR' },
+          shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
+          deliveryTime: {
+            '@type': 'ShippingDeliveryTime',
+            handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' },
+            transitTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 6, unitCode: 'DAY' },
+          },
+        },
+        hasMerchantReturnPolicy: {
+          '@type': 'MerchantReturnPolicy',
+          applicableCountry: 'IN',
+          returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+          merchantReturnDays: shopSettings.returnWindowDays,
+          returnMethod: 'https://schema.org/ReturnByMail',
+          returnFees: 'https://schema.org/FreeReturn',
         },
       },
       ...(displayReviewCount > 0 && product.rating > 0
@@ -272,7 +294,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
     trackAddToCart({
       id: product.id,
       name: product.name,
-      price: product.price,
+      price: activePrice,
       size: selectedSize,
       color: selectedColor.name,
       quantity,
@@ -287,7 +309,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
     trackAddToCart({
       id: product.id,
       name: product.name,
-      price: product.price,
+      price: activePrice,
       size: selectedSize,
       color: selectedColor.name,
       quantity,
@@ -519,9 +541,9 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
               {/* Price */}
               <div className="flex items-baseline gap-3 my-5">
                 <span className="text-2xl font-bold text-charcoal-950 font-sans">
-                  {formatINR(product.price)}
+                  {formatINR(activePrice)}
                 </span>
-                {product.originalPrice > product.price && (
+                {product.originalPrice > activePrice && (
                   <span className="text-sm text-charcoal-400 line-through">
                     {formatINR(product.originalPrice)}
                   </span>
@@ -1059,7 +1081,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-charcoal-900 truncate">{product.name}</p>
               <div className="flex items-center gap-1.5 text-[11px] text-charcoal-600 mt-0.5">
-                <span className="font-bold text-charcoal-950">{formatINR(product.price)}</span>
+                <span className="font-bold text-charcoal-950">{formatINR(activePrice)}</span>
                 <span>•</span>
                 <span className="bg-ivory-200 px-1.5 py-0.5 rounded-xs font-semibold text-charcoal-800">
                   {selectedSize}

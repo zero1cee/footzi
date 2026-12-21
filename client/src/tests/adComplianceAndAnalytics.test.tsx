@@ -34,14 +34,22 @@ describe('Ad Compliance & Legal Policies (Meta / Google Ad Readiness)', () => {
   });
 
   it('renders Shipping Policy with Delhivery Express SLA and tracking', () => {
-    render(<ShippingPolicyPage />);
+    render(
+      <BrowserRouter>
+        <ShippingPolicyPage />
+      </BrowserRouter>
+    );
     expect(screen.getByRole('heading', { name: /shipping & delivery policy/i })).toBeInTheDocument();
     expect(screen.getByText(/Delhivery Express Logistics/i)).toBeInTheDocument();
     expect(screen.getByText(/2 to 4 Days/i)).toBeInTheDocument();
   });
 
   it('renders Refund & Exchange Policy with Delhivery reverse pickup', () => {
-    render(<RefundPolicyPage />);
+    render(
+      <BrowserRouter>
+        <RefundPolicyPage />
+      </BrowserRouter>
+    );
     expect(screen.getByRole('heading', { name: /return, exchange & refund policy/i })).toBeInTheDocument();
     expect(screen.getAllByText(/Size Exchange/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Prepaid Orders \(Razorpay\)/i)).toBeInTheDocument();

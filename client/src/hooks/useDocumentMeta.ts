@@ -75,21 +75,26 @@ const apply = (meta: DocumentMeta) => {
   const description = meta.description ?? DEFAULT_DESCRIPTION;
   const fallbackUrl = `${window.location.origin}${window.location.pathname.replace(/\/$/, '') || ''}`;
   const url = meta.canonicalUrl ?? (fallbackUrl || window.location.origin);
+  const image = meta.image ?? `${window.location.origin}/og-image.png`;
   document.title = meta.title;
   upsertMeta('name', 'description', description);
   upsertCanonical(url);
-  upsertMeta('name', 'robots', meta.noindex ? 'noindex, nofollow' : null);
+  upsertMeta('name', 'robots', meta.noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large');
   upsertMeta('property', 'og:site_name', 'Footzi');
   upsertMeta('property', 'og:locale', 'en_IN');
   upsertMeta('property', 'og:title', meta.title);
   upsertMeta('property', 'og:description', description);
   upsertMeta('property', 'og:type', meta.type ?? 'website');
   upsertMeta('property', 'og:url', url);
-  upsertMeta('property', 'og:image', meta.image ?? null);
-  upsertMeta('name', 'twitter:card', meta.image ? 'summary_large_image' : 'summary');
+  upsertMeta('property', 'og:image', image);
+  if (meta.image && meta.image !== `${window.location.origin}/og-image.png`) {
+    upsertMeta('property', 'og:image:width', null);
+    upsertMeta('property', 'og:image:height', null);
+  }
+  upsertMeta('name', 'twitter:card', image ? 'summary_large_image' : 'summary');
   upsertMeta('name', 'twitter:title', meta.title);
   upsertMeta('name', 'twitter:description', description);
-  upsertMeta('name', 'twitter:image', meta.image ?? null);
+  upsertMeta('name', 'twitter:image', image);
   writeJsonLdScript('seo-jsonld', meta.jsonLd);
   setExtraJsonLd(meta.extraJsonLd);
 };

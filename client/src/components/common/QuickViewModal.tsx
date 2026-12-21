@@ -245,9 +245,9 @@ export const QuickViewModal: React.FC = () => {
               {/* Price */}
               <div className="flex items-baseline gap-3 my-3.5 sm:my-4">
                 <span className="text-xl font-bold text-charcoal-950 font-sans">
-                  {formatINR(quickViewProduct.price)}
+                  {formatINR(currentVariant?.priceOverride ?? quickViewProduct.price)}
                 </span>
-                {quickViewProduct.originalPrice > quickViewProduct.price && (
+                {quickViewProduct.originalPrice > (currentVariant?.priceOverride ?? quickViewProduct.price) && (
                   <span className="text-sm text-charcoal-400 line-through">
                     {formatINR(quickViewProduct.originalPrice)}
                   </span>

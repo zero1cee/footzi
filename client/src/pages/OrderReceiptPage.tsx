@@ -62,20 +62,31 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
 
   const paid = order.paymentStatus === 'paid' || order.paymentStatus === 'refunded';
   const paidAt = order.paymentDetails?.paidAt || order.createdAt;
-  const invoiceNumber = `INV/2026-27/FTZ-${order.orderNumber.replace(/[^0-9]/g, '').slice(-6) || '100001'}`;
+  const invDate = new Date(paidAt || Date.now());
+  const fyStart = invDate.getMonth() >= 3 ? invDate.getFullYear() : invDate.getFullYear() - 1;
+  const fyLabel = `${fyStart}-${String(fyStart + 1).slice(-2)}`;
+  const invoiceNumber = `INV/${fyLabel}/FTZ-${order.orderNumber.replace(/[^0-9]/g, '').slice(-6) || '100001'}`;
 
   // Indian GST Calculations driven by Admin Billing Settings
   const gstRate = typeof billing.gstRate === 'number' && billing.gstRate >= 0 ? billing.gstRate : 18;
+  const halfGstRate = Math.round((gstRate / 2) * 100) / 100;
   const hsnCode = billing.hsnCode || '6403';
   const buyerState = order.shippingAddress.state || billing.state;
   const buyerStateCode = getIndianStateCode(buyerState);
   const isIntraState =
-    buyerStateCode === billing.stateCode ||
-    buyerState.toLowerCase().includes(billing.state.toLowerCase());
+    Boolean(buyerStateCode && billing.stateCode && buyerStateCode === billing.stateCode) ||
+    (!buyerStateCode && buyerState.trim().toLowerCase() === billing.state.trim().toLowerCase());
 
-  // Items Tax Calculation (Prices in India are GST-inclusive)
-  const itemsTaxData = (order.items || []).map((item: any) => {
-    const grossTotal = item.lineTotal;
+  // Allocate order-level discount proportionally across lines and include shipping in GST total
+  const rawItems = order.items || [];
+  const rawSubtotal = rawItems.reduce((sum: number, i: any) => sum + (Number(i.lineTotal) || 0), 0);
+  const orderDiscount = Math.max(0, Number(order.discount) || 0);
+  const orderShipping = Math.max(0, Number(order.shippingFee) || 0);
+
+  const itemsTaxData = rawItems.map((item: any) => {
+    const lineShare = rawSubtotal > 0 ? (Number(item.lineTotal) || 0) / rawSubtotal : 0;
+    const allocatedDiscount = Math.round(orderDiscount * lineShare * 100) / 100;
+    const grossTotal = Math.max(0, Math.round(((Number(item.lineTotal) || 0) - allocatedDiscount) * 100) / 100);
     const taxableValue = Math.round((grossTotal / (1 + gstRate / 100)) * 100) / 100;
     const totalGst = Math.round((grossTotal - taxableValue) * 100) / 100;
     const cgst = isIntraState ? Math.round((totalGst / 2) * 100) / 100 : 0;
@@ -94,10 +105,17 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
     };
   });
 
-  const totalTaxable = itemsTaxData.reduce((sum: number, i: any) => sum + i.taxableValue, 0);
-  const totalCgst = itemsTaxData.reduce((sum: number, i: any) => sum + i.cgst, 0);
-  const totalSgst = itemsTaxData.reduce((sum: number, i: any) => sum + i.sgst, 0);
-  const totalIgst = itemsTaxData.reduce((sum: number, i: any) => sum + i.igst, 0);
+  const shippingTaxable = orderShipping > 0 ? Math.round((orderShipping / (1 + gstRate / 100)) * 100) / 100 : 0;
+  const shippingGst = orderShipping > 0 ? Math.round((orderShipping - shippingTaxable) * 100) / 100 : 0;
+  const shippingCgst = isIntraState ? Math.round((shippingGst / 2) * 100) / 100 : 0;
+  const shippingSgst = isIntraState ? Math.round((shippingGst / 2) * 100) / 100 : 0;
+  const shippingIgst = isIntraState ? 0 : shippingGst;
+
+  const totalTaxable = Math.round((itemsTaxData.reduce((sum: number, i: any) => sum + i.taxableValue, 0) + shippingTaxable) * 100) / 100;
+  const totalCgst = Math.round((itemsTaxData.reduce((sum: number, i: any) => sum + i.cgst, 0) + shippingCgst) * 100) / 100;
+  const totalSgst = Math.round((itemsTaxData.reduce((sum: number, i: any) => sum + i.sgst, 0) + shippingSgst) * 100) / 100;
+  const totalIgst = Math.round((itemsTaxData.reduce((sum: number, i: any) => sum + i.igst, 0) + shippingIgst) * 100) / 100;
+  const isCodOrder = order.paymentDetails?.method === 'cod';
 
   return (
     <div className="py-8 sm:py-12 bg-ivory-100 min-h-[85vh] print:bg-white print:py-0">
@@ -205,7 +223,7 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
               <div className="space-y-1 sm:text-right">
                 <p className="text-[11px] text-charcoal-600">
                   <strong className="text-charcoal-900">Place of Supply (POS):</strong>{' '}
-                  {buyerState} (State Code: {buyerStateCode})
+                  {buyerState}{buyerStateCode ? ` (State Code: ${buyerStateCode})` : ''}
                 </p>
                 <p className="text-[11px] text-charcoal-600">
                   <strong className="text-charcoal-900">Tax Payable On Reverse Charge:</strong> N/A
@@ -213,10 +231,12 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
                 <p className="text-[11px] text-charcoal-600">
                   <strong className="text-charcoal-900">Logistics Carrier:</strong> Delhivery Express
                 </p>
-                <p className="text-[11px] text-charcoal-600">
-                  <strong className="text-charcoal-900">AWB Tracking:</strong>{' '}
-                  <span className="font-mono">{order.trackingNumber || 'DLV-EXP-AGR-IN'}</span>
-                </p>
+                {order.trackingNumber && (
+                  <p className="text-[11px] text-charcoal-600">
+                    <strong className="text-charcoal-900">AWB Tracking:</strong>{' '}
+                    <span className="font-mono">{order.trackingNumber}</span>
+                  </p>
+                )}
               </div>
             </div>
 
@@ -295,11 +315,11 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
                     <th className="border border-charcoal-200 py-2.5 px-3 text-right">Taxable Val</th>
                     {isIntraState ? (
                       <>
-                        <th className="border border-charcoal-200 py-2.5 px-2 text-right">CGST (9%)</th>
-                        <th className="border border-charcoal-200 py-2.5 px-2 text-right">SGST (9%)</th>
+                        <th className="border border-charcoal-200 py-2.5 px-2 text-right">CGST ({halfGstRate}%)</th>
+                        <th className="border border-charcoal-200 py-2.5 px-2 text-right">SGST ({halfGstRate}%)</th>
                       </>
                     ) : (
-                      <th className="border border-charcoal-200 py-2.5 px-2 text-right">IGST (18%)</th>
+                      <th className="border border-charcoal-200 py-2.5 px-2 text-right">IGST ({gstRate}%)</th>
                     )}
                     <th className="border border-charcoal-200 py-2.5 px-3 text-right">Total (₹)</th>
                   </tr>
@@ -411,7 +431,7 @@ export const OrderReceiptPage: React.FC<{ mode?: 'account' | 'guest' }> = ({ mod
                 </div>
                 <div className="pt-1 text-[11px] text-charcoal-600 space-y-0.5">
                   <p>
-                    <strong>Payment Mode:</strong> Online (Razorpay)
+                    <strong>Payment Mode:</strong> {isCodOrder ? 'Cash on Delivery' : 'Online (Razorpay)'}
                   </p>
                   {order.paymentDetails?.gatewayPaymentId && (
                     <p className="font-mono text-[10px]">

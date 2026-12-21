@@ -214,6 +214,16 @@ export class OrderService {
       throw new Error('Your shopping bag contains no items to order.');
     }
 
+    // Reject duplicate SKU lines so buyers cannot bypass the per-SKU quantity ceiling (10 pairs).
+    const seenSkus = new Set<string>();
+    for (const item of requestedItems) {
+      const normSku = String(item.variantSku || '').trim().toUpperCase();
+      if (seenSkus.has(normSku)) {
+        throw new Error(`Duplicate SKU '${item.variantSku}' in order. Combine quantities into a single line.`);
+      }
+      seenSkus.add(normSku);
+    }
+
     const orderNumber = `FTZ-AGR-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const orderItems: IOrderItemSnapshot[] = [];

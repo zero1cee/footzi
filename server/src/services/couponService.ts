@@ -106,8 +106,15 @@ export class CouponService {
 
   async update(id: string, data: Partial<ICoupon>) {
     if (!mongoose.isValidObjectId(id)) return null;
+    const existing = await Coupon.findById(id).lean();
+    if (!existing) return null;
     // The code is the customer-facing identity and orders refer to it, so it never changes
     const { code: _ignored, ...rest } = data as any;
+    const nextType = rest.type !== undefined ? rest.type : existing.type;
+    const nextValue = rest.value !== undefined ? rest.value : existing.value;
+    if (nextType === 'percent' && typeof nextValue === 'number' && nextValue > 90) {
+      throw new Error('A percentage discount cannot exceed 90%.');
+    }
     const $set: Record<string, unknown> = {};
     const $unset: Record<string, ''> = {};
     for (const [key, value] of Object.entries(rest)) {
