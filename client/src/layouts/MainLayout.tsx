@@ -51,8 +51,8 @@ export const MainLayout: React.FC = () => {
       </a>
       <div className="print:hidden">
         <AnnouncementBar />
-        <Navbar />
       </div>
+      <Navbar />
 
       <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 min-w-0 w-full overflow-x-clip focus:outline-none">
         <RouteErrorBoundary resetKey={pathname}>

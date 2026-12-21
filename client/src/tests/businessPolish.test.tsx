@@ -10,6 +10,7 @@ import { FeaturedCollections } from '@/components/home/FeaturedCollections';
 import { HeroSection } from '@/components/home/HeroSection';
 import { Footer } from '@/components/common/Footer';
 import { Navbar } from '@/components/common/Navbar';
+import { MainLayout } from '@/layouts/MainLayout';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { ProductListingPage } from '@/pages/ProductListingPage';
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
@@ -402,5 +403,26 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     expect(cells.slice(0, 9).every((el) => !el.className.includes('hidden'))).toBe(true);
     expect(cells.slice(9).every((el) => el.className.includes('hidden') && el.className.includes('lg:flex'))).toBe(true);
     expect(screen.getByRole('button', { name: /Explore All Footwear Styles/i })).toBeInTheDocument();
+  });
+
+  it('MainLayout keeps Navbar directly under root flex container so the floating capsule stays sticky while scrolling', () => {
+    const originalScrollY = window.scrollY;
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true });
+
+    renderWithProviders(<MainLayout />);
+
+    const header = screen.getByRole('banner');
+    expect(header.className).toContain('sticky');
+    expect(header.className).toContain('top-0');
+    expect(header.className).toContain('print:hidden');
+    expect(header.parentElement?.className).toContain('min-h-screen');
+
+    Object.defineProperty(window, 'scrollY', { value: 120, configurable: true, writable: true });
+    fireEvent.scroll(window);
+
+    expect(header.className).toContain('bg-transparent');
+    expect(header.innerHTML).toContain('backdrop-blur-xl');
+
+    Object.defineProperty(window, 'scrollY', { value: originalScrollY, configurable: true, writable: true });
   });
 });

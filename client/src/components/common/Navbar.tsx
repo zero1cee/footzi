@@ -24,13 +24,10 @@ export const Navbar: React.FC = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > 20) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
+      setIsScrolled(window.scrollY > 20);
     };
-    window.addEventListener('scroll', handleScroll);
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -65,18 +62,24 @@ export const Navbar: React.FC = () => {
   return (
     <>
     <header
-      className={`sticky top-0 ${userMenuOpen || mobileMenuOpen ? 'z-50' : 'z-40'} w-full transition-all duration-300 ${
+      className={`print:hidden sticky top-0 ${userMenuOpen || mobileMenuOpen ? 'z-50' : 'z-40'} w-full transition-all duration-300 ${
         isV62
-          ? `bg-[#ECEEEB]/90 ${mobileMenuOpen ? '' : 'backdrop-blur-md'} ${isScrolled ? 'py-2.5' : 'py-3 sm:py-3.5'}`
+          ? isScrolled && !mobileMenuOpen
+            ? 'bg-transparent py-2 pointer-events-none'
+            : `bg-[#ECEEEB]/90 ${mobileMenuOpen ? '' : 'backdrop-blur-md'} py-3 sm:py-3.5`
           : isScrolled
             ? 'bg-ivory-100/95 backdrop-blur-md shadow-subtle border-b border-ivory-300/80 py-3.5'
             : 'bg-ivory-100/90 backdrop-blur-sm border-b border-ivory-200 py-4'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 relative">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 relative pointer-events-auto">
         <div
-          className={`flex items-center justify-between gap-1 sm:gap-2 ${
-            isV62 ? 'bg-white rounded-full px-2.5 sm:px-5 lg:px-6 py-2 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#E5E8E3]' : ''
+          className={`flex items-center justify-between gap-1 sm:gap-2 transition-all duration-300 ${
+            isV62
+              ? isScrolled
+                ? 'bg-white/90 backdrop-blur-xl rounded-full px-2.5 sm:px-5 lg:px-6 py-1.5 sm:py-2 shadow-[0_12px_32px_rgba(17,19,17,0.12)] border border-[#D4DAD1] ring-1 ring-black/[0.03]'
+                : 'bg-white rounded-full px-2.5 sm:px-5 lg:px-6 py-2 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#E5E8E3]'
+              : ''
           }`}
         >
           {/* Mobile hamburger menu toggle */}
