@@ -6,6 +6,8 @@ import {
   activeProvider,
   getEmailDeliveryStatus,
   clearLastEmailError,
+  emailService,
+  testOutbox,
 } from '../services/emailService.js';
 
 const message = { to: 'customer@example.com', subject: 'Hello', html: '<p>Hi</p>', text: 'Hi' };
@@ -166,5 +168,20 @@ describe('email providers', () => {
     const accepted = await deliverWithDiagnostics(message);
     expect(accepted).toMatchObject({ ok: true, provider: 'resend' });
     expect(getEmailDeliveryStatus().lastError).toBeNull();
+  });
+
+  it('renders transactional emails with the Bento Atelier theme', async () => {
+    const before = testOutbox.length;
+    await emailService.passwordReset({ name: 'Anshul', email: 'patron@footzi.in' }, 'tok_123', 60);
+    const mailed = testOutbox[before];
+    expect(mailed.html).toContain('#ECEEEB');
+    expect(mailed.html).toContain('#EAF2EC');
+    expect(mailed.html).toContain('#3B664A');
+    expect(mailed.html).toContain('#111311');
+    expect(mailed.html).toContain('/logo.png');
+    expect(mailed.html).toContain('Agra Atelier');
+    expect(mailed.html).toContain('border-radius:9999px');
+    expect(mailed.html).toContain('/reset-password?token=tok_123');
+    testOutbox.length = before;
   });
 });

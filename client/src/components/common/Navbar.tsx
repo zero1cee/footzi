@@ -208,12 +208,12 @@ export const Navbar: React.FC = () => {
                       aria-hidden="true"
                     />
                     <div
-                      className={`absolute right-0 mt-2 w-48 bg-white opacity-100 shadow-xl py-1.5 z-50 ${
+                      className={`absolute right-0 mt-2 w-48 bg-white opacity-100 shadow-xl overflow-hidden z-50 ${
                         isV62 ? 'border border-[#E5E8E3] rounded-2xl' : 'border border-ivory-300 rounded-xs'
                       }`}
                       onMouseLeave={() => setUserMenuOpen(false)}
                     >
-                    <div className={`px-3 py-2 border-b ${isV62 ? 'border-[#ECEEEB]' : 'border-ivory-200'}`}>
+                    <div className={`px-3.5 py-2.5 border-b ${isV62 ? 'border-[#ECEEEB]' : 'border-ivory-200'}`}>
                       <p className="text-xs font-semibold text-charcoal-900 truncate">{user.name}</p>
                       <p className="text-[10px] text-charcoal-500 truncate">{user.email}</p>
                     </div>
@@ -221,7 +221,7 @@ export const Navbar: React.FC = () => {
                     <Link
                       to="/account"
                       onClick={() => setUserMenuOpen(false)}
-                      className={`block px-3 py-2 text-xs text-charcoal-700 hover:text-charcoal-950 ${
+                      className={`block px-3.5 py-2 text-xs text-charcoal-700 hover:text-charcoal-950 ${
                         isV62 ? 'hover:bg-[#F5F7F4]' : 'hover:bg-ivory-100'
                       }`}
                     >
@@ -232,7 +232,7 @@ export const Navbar: React.FC = () => {
                       <Link
                         to="/admin"
                         onClick={() => setUserMenuOpen(false)}
-                        className={`block px-3 py-2 text-xs font-semibold ${
+                        className={`block px-3.5 py-2 text-xs font-semibold ${
                           isV62
                             ? 'text-[#3B664A] hover:bg-[#E3F2E7]/60'
                             : 'text-sand-700 hover:bg-sand-50'
@@ -251,7 +251,7 @@ export const Navbar: React.FC = () => {
                           setUserMenuOpen(false);
                           navigate('/');
                         }}
-                        className="w-full text-left px-3 py-2 text-xs text-red-600 hover:bg-red-50 flex items-center gap-1.5"
+                        className="w-full text-left px-3.5 py-2.5 text-xs text-red-600 hover:bg-red-50 flex items-center gap-1.5"
                       >
                         <LogOut className="w-3.5 h-3.5" /> Sign Out
                       </button>

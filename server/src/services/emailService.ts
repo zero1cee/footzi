@@ -44,20 +44,54 @@ export const appUrl = (): string =>
 
 export const supportEmail = (): string => process.env.SUPPORT_EMAIL || 'customer@support.footzi.in';
 
-const layout = (title: string, bodyHtml: string): string => `<!doctype html>
-<html><body style="margin:0;padding:24px;background:#f7f3ec;font-family:Georgia,'Times New Roman',serif;color:#1f1d1a">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e8e0d2;padding:32px">
-    <div style="letter-spacing:4px;font-size:13px;text-transform:uppercase;color:#a07f45;margin-bottom:20px">Footzi</div>
-    <h1 style="font-size:22px;font-weight:500;margin:0 0 16px">${esc(title)}</h1>
-    ${bodyHtml}
-    <p style="font-size:12px;color:#8a8478;margin-top:32px;border-top:1px solid #e8e0d2;padding-top:16px">
-      Footzi Atelier, Agra · Need help? Write to <a href="mailto:${esc(supportEmail())}" style="color:#a07f45">${esc(supportEmail())}</a>. If you didn't expect this email you can safely ignore it.
-    </p>
-  </div>
-</body></html>`;
+const layout = (title: string, bodyHtml: string): string => {
+  const origin = appUrlSafe();
+  return `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px 12px;background:#ECEEEB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111311;-webkit-font-smoothing:antialiased">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#ECEEEB">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:580px;background:#FFFFFF;border:1px solid #DFE3DC;border-radius:24px;overflow:hidden">
+          <tr>
+            <td style="padding:26px 28px 18px;border-bottom:1px solid #E5E8E3;background:#F7F9F6">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td valign="middle">
+                    <a href="${esc(origin)}" style="text-decoration:none;color:#111311;display:inline-flex;align-items:center">
+                      <img src="${esc(origin)}/logo.png" alt="Footzi" width="28" height="28" style="display:inline-block;vertical-align:middle;border-radius:8px;margin-right:10px;border:0" />
+                      <span style="font-size:15px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#111311;vertical-align:middle">Footzi</span>
+                    </a>
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display:inline-block;background:#EAF2EC;color:#2F6242;border:1px solid #C8DEC9;border-radius:9999px;padding:4px 11px;font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase">Agra Atelier</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 28px 24px;font-size:15px;line-height:1.65;color:#2C302C">
+              <h1 style="font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#111311;margin:0 0 16px">${esc(title)}</h1>
+              ${bodyHtml}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 28px 24px;border-top:1px solid #E5E8E3;background:#F7F9F6;font-size:12px;line-height:1.5;color:#5B605B">
+              <div style="margin-bottom:4px"><strong style="color:#111311">Footzi Atelier, Agra</strong> · Handcrafted Modern Footwear</div>
+              <div>Need help? Write to <a href="mailto:${esc(supportEmail())}" style="color:#3B664A;font-weight:600;text-decoration:none">${esc(supportEmail())}</a>. If you didn't expect this email you can safely ignore it.</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+};
 
 const button = (href: string, label: string): string =>
-  `<p style="margin:24px 0"><a href="${esc(href)}" style="background:#1f1d1a;color:#ffffff;text-decoration:none;padding:12px 24px;font-size:13px;letter-spacing:2px;text-transform:uppercase">${esc(label)}</a></p>`;
+  `<p style="margin:24px 0"><a href="${esc(href)}" style="display:inline-block;background:#111311;color:#FFFFFF;text-decoration:none;padding:13px 26px;border-radius:9999px;font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase">${esc(label)}</a></p>`;
 
 /** Splits "Footzi <orders@example.com>" into its name and address; a bare address has no name. */
 export const parseSender = (from: string): { name?: string; email: string } => {
@@ -285,7 +319,7 @@ export const emailService = {
       subject: 'Reset your Footzi password',
       html: layout(
         'Reset your password',
-        `<p>We received a request to reset the password for this account. The link below works for ${minutes} minutes and can be used once.</p>${button(link, 'Choose a new password')}<p style="font-size:12px;color:#8a8478">If you didn't ask for this, no action is needed and your password stays the same.</p>`
+        `<p>We received a request to reset the password for this account. The link below works for ${minutes} minutes and can be used once.</p>${button(link, 'Choose a new password')}<p style="font-size:12px;color:#5B605B">If you didn't ask for this, no action is needed and your password stays the same.</p>`
       ),
       text: `Reset your Footzi password (valid ${minutes} minutes, single use):\n${link}\n\nIf you didn't ask for this, ignore this email.`,
     });
@@ -303,7 +337,7 @@ export const emailService = {
   orderConfirmed(order: any) {
     const isCod = order.paymentDetails?.method === 'cod';
     const lines = order.items
-      .map((i: any) => `<tr><td style="padding:6px 0">${esc(i.name)} <span style="color:#8a8478">${esc(i.size)} · ${esc(i.color)} × ${i.quantity}</span></td><td style="text-align:right">${inr(i.lineTotal)}</td></tr>`)
+      .map((i: any) => `<tr><td style="padding:8px 0;border-bottom:1px solid #E5E8E3">${esc(i.name)} <span style="color:#5B605B">${esc(i.size)} · ${esc(i.color)} × ${i.quantity}</span></td><td style="text-align:right;padding:8px 0;border-bottom:1px solid #E5E8E3">${inr(i.lineTotal)}</td></tr>`)
       .join('');
     return this.send({
       to: order.customerEmail,
@@ -311,10 +345,12 @@ export const emailService = {
       html: layout(
         'Thank you, your order is confirmed',
         `<p>Order <strong>${esc(order.orderNumber)}</strong> ${isCod ? `is confirmed for Cash on Delivery (${inr(order.total)} payable at delivery)` : 'is paid'} and our Agra workshop has it queued.</p>
-         <table style="width:100%;border-collapse:collapse;font-size:14px">${lines}
-           <tr><td style="padding-top:10px;border-top:1px solid #e8e0d2"><strong>${isCod ? 'Amount Due on Delivery' : 'Total'}</strong></td><td style="text-align:right;padding-top:10px;border-top:1px solid #e8e0d2"><strong>${inr(order.total)}</strong></td></tr>
-         </table>
-         <p style="font-size:13px;color:#5a554b">Shipping to ${esc(order.shippingAddress.name)}, ${esc(order.shippingAddress.addressLine)}, ${esc(order.shippingAddress.city)} ${esc(order.shippingAddress.pincode)}</p>
+         <div style="background:#F5F7F4;border:1px solid #DFE3DC;border-radius:14px;padding:12px 16px;margin:16px 0">
+           <table style="width:100%;border-collapse:collapse;font-size:14px">${lines}
+             <tr><td style="padding:10px 0 2px"><strong>${isCod ? 'Amount Due on Delivery' : 'Total'}</strong></td><td style="text-align:right;padding:10px 0 2px"><strong>${inr(order.total)}</strong></td></tr>
+           </table>
+         </div>
+         <p style="font-size:13px;color:#5B605B;margin-top:14px">Shipping to ${esc(order.shippingAddress.name)}, ${esc(order.shippingAddress.addressLine)}, ${esc(order.shippingAddress.city)} ${esc(order.shippingAddress.pincode)}</p>
          ${button(`${orderUrl(order)}`, 'View your order')}`
       ),
       text: `Order ${order.orderNumber} is confirmed${isCod ? ' (Cash on Delivery)' : ''}. Total ${inr(order.total)}. Track it: ${orderUrl(order)}`,
@@ -339,7 +375,7 @@ export const emailService = {
       subject: `Back in stock: ${item.productName} in ${item.size}`,
       html: layout(
         'Your size is back',
-        `<p>You asked us to tell you when <strong>${esc(item.productName)}</strong> (${esc(item.size)}, ${esc(item.color)}) returned. It's available again. Pairs are limited and sell out, so don't wait too long.</p>${button(link, 'View the style')}<p style="font-size:12px;color:#8a8478">This is a one-time message because you asked for it. You won't hear from us about it again.</p>`
+        `<p>You asked us to tell you when <strong>${esc(item.productName)}</strong> (${esc(item.size)}, ${esc(item.color)}) returned. It's available again. Pairs are limited and sell out, so don't wait too long.</p>${button(link, 'View the style')}<p style="font-size:12px;color:#5B605B">This is a one-time message because you asked for it. You won't hear from us about it again.</p>`
       ),
       text: `Back in stock: ${item.productName} (${item.size}, ${item.color}). View it: ${link}\n\nThis is a one-time message because you asked for it.`,
     });
@@ -397,7 +433,7 @@ export const emailService = {
     return this.send({
       to,
       subject: `${returnRequest.type === 'exchange' ? 'Exchange' : 'Return'} ${returnRequest.returnNumber}: ${headline}`,
-      html: layout(headline, `<p>${esc(detail)}</p><p style="font-size:13px;color:#5a554b">Reference: ${esc(returnRequest.returnNumber)}</p>${button(`${appUrl()}/account/returns`, 'View your returns')}`),
+      html: layout(headline, `<p>${esc(detail)}</p><p style="font-size:13px;color:#5B605B">Reference: ${esc(returnRequest.returnNumber)}</p>${button(`${appUrl()}/account/returns`, 'View your returns')}`),
       text: `${headline}. ${detail} Reference: ${returnRequest.returnNumber}`,
     });
   },
@@ -432,7 +468,7 @@ export const emailService = {
       subject: `[Concierge ${inquiry.reference}] ${inquiry.subject}`,
       html: layout(
         `New Inquiry: ${inquiry.reference}`,
-        `<p><strong>From:</strong> ${esc(inquiry.name)} (${esc(inquiry.email)})${inquiry.phone ? ` · ${esc(inquiry.phone)}` : ''}</p><p><strong>Subject:</strong> ${esc(inquiry.subject)}</p><p style="white-space:pre-line;background:#f7f3ec;padding:12px;border:1px solid #e8e0d2">${esc(inquiry.message)}</p>`
+        `<p><strong>From:</strong> ${esc(inquiry.name)} (${esc(inquiry.email)})${inquiry.phone ? ` · ${esc(inquiry.phone)}` : ''}</p><p><strong>Subject:</strong> ${esc(inquiry.subject)}</p><p style="white-space:pre-line;background:#F5F7F4;padding:14px;border:1px solid #DFE3DC;border-radius:14px">${esc(inquiry.message)}</p>`
       ),
       text: `Inquiry ${inquiry.reference} from ${inquiry.name} <${inquiry.email}>${inquiry.phone ? ` (${inquiry.phone})` : ''}\nSubject: ${inquiry.subject}\n\n${inquiry.message}`,
     });
