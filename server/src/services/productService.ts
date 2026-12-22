@@ -23,6 +23,8 @@ export interface ProductQueryFilters {
   color?: string;
   minPrice?: number;
   maxPrice?: number;
+  minDiscount?: number;
+  minRating?: number;
   inStockOnly?: boolean;
   sort?: string;
   page?: number;
@@ -59,6 +61,8 @@ export class ProductService {
       color,
       minPrice,
       maxPrice,
+      minDiscount,
+      minRating,
       inStockOnly,
       sort = 'featured',
       page = 1,
@@ -106,6 +110,14 @@ export class ProductService {
       if (maxPrice !== undefined) mongoQuery.price.$lte = maxPrice;
     }
 
+    if (minDiscount !== undefined && minDiscount > 0) {
+      mongoQuery.discountPercent = { $gte: minDiscount };
+    }
+
+    if (minRating !== undefined && minRating > 0) {
+      mongoQuery.rating = { $gte: minRating };
+    }
+
     if (inStockOnly) {
       mongoQuery['variants.stock'] = { $gt: 0 };
     }
@@ -115,6 +127,7 @@ export class ProductService {
     if (sort === 'price-asc') sortOption = { price: 1 };
     else if (sort === 'price-desc') sortOption = { price: -1 };
     else if (sort === 'rating') sortOption = { rating: -1 };
+    else if (sort === 'discount') sortOption = { discountPercent: -1 };
     else if (sort === 'newest') sortOption = { createdAt: -1 };
 
     const skip = (page - 1) * limit;

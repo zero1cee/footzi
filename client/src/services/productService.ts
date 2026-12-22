@@ -11,8 +11,10 @@ export interface ProductQueryParams {
   color?: string;
   minPrice?: number;
   maxPrice?: number;
+  minDiscount?: number;
+  minRating?: number;
   inStockOnly?: boolean;
-  sort?: 'featured' | 'price-asc' | 'price-desc' | 'rating' | 'newest';
+  sort?: 'featured' | 'price-asc' | 'price-desc' | 'rating' | 'discount' | 'newest';
   page?: number;
   limit?: number;
 }
@@ -64,6 +66,8 @@ export const productService = {
       color,
       minPrice,
       maxPrice,
+      minDiscount,
+      minRating,
       inStockOnly = false,
       sort = 'featured',
       page = 1,
@@ -81,6 +85,8 @@ export const productService = {
       if (color) query.set('color', color);
       if (minPrice !== undefined) query.set('minPrice', minPrice.toString());
       if (maxPrice !== undefined) query.set('maxPrice', maxPrice.toString());
+      if (minDiscount !== undefined) query.set('minDiscount', minDiscount.toString());
+      if (minRating !== undefined) query.set('minRating', minRating.toString());
       if (inStockOnly) query.set('inStockOnly', 'true');
       if (sort) query.set('sort', sort);
       query.set('page', page.toString());
@@ -147,6 +153,14 @@ export const productService = {
       list = list.filter((p) => p.price <= maxPrice);
     }
 
+    if (minDiscount !== undefined && minDiscount > 0) {
+      list = list.filter((p) => (p.discountPercent ?? 0) >= minDiscount);
+    }
+
+    if (minRating !== undefined && minRating > 0) {
+      list = list.filter((p) => (p.rating ?? 0) >= minRating);
+    }
+
     if (inStockOnly) {
       list = list.filter((p) => p.variants.some((v) => v.stock > 0));
     }
@@ -158,6 +172,8 @@ export const productService = {
       list.sort((a, b) => b.price - a.price);
     } else if (sort === 'rating') {
       list.sort((a, b) => b.rating - a.rating);
+    } else if (sort === 'discount') {
+      list.sort((a, b) => (b.discountPercent ?? 0) - (a.discountPercent ?? 0));
     } else if (sort === 'newest') {
       list.sort((a, b) => (b.badge === 'New Arrival' ? 1 : 0) - (a.badge === 'New Arrival' ? 1 : 0));
     }
