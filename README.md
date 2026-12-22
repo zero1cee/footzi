@@ -10,7 +10,7 @@
 ![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Razorpay-02042B?style=for-the-badge&logo=razorpay&logoColor=3395FF)
-![Vitest](https://img.shields.io/badge/Vitest-479_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-511_Tests_Passed-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
 [![CI](https://github.com/zero1cee/footzi/actions/workflows/ci.yml/badge.svg)](https://github.com/zero1cee/footzi/actions/workflows/ci.yml)
 
 <p align="center">
@@ -45,7 +45,8 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 ## 1. Core Platform Features
 
 **Shopping**
-- **Artisanal Footwear Catalog**: 16 handcrafted silhouettes across 5 categories: *Sports*, *Sneakers*, *Oxfords*, *Boots* and *Slip-ons*, with filters, reviews, a recently viewed row, and search with type-ahead suggestions (keyboard accessible).
+- **Artisanal Footwear Catalog & Curated Filters**: 16 handcrafted silhouettes across 5 categories (*Sports*, *Sneakers*, *Oxfords*, *Boots* and *Slip-ons*) with reviews, a recently viewed row, keyboard-accessible search suggestions, and a Flipkart-style **Filters & Sort** strip + `CuratedFilterSheet` on the homepage (price presets & custom min/max `₹`, UK sizes, dynamic brands & color swatches, discount %, customer rating, in-stock toggle, and `sort=discount`), forwarding active filters straight into `/shop`.
+- **Responsive Mobile/Tablet Experience**: Curated-first `2×4` grid on mobile/tablet (`< 1024px`) hiding out-of-stock silhouettes and the hero showcase card, sticky frosted floating navbar capsule, anchored mobile menu drawer, and compact above-the-fold Product Detail layout with description tucked below **Instant Buy Now** on smaller viewports.
 - **Interactive Product Inspection & Brand Identity**: Custom Kinetic Wing `F` monogram (`BrandMark` & multi-size favicons), fully clickable Hero Spotlight cards, a vertical snap-scroll gallery in Quick View, and a horizontal roll-over snap-scroll gallery with cursor hover zoom and a fullscreen `Inspect` lightbox on product pages.
 - **Wishlist that follows the account**: hearts are kept in the browser for guests and saved to the account when signed in. On sign-in the two lists are merged (a union, so nothing is lost), the heart reverts if the server refuses a change, and the list is cleared on sign-out.
 - **Indian Sizing Matrix**: `UK 6` to `UK 11` variants, each with its own SKU and live stock enforcement.
@@ -61,8 +62,8 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 - **Razorpay & Cash on Delivery (COD)**: gateway orders in paise, HMAC-SHA256 signature verification, an authenticated webhook for customers who close the tab before returning, and idempotent confirmation (a payment can only confirm an order once). With placeholder keys the app runs in **demo mode** with a sandbox payment sheet and simulated refunds; with real keys only a genuine signature is accepted. Supports **Cash on Delivery (COD)** controlled in real time from Admin Settings, reflecting live availability across checkout and product pages.
 - **Stock safety**: stock is reserved atomically when an order is created, deducted on payment, and released when payment fails, the order is cancelled, or it goes unpaid for 30 minutes.
 - **Cancellation and refunds**: customers can cancel before dispatch for a full refund (serialized against concurrent workshop dispatch). Completing a return refunds through Razorpay or records an idempotent COD payout (`refunded` ceiling enforced atomically). A genuine payment that arrives after an order expired is refunded automatically without inflating sales reports, and webhook retries never overwrite refund records. Every refund is idempotent, so retries can never pay twice.
-- **Order pages and email**: an order detail page with tracking and history, a printable receipt (print or save as PDF; it is a receipt, not a GST tax invoice), and email for welcome, order confirmation, shipping, delivery, cancellation, refunds, return updates and password reset (Brevo or Resend).
-- **Agra dropshipping simulation**: a paid order queues a supplier order for `SUP-AGR-01` with a BlueDart tracking number. The workshop pipeline moves one step at a time (*Accepted → Processing → Shipped → Delivered*); a workshop cancellation refunds the customer.
+- **Order pages, GST tax invoices and email**: an order detail page with tracking, COD cancellation support, and history; a printable **GST Tax Invoice** (`OrderReceiptPage`) with dynamic Indian fiscal year numbering, all 28 states + 8 Union Territories, proportional order-level discount allocation, shipping GST, dynamic `CGST`/`SGST`/`IGST` headers, dynamic payment mode (*Cash on Delivery* vs *Online*), and real AWB display only; and Bento Atelier–themed email for welcome, order confirmation, shipping, delivery, cancellation, refunds, return updates, and `#token=` password reset (Brevo verified on `customer@support.footzi.in` / Resend fallback).
+- **Agra dropshipping simulation**: a paid order queues a supplier order for `SUP-AGR-01` with a Delhivery Express tracking number (`DLV-AGR-XXXXXXXXIN`). The workshop pipeline moves one step at a time (*Accepted → Processing → Shipped → Delivered*); a workshop cancellation refunds the customer.
 - **7-Day Size Exchange & Returns**: delivered orders only, priced from the order itself, with stock held for the replacement pair and reverse-pickup tracking.
 
 **Accounts**
@@ -77,7 +78,7 @@ On the backend, I implemented REST APIs for the main store flows, server-side pr
 - **Catalog, Reports, Customers, Team RBAC & Support**: Style editor with colour-by-size matrix, server-side sales reports, customer directory & profile drilldown (orders + returns), guarded CSV exports, owner-managed **Team & Roles** access control (`inventory_operator`, `procurement_manager`, `fulfillment_operator`, `reports_viewer`) enforced both per-route via `requirePermission` and in the sidebar/tabs, order search/detail/cancel/refund retry, dropship workshop pipeline, size-exchange/returns console, coupons, and audit logs.
 
 **Quality, Performance & Technical SEO**
-- Fast first load (lazy-loaded screens, HTTP response compression, `ETag` + `Cache-Control` HTTP caching on catalog/settings endpoints, CDN WebP/AVIF resizing, CSP-safe font loading, and idle-deferred analytics), rich search & social metadata (`<head>` injection + server-rendered initial semantic HTML inside `#root`, `Organization` (with configurable `sameAs`) + `WebSite` + `Product` + `BreadcrumbList` + `CollectionPage` JSON-LD, category canonicals, `/sitemap.xml`, `/google-merchant-feed.xml`, `/robots.txt`, and multi-size favicons + `site.webmanifest`), keyboard-accessible dialogs, hardened Docker secrets validation, and CI build/test verification on every change.
+- **Quality, Performance & Technical SEO**: Fast first load (lazy-loaded screens, HTTP response compression, `ETag` + `Cache-Control` HTTP caching, CDN WebP/AVIF resizing, CSP-safe font loading, single-pass CSV exports, bounded embedded arrays, 7 additional MongoDB indexes, `mockProducts` tree-shaken out of prod bundles, and idle-deferred analytics), rich search & social metadata (`<head>` injection + server-rendered initial semantic HTML inside `#root`, `Organization` with official `@footzi.in` Instagram in `sameAs` + `WebSite` + enriched `Product` merchant JSON-LD (`OfferShippingDetails`, `MerchantReturnPolicy`, `priceValidUntil`) + `BreadcrumbList` + `CollectionPage`, category canonicals, `/sitemap.xml`, `/google-merchant-feed.xml`, `/robots.txt`, and multi-size favicons + `site.webmanifest`), stacked dialog keyboard accessibility (`useDialogA11y`), hardened Nginx/Docker configs, and CI build/test verification on every change.
 
 ---
 
@@ -104,7 +105,7 @@ flowchart TD
     subgraph DataStore ["Database & External Services"]
         Mongo[("MongoDB Database\n(Users, Products, Inventories, Locations, LocationInventories,\nInventoryMovements, Orders, Payments, PurchaseOrders, StockTransfers, AuditLogs)")]
         Razorpay["Razorpay Payment Gateway\n(Orders, Webhooks, Refunds)"]
-        AgraSupplier["Agra Artisan Supplier Guild\n(Dropshipping Simulation & BlueDart API)"]
+        AgraSupplier["Agra Artisan Supplier Guild\n(Dropshipping Simulation & Delhivery Express)"]
     end
 
     UI --> Router
@@ -132,7 +133,7 @@ stateDiagram-v2
 
     Confirmed --> Processing: Workshop starts lasting
     Confirmed --> Cancelled: Customer or workshop cancels (full refund, stock restocked)
-    Processing --> Shipped: BlueDart dispatch
+    Processing --> Shipped: Delhivery Express dispatch
     Processing --> Cancelled: Customer or workshop cancels (full refund, stock restocked)
     Shipped --> Delivered
     Delivered --> ReturnWindow: 7 days to request a return or size exchange
@@ -164,11 +165,11 @@ sequenceDiagram
     Client->>API: POST /api/auth/login (patron@footzi.in)
     API->>DB: Query User & Verify bcrypt password hash
     DB-->>API: User record verified
-    API-->>Client: Returns signed JWT + Patron profile
+    API-->>Client: Sets HttpOnly SameSite=Lax session cookie (footzi_session) + Patron profile
     Client->>API: POST /api/cart/merge (guest bag, larger quantity wins)
     API->>DB: Merge into the saved Cart and return the server's prices
-    Note over Client: Signing out clears the bag, so the next person on the device never sees it
-    Client->>API: POST /api/orders (Bearer token)
+    Note over Client: Signing out revokes the JWT jti server-side, clears cookie & local bag
+    Client->>API: POST /api/orders (HttpOnly session cookie + CSRF Origin check)
     API->>DB: Atomically reserve size-level inventory
     API-->>Client: 201 Created (Order FTZ-AGR-XXXXXX)
 ```
@@ -190,11 +191,11 @@ sequenceDiagram
 > ```
 > If two requests arrive at the same millisecond, MongoDB's document-level locking ensures that only the transaction satisfying `{ availableStock: { $gte: quantity } }` succeeds; the second matches nothing (`modifiedCount === 0`) and is told the pair is unavailable. The same pattern guards releasing stock, confirming a sale, claiming a payment, and moving a return or workshop order to its next status, so each of those happens exactly once however many requests race.
 
-### Q2: Why JWT Bearer Tokens over Server-Side Sessions with Cookies?
-> **Answer**: Footzi utilizes stateless **JSON Web Tokens (JWT)** for multiple reasons:
-> 1. **Horizontal Scalability**: Stateless verification removes the requirement for a shared Redis session store, allowing multi-instance cloud deployments (e.g., Render, Railway, Kubernetes) with zero sticky-session overhead.
-> 2. **Cross-Origin Client Decoupling**: Vite frontend and Express backend can run on independent domains without encountering Third-Party Cookie blocking (Safari ITP / Chrome Privacy Sandbox).
-> 3. **Mitigating Revocation Tradeoffs**: While JWTs are stateless, Footzi's `authenticate` middleware loads the user from MongoDB on every request, so a deleted account loses access immediately instead of when its token expires. Changing or resetting a password records a timestamp, and any token issued before it is rejected, so a stolen session ends with the password change.
+### Q2: How does Footzi handle browser auth sessions, CSRF, and logout revocation?
+> **Answer**: Browser sessions authenticate via **`HttpOnly; SameSite=Lax; Path=/` cookies (`footzi_session`, `Secure` in production)** rather than storing raw JWTs in `localStorage`:
+> 1. **XSS Protection**: JavaScript can never read the raw session JWT from `localStorage` or memory (only a non-secret client sentinel indicates signed-in UI state).
+> 2. **Server-Side Logout Revocation**: Every issued JWT carries a unique `jti` (`crypto.randomUUID()`). Calling `POST /api/auth/logout` clears the cookie and records the `jti` in a TTL-indexed MongoDB `RevokedToken` collection that auto-purges once the token expires. Password changes and resets also invalidate older tokens via `passwordChangedAt`.
+> 3. **CSRF Defense-in-Depth**: `SameSite=Lax` prevents cross-site form/fetch credential leaks, and cookie-authenticated mutations (`POST`/`PUT`/`PATCH`/`DELETE`) additionally enforce an allowed-`Origin` check (`403` on mismatches). Non-browser API clients and tests continue to work via `Authorization: Bearer` fallback.
 
 ### Q3: How is payment tampering prevented?
 > **Answer**: The frontend is treated as completely untrusted:
@@ -210,7 +211,7 @@ sequenceDiagram
 > **Answer**: In real-world ecommerce, footwear brands rarely warehouse every single variant directly; fulfillment is delegated to regional manufacturing workshops. In Footzi:
 > - Verification of payment triggers an automated `SupplierOrder` document mapped to Agra craftsman guild `SUP-AGR-01`.
 > - Wholesale cost is calculated dynamically ($55\%$ of retail price).
-> - An algorithmic BlueDart Air tracking number is generated (`BD-AGR-XXXXXXXXIN`).
+> - An algorithmic Delhivery Express tracking number is generated (`DLV-AGR-XXXXXXXXIN` via `crypto.randomInt`).
 > - Administrators can transition the order through an industrial pipeline: *Accepted $\to$ Lasting $\to$ Shipped $\to$ Delivered*; steps cannot be skipped or reversed, and cancelling before dispatch refunds the customer and restocks the pairs.
 
 ---
@@ -235,7 +236,8 @@ The two shared demo accounts (`patron@footzi.in`, `demo-admin@footzi.in`) are pu
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/settings` | Public | The shop's rules the storefront needs: shipping threshold and fee, return window, unpaid-order hold, announcement bar. Cached for a minute |
-| `GET` | `/api/health` | Public | Liveness: the process is up (Render's health check uses this) |
+| `GET` | `/api/health` | Public | Minimal liveness check returning only `{ status, timestamp }` (Render's health check uses this) |
+| `GET` | `/api/admin/health` | Admin (`settings:read`) | Detailed internal diagnostics: uptime, worker telemetry/errors, and email provider readiness |
 | `GET` | `/api/ready` | Public | Readiness: answers 503 when the database is unreachable. Point your uptime monitor here |
 | `POST` | `/api/client-errors` | Public | Browsers report crashes here; written to the server log. Rate limited, 204 always |
 | `POST` | `/api/payments/webhook` | Razorpay | Signed webhook (raw-body HMAC) that confirms payments when the customer never returns |
@@ -244,7 +246,7 @@ The two shared demo accounts (`patron@footzi.in`, `demo-admin@footzi.in`) are pu
 ### Catalog & Reviews
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/products` | Public | Paginated footwear list with filters (category, size, color, price) |
+| `GET` | `/api/products` | Public | Paginated footwear list with filters (`category`, `brand`, `size`, `color`, `minPrice`, `maxPrice`, `minDiscount`, `minRating`, `inStockOnly`, and `sort` including `discount`) |
 | `GET` | `/api/products/suggest?q=` | Public | Up to six type-ahead suggestions (name, slug, image, price, category) for the search box; active styles only, two letters minimum |
 | `GET` | `/api/products/:slug` | Public | Retrieve single silhouette by slug with size variants |
 | `POST` | `/api/products/:id/reviews` | Authenticated | One review per customer; marked verified only if the customer has a paid order for the shoe |
@@ -262,7 +264,7 @@ The two shared demo accounts (`patron@footzi.in`, `demo-admin@footzi.in`) are pu
 | `POST` | `/api/auth/change-password` | Authenticated | Needs the current password; signs out every other device and returns a fresh token |
 | `POST` | `/api/auth/forgot-password` | Public | Emails a single-use link valid for 60 minutes. Always answers the same, so it never reveals which emails have accounts |
 | `POST` | `/api/auth/reset-password` | Public | Sets a new password from the emailed token, signs the user in, and voids older sessions |
-| `POST` | `/api/auth/logout` | Public | Acknowledges sign-out (tokens are cleared by the client) |
+| `POST` | `/api/auth/logout` | Public | Revokes the token's `jti` in `RevokedToken` and clears the `footzi_session` `HttpOnly` cookie |
 | `GET` | `/api/cart` | Authenticated | Fetch server-persisted shopping bag |
 | `POST` | `/api/cart/items` | Authenticated | Add variant to bag with stock check |
 | `PATCH` | `/api/cart/items/:id`| Authenticated | Update item quantity in bag |
@@ -321,7 +323,7 @@ All endpoints require `authenticate, requireAdmin` plus fine-grained `requirePer
 | `GET` | `/api/admin/analytics?days=&from=&to=` | Admin / Demo | Period-filtered KPIs (with comparison deltas & definitions), queues, location summary, low-stock variants, top variants, and recent audit activity |
 | `GET` / `GET` | `/api/admin/orders`, `/api/admin/orders/:id` | Admin / Demo | Paginated searchable order history (filterable by status and fulfillment hub `locationCode`) and full order detail (items with hub allocations, payment logs, linked returns, status history) |
 | `POST` | `/api/admin/orders/:id/cancel` | Admin Only | Cancel an order before dispatch with reason, restock items atomically, and trigger automatic refund if paid |
-| `POST` | `/api/admin/orders/:id/refund` | Admin Only | Retry the refund of a cancelled paid order whose automatic refund failed (idempotent) |
+| `POST` | `/api/admin/orders/:id/refund` | Admin (`orders:refund`) | Retry the refund of a cancelled paid order whose automatic refund failed (idempotent; split from `orders:manage` so `fulfillment_operator` cannot trigger refunds) |
 | `DELETE` | `/api/admin/orders/:id` | Admin Only | Permanently remove an order and linked payment/workshop/return records (releasing unpaid reserved stock first) |
 | `GET` / `PUT` | `/api/admin/settings` | Admin / Demo (`GET`) | Read or update shop settings (validated bounds, statutory GST entity, COD toggle, appearance theme) |
 | `GET` / `POST` | `/api/admin/email-status`, `/email-test` | Admin / Demo (`GET`) | Inspect email provider/domain readiness (`Brevo`/`Resend`) or send a diagnostic test email |
@@ -397,15 +399,15 @@ Open **[http://localhost:5173](http://localhost:5173)** in your browser.
 
 ### 4. Running Automated Tests
 
-Footzi includes **479 automated unit and integration tests** ensuring test-driven reliability:
+Footzi includes **511 automated unit and integration tests** across **59 suites** ensuring test-driven reliability:
 
 ```bash
-# Client Vitest Suite (223 tests across 27 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, owner operations dashboard, scoped staff RBAC UI & TeamPanel, location inventory matrix, purchase orders & stock transfers, order fulfillment hub badges & filters, customer profile drilldown, admin panels, storefront themes, statutory billing/GST entity config, email domain diagnostics, page titles/canonicals/JSON-LD meta tags, dialog keyboard behaviour, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, newsletter & contact inquiries, Turnstile bot protection, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
+# Client Vitest Suite (236 tests across 31 suites: Cart and server-checked coupons, bag merge on sign-in, password reset and order pages, HttpOnly cookie client storage safety, Phase 2 GST invoice/UT state codes/settings parity, Phase 3 stacked dialog a11y/Noida pincode/clipboard handling, Curated Collection Flipkart-style filter & sort sheet, owner operations dashboard, scoped staff RBAC UI & TeamPanel, location inventory matrix, purchase orders & stock transfers, order fulfillment hub badges & filters, customer profile drilldown, admin panels, storefront themes, statutory billing/GST entity config, email domain diagnostics, page titles/canonicals/JSON-LD meta tags, automated accessibility checks with axe, browser error reporting, wishlist sync, search suggestions, receipts, recently viewed, guest checkout, COD checkout, Google auth, newsletter & contact inquiries, Turnstile bot protection, back-in-stock form, gallery zoom/inspect UI, admin sales and customers, shop settings, product editor, storefront shape, UI components, return service)
 cd client
 npm test
 
-# Server Integration Suite (256 tests across 24 suites: Auth & Google OAuth, Scoped Staff RBAC & Team Management, Patch B Webhooks/COD Returns/Races/Sync Integrity, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
-# Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers & sender domain diagnostics, Newsletter & Contact inquiries, Turnstile verification, Coupons, Product editing, Workshop pipeline, Operations procurement, location-aware inventory, multi-location online order fulfillment routing & split allocation, factory POs, stock transfers, idempotency, audit logs, IST overview KPIs, SEO, Monitoring, ETag/Cache headers, Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings & statutory GST entity, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
+# Server Integration Suite (275 tests across 28 suites: Auth & Google OAuth, HttpOnly cookie auth / CSRF Origin guard / jti logout revocation, Scoped Staff RBAC & Team Management, Phase 1 security/payment/tx/COD hardening, Phase 3 request limits / orders:refund RBAC / idempotency lease / webhook rawBody / CSV whitespace escaping, Phase 4 single-pass CSV export / schema indexes / bounded arrays / honest rating default, Patch B Webhooks/COD Returns/Races/Sync Integrity, Cart, Orders & COD lifecycle, Razorpay HMAC and webhook, Dropship Pipeline,
+# Returns, Reviews, Order expiry, Demo admin, Password reset, Refunds, Email providers & sender domain diagnostics, Newsletter & Contact inquiries, Turnstile verification, Coupons, Product editing, Workshop pipeline, Operations procurement, location-aware inventory, multi-location online order fulfillment routing & split allocation, factory POs, stock transfers, idempotency, audit logs, IST overview KPIs, SEO & official Instagram sameAs, Monitoring, ETag/Cache headers, Wishlist, Search suggestions, Guest checkout, Back-in-stock alerts, Admin reports and exports, Shop settings & statutory GST entity, Product variants, Demo privacy, Cloudinary, Inventory). Needs a seeded MongoDB; point
 # MONGODB_URI at a scratch database, because the tests create and delete orders.
 cd server
 npx vitest run
@@ -472,9 +474,9 @@ MONGODB_URI="<atlas connection string>" npm run seed:demo-admin
 | `EMAIL_FROM` | with Brevo | Sender, e.g. `Footzi <customer@support.footzi.in>`. Required for Brevo; optional for Resend. With neither key set, emails are only written to the server log, so **password reset cannot reach customers** |
 | `SUPPORT_EMAIL` | no | Customer support and reply-to email shown in transactional emails and structured data (defaults to `customer@support.footzi.in`) |
 | `APP_URL` | no | Public site URL used in email links, canonical links, the sitemap, Merchant Center feed, and share previews. Set it to your real domain once you have one (defaults to Render's `RENDER_EXTERNAL_URL`) |
-| `SOCIAL_LINKS` | no | Comma-separated official brand social URLs populated into `Organization.sameAs` structured data on `/` |
+| `SOCIAL_LINKS` | no | Comma-separated official brand social URLs merged into `Organization.sameAs` structured data (Footzi's official Instagram `https://www.instagram.com/footzi.in/` is always included by default) |
 | `GOOGLE_CLIENT_ID` | no | Google OAuth 2.0 Web Client ID enabling one-click Google Sign-Up / Sign-In |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | no | Optional Cloudflare Turnstile CAPTCHA site & secret keys guarding `/api/orders/guest` and `/api/contact`. Unset = disabled (fail-open for local dev) |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | no | Optional Cloudflare Turnstile CAPTCHA site & secret keys guarding `/api/orders/guest`, `/api/orders/lookup`, `/api/contact`, `/api/auth/register`, and `/api/auth/forgot-password`. Unset = disabled (fail-open for local dev) |
 | `CLOUDINARY_*` | no | Real image uploads; unset = uploads are simulated |
 | `CORS_ORIGIN` | no | Only if a separately hosted frontend calls this API |
 | `ORDER_EXPIRY_MINUTES` | no | The starting value for how long an unpaid order holds stock (default 30). Once an admin saves the Settings page, the saved value is used instead |
@@ -487,8 +489,8 @@ MONGODB_URI="<atlas connection string>" npm run seed:demo-admin
 
 ### Production behaviour
 - The server exits at startup if `MONGODB_URI` is missing, `JWT_SECRET` is weak, or the database is unreachable.
-- **Rate limits** (per IP): 600 requests per 15 minutes on `/api`; 20 per 15 minutes on login, register, Google auth, forgot, reset and change password; 40 on coupon checks; 30 on crash reports; 15 guest orders per hour; 10 order-link requests per 15 minutes; 20 stock alerts per hour; 15 newsletter subscriptions per 15 minutes; 10 contact inquiries per hour.
-- **Request size:** 100 kB for every route except the admin image upload (8 MB).
+- **Rate limits** (per IP): 600 requests per 15 minutes on `/api`; 20 per 15 minutes on login, register, Google auth, forgot, reset, change password, and `POST /api/orders`; 40 on coupon checks; 30 on crash reports; 15 guest orders per hour; 10 order-link requests per 15 minutes; 20 stock alerts per hour; 15 newsletter subscriptions per 15 minutes; 10 contact inquiries per hour.
+- **Request size & raw body:** 100 kB for standard routes; 256 kB `rawBody` buffering strictly on `/api/payments/webhook`; 8 MB JSON parser mounted inside `/api/admin/products/upload-image` *after* auth and `catalog:write` checks.
 - **Errors and logs:** every response carries an `X-Request-Id`, the access log prints it, and failures are logged as one JSON line each (`"level":"error"`, the request id, route, message and stack). In production a 500 never shows its internals to the caller; it returns a generic message plus the request id, so a customer can quote the id and you can find the exact lines. Unhandled rejections are logged, and an uncaught exception logs and exits so Render restarts a clean process. Browser crashes arrive in the same log as `"event":"client_error"`.
 - Free Render services sleep after 15 minutes idle; the first request afterwards takes up to a minute.
 
@@ -503,10 +505,9 @@ The items below reflect only the remaining architectural and external-service co
 - **Single default warehouse, internal PO records & standalone DB fallback:** Operations initialize with default warehouse `LOC-AGR-WH` (`Agra Central Atelier & Warehouse`); outlets or secondary hubs are added explicitly via `/admin` (optionally tagged `isDemo`). Online storefront orders route across active `fulfillsOnlineOrders` hubs (recording per-item `allocations` and order-level `fulfillmentLocationCode`, falling back to `LOC-AGR-WH` only for legacy pre-routing orders). Factory PO submissions record an internal commitment (`submissionMode: 'internal_record'`) without dispatching external supplier emails or payments. Multi-document MongoDB ACID transactions execute on replica sets / Atlas clusters (`utils/transaction.ts`) and fall back to conditional atomic updates plus `IdempotencyKey` deduplication on standalone dev databases. Monetary fields across catalog, orders, coupons, settings, and bulk POs are persisted as integer INR rupees and converted `* 100` to paise at Razorpay payment/refund boundaries.
 - **Simulated supplier dispatch, COD settlement & e-invoicing:** Workshop dropship execution uses internal supplier records (`SUP-AGR-01`) and algorithmic tracking numbers without live Delhivery booking APIs or automated COD remittance webhooks. Admin Settings lets you configure real statutory legal/GST entity fields for printable Tax Invoices (`OrderReceiptPage`), though automated GSTN/IRP e-invoice filing is not wired. *(Razorpay live/test orders, HMAC verification, webhooks, and refunds are verified when real Razorpay keys are set; placeholder keys still trigger local demo mode.)*
 - **MongoDB Atlas M0 has no automated backups:** Before real customer traffic arrives, upgrade the cluster tier or schedule periodic `mongodump` backups.
-- **Email delivery requires a configured & verified domain:** Without `BREVO_API_KEY` or `RESEND_API_KEY`, outbound emails cannot reach user inboxes (sensitive tokens and guest links are redacted from production stdout logs and only printed in local non-production dev); Resend using the default `onboarding@resend.dev` sandbox or unverified domains delivers only to the Resend account owner. Startup warnings, `/api/health`, and Admin Settings (**Transactional Email & Domain Readiness** + **Send Test Email**) highlight unconfigured keys or sandbox senders so verified DNS/sender setup can be confirmed live.
-- **Browser `localStorage` JWT sessions:** Auth tokens are stored in `localStorage` to support decoupled frontend deployments; an XSS vulnerability would expose them (mitigated via Helmet CSP with `crossOriginOpenerPolicy: same-origin-allow-popups` for Razorpay popups, React escaping, and token expiry).
-- **Optional environment-gated protections & pre-seeded reviews:** Cloudflare Turnstile bot verification (`TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` on `/api/orders/guest` and `/api/contact`) and `Organization.sameAs` (`SOCIAL_LINKS`) stay inactive until those environment variables are set in production. Automatic startup review seeding is disabled when `NODE_ENV=production` unless `SEED_MISSING_REVIEWS=true` is set, though any pre-existing seeded reviews already in MongoDB remain visible until removed.
-- **Docker Nginx SPA vs Express SSR `<head>` injection:** `client/nginx.conf` proxies `/api/`, `/images/`, `/robots.txt`, `/sitemap.xml`, and `/google-merchant-feed.xml` to Express, while per-route SSR HTML `<head>` / `#root` injection requires Express serving `client/dist` directly (`npm start`, the Render setup) rather than static Docker Nginx SPA fallback.
+- **Email delivery requires a configured & verified domain:** Brevo is live and verified on `Footzi <customer@support.footzi.in>` for `footzi.in`. On fresh/local setups without `BREVO_API_KEY` or `RESEND_API_KEY`, outbound emails cannot reach user inboxes (sensitive tokens and guest links are redacted from production logs and only printed in local non-production dev); unverified Resend domains deliver only to the Resend account owner. Startup warnings, authenticated `GET /api/admin/health`, and Admin Settings (**Transactional Email & Domain Readiness** + **Send Test Email**) surface readiness diagnostics.
+- **Optional environment-gated Turnstile & pre-seeded reviews:** Cloudflare Turnstile bot verification (`TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` on `/api/orders/guest`, `/api/orders/lookup`, `/api/contact`, `/api/auth/register`, and `/api/auth/forgot-password`) stays inactive until those environment variables are set in production. Automatic startup review seeding is disabled when `NODE_ENV=production` unless `SEED_MISSING_REVIEWS=true` is set, though any pre-existing seeded reviews already in MongoDB remain visible until removed.
+- **Docker Nginx SPA vs Express SSR `<head>` injection:** `client/nginx.conf` enforces security headers across static assets, revalidates unhashed `/theme-init.js`, and proxies `/api/`, `/images/`, `/robots.txt`, `/sitemap.xml`, and `/google-merchant-feed.xml` to Express, while per-route SSR HTML `<head>` / `#root` injection requires Express serving `client/dist` directly (`npm start`, the Render setup) rather than static Docker Nginx SPA fallback. `docker-compose.yml` keeps MongoDB internal to the bridge network (no public host port `27017`).
 - **Pinned major UI framework versions:** React `18` (~22 kB gzip smaller than React 19 for this bundle) and Tailwind `3` are kept intentionally while Dependabot tracks minor and patch updates.
 
 ---
