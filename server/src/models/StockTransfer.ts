@@ -131,6 +131,7 @@ const StockTransferSchema = new Schema<IStockTransfer>(
 
 StockTransferSchema.index({ status: 1, createdAt: -1 });
 StockTransferSchema.index({ fromLocation: 1, toLocation: 1, createdAt: -1 });
+StockTransferSchema.index({ 'lines.sku': 1 });
 
 export const StockTransfer: Model<IStockTransfer> = mongoose.model<IStockTransfer>(
   'StockTransfer',

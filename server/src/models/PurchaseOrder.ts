@@ -133,6 +133,7 @@ const PurchaseOrderSchema = new Schema<IPurchaseOrder>(
 PurchaseOrderSchema.index({ status: 1, createdAt: -1 });
 PurchaseOrderSchema.index({ supplier: 1, createdAt: -1 });
 PurchaseOrderSchema.index({ destinationLocation: 1, status: 1 });
+PurchaseOrderSchema.index({ 'lines.sku': 1 });
 
 export const PurchaseOrder: Model<IPurchaseOrder> = mongoose.model<IPurchaseOrder>(
   'PurchaseOrder',

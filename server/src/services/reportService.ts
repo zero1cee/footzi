@@ -414,15 +414,40 @@ export class ReportService {
     return { customers: result?.rows ?? [], total, page, totalPages: Math.ceil(total / limit) || 1, accounts };
   }
 
-  /** Every customer, for the spreadsheet: the screen pages through them, the file walks all the pages. */
+  /** Every customer, for the spreadsheet: single aggregation pass capped at `max` rows (avoids N+1 re-aggregation). */
   async allCustomers(max = 20_000) {
-    const all: any[] = [];
-    for (let page = 1; ; page++) {
-      const result = await this.customers({ sort: 'spent', limit: 100, page });
-      all.push(...result.customers);
-      if (page >= result.totalPages || all.length >= max) break;
-    }
-    return all.slice(0, max);
+    const cap = Math.max(1, Math.min(50_000, Math.floor(max)));
+    return Order.aggregate([
+      { $match: { paymentStatus: { $in: ['paid', 'refunded'] } } },
+      { $sort: { createdAt: 1 } },
+      {
+        $group: {
+          _id: { $toLower: '$customerEmail' },
+          customerName: { $last: '$customerName' },
+          customerPhone: { $last: '$customerPhone' },
+          orders: { $sum: 1 },
+          spent: { $sum: { $subtract: ['$total', '$refundedAmount'] } },
+          firstOrderAt: { $min: '$createdAt' },
+          lastOrderAt: { $max: '$createdAt' },
+          hasAccount: { $max: { $cond: [{ $eq: ['$isGuest', true] }, 0, 1] } },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          email: '$_id',
+          customerName: 1,
+          customerPhone: 1,
+          orders: 1,
+          spent: { $round: ['$spent', 0] },
+          firstOrderAt: 1,
+          lastOrderAt: 1,
+          hasAccount: { $eq: ['$hasAccount', 1] },
+        },
+      },
+      { $sort: { spent: -1, email: 1 } },
+      { $limit: cap },
+    ]);
   }
 
   /** Orders as spreadsheet rows, newest first. Capped so one request cannot pull the whole database. */

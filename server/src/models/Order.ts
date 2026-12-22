@@ -205,6 +205,8 @@ OrderSchema.index({ customerEmail: 1, createdAt: -1 });
 OrderSchema.index({ 'shippingAddress.pincode': 1 });
 OrderSchema.index({ trackingNumber: 1 }, { sparse: true });
 OrderSchema.index({ fulfillmentLocationCode: 1, createdAt: -1 }, { sparse: true });
+OrderSchema.index({ couponCode: 1 }, { sparse: true });
+OrderSchema.index({ 'paymentDetails.gatewayOrderId': 1 }, { sparse: true });
 
 // State transition validation (prevent invalid lifecycle jumps)
 OrderSchema.methods.canTransitionTo = function (newStatus: OrderStatus): boolean {

@@ -405,8 +405,11 @@ export class PaymentService {
         return { status: 'processed', event, eventId };
       }
 
-      // Append webhook audit payload atomically so late refunds never get overwritten by stale in-memory saves
-      await Payment.updateOne({ _id: payment._id }, { $push: { webhookEvents: body } });
+      // Append webhook audit payload atomically, bounded to the latest 50 events so docs never hit 16 MB
+      await Payment.updateOne(
+        { _id: payment._id },
+        { $push: { webhookEvents: { $each: [body], $slice: -50 } } }
+      );
 
       if (event === 'payment.captured') {
         const order = await Order.findById(payment.order);

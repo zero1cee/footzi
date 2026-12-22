@@ -147,5 +147,7 @@ ReturnRequestSchema.index({ user: 1, createdAt: -1 });
 ReturnRequestSchema.index({ order: 1 });
 ReturnRequestSchema.index({ status: 1 });
 ReturnRequestSchema.index({ status: 1, createdAt: -1 });
+ReturnRequestSchema.index({ 'items.sku': 1 });
+ReturnRequestSchema.index({ 'items.replacementSku': 1 }, { sparse: true });
 
 export const ReturnRequest = mongoose.model<IReturnRequest>('ReturnRequest', ReturnRequestSchema);

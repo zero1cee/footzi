@@ -56,7 +56,8 @@ const startServer = async () => {
         }
       });
   void sweepExpiredOrders();
-  setInterval(sweepExpiredOrders, 5 * 60 * 1000).unref();
+  const orderSweepTimer = setInterval(sweepExpiredOrders, 5 * 60 * 1000);
+  orderSweepTimer.unref();
 
   // Tell people waiting on a sold-out size when it comes back (with overlap lock)
   const sweepStockAlerts = () =>
@@ -69,11 +70,14 @@ const startServer = async () => {
           logEvent('info', 'stock_alerts_sent', { count: res.processed });
         }
       });
-  setInterval(sweepStockAlerts, 5 * 60 * 1000).unref();
+  const alertSweepTimer = setInterval(sweepStockAlerts, 5 * 60 * 1000);
+  alertSweepTimer.unref();
 
   // Finish in-flight requests and close the database before the host stops the process
   const shutdown = (signal: string) => {
     console.log(`[Footzi Server] ${signal} received, shutting down gracefully`);
+    clearInterval(orderSweepTimer);
+    clearInterval(alertSweepTimer);
     server.close(async () => {
       await mongoose.connection.close().catch(() => {});
       process.exit(0);

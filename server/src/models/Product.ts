@@ -104,7 +104,7 @@ const ProductSchema = new Schema<IProduct>(
     price: { type: Number, required: true, min: 0 },
     originalPrice: { type: Number, required: true, min: 0 },
     discountPercent: { type: Number, default: 0 },
-    rating: { type: Number, default: 4.8, min: 0, max: 5 },
+    rating: { type: Number, default: 0, min: 0, max: 5 },
     reviewCount: { type: Number, default: 0 },
     badge: {
       type: String,

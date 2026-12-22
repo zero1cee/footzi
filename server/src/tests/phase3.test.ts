@@ -327,7 +327,7 @@ describe('Phase 3 - catalog, coupons and workshop pipeline', () => {
       expect(res.status).toBe(200);
       const fresh = await Product.findById(product.id).lean();
       expect(fresh!.description).toBe('A refined description of the boot');
-      expect(fresh!.rating).toBe(4.8);
+      expect(fresh!.rating).toBe(0);
       expect(fresh!.reviewCount).toBe(0);
       expect(fresh!.slug).toBe(`phase-three-test-boot-${stamp}`);
       expect(fresh!.reviews).toHaveLength(0);

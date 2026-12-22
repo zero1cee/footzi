@@ -175,9 +175,14 @@ export class SupplierFulfillmentService {
           $set: orderSet,
           $push: {
             statusHistory: {
-              status: customerStatus,
-              timestamp: new Date(),
-              note: `[Supplier Update] ${defaultNote}`,
+              $each: [
+                {
+                  status: customerStatus,
+                  timestamp: new Date(),
+                  note: `[Supplier Update] ${defaultNote}`,
+                },
+              ],
+              $slice: -100,
             },
           },
         },

@@ -131,6 +131,11 @@ export class AuthService {
       });
     }
 
+    // Bound embedded address array so a single user document can never grow unbounded
+    if (user.addresses.length >= 20) {
+      throw new Error('You can save up to 20 delivery addresses. Please remove an old address first.');
+    }
+
     // The first address a customer saves becomes their default
     if (user.addresses.length === 0) address.isDefault = true;
 
