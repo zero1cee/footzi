@@ -40,20 +40,24 @@ const CATEGORIES = [
   },
 ] as const;
 
+const hasInStock = (p: Product): boolean => Boolean(p.variants?.some((v) => v.stock > 0));
+
 export const FeaturedCollections: React.FC = () => {
   const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
   const isV62 = storefrontTheme !== 'classic';
   const { data, isLoading } = useProducts({ limit: 100 });
 
   const categoryStats = useMemo(() => {
-    const map = new Map<string, { count: number; coverImage?: string }>();
+    const map = new Map<string, { count: number; inStockCount: number; coverImage?: string }>();
     const list: Product[] = data?.products ?? [];
     for (const p of list) {
+      const inStock = hasInStock(p) ? 1 : 0;
       const existing = map.get(p.category);
       if (existing) {
         existing.count += 1;
+        existing.inStockCount += inStock;
       } else {
-        map.set(p.category, { count: 1, coverImage: p.images?.[0] });
+        map.set(p.category, { count: 1, inStockCount: inStock, coverImage: p.images?.[0] });
       }
     }
     return map;
@@ -83,8 +87,13 @@ export const FeaturedCollections: React.FC = () => {
           {CATEGORIES.map((cat, idx) => {
             const stats = categoryStats.get(cat.category);
             const activeCount = stats?.count ?? 0;
+            const inStockCount = stats?.inStockCount ?? 0;
             const isLoaded = Boolean(data) || !isLoading;
             const isUnavailable = isLoaded && activeCount === 0;
+            const isOutOfStock = isLoaded && inStockCount === 0;
+            const hideOnMobileTablet =
+              isOutOfStock ||
+              ((cat.category === 'Oxfords' || cat.category === 'Boots') && isLoading && !data);
             const cardImage = stats?.coverImage || cat.image;
 
             const badgeLabel =
@@ -100,7 +109,9 @@ export const FeaturedCollections: React.FC = () => {
                 <Link
                   key={cat.name}
                   to={`/shop?category=${cat.category}`}
-                  className={`group rounded-[24px] p-5 ${pastel.bg} border border-black/5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-4`}
+                  className={`group rounded-[24px] p-5 ${pastel.bg} border border-black/5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:-translate-y-1 transition-all duration-300 ${
+                    hideOnMobileTablet ? 'hidden lg:flex' : 'flex'
+                  } flex-col justify-between gap-4`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className={`text-[10px] uppercase tracking-wider font-semibold px-2.5 py-1 rounded-full ${pastel.badgeBg}`}>
@@ -137,7 +148,9 @@ export const FeaturedCollections: React.FC = () => {
               <Link
                 key={cat.name}
                 to={`/shop?category=${cat.category}`}
-                className="group relative flex flex-col h-96 rounded-xs overflow-hidden border border-ivory-300 bg-charcoal-900 shadow-sm"
+                className={`group relative ${
+                  hideOnMobileTablet ? 'hidden lg:flex' : 'flex'
+                } flex-col h-96 rounded-xs overflow-hidden border border-ivory-300 bg-charcoal-900 shadow-sm`}
               >
                 {/* Background Image */}
                 <img

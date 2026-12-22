@@ -188,9 +188,9 @@ export const HeroSection: React.FC = () => {
     return (
       <section className="bg-[#ECEEEB] pt-2 sm:pt-4 pb-8 md:pb-14">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
             {/* Left Bento Editorial Card */}
-            <div className="md:col-span-7 bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-8 lg:p-10 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-5 sm:gap-7">
+            <div className="lg:col-span-7 bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-8 lg:p-10 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-5 sm:gap-7">
               <div className="space-y-3 sm:space-y-4">
                 <span className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-[11px] sm:text-xs font-semibold">
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -237,8 +237,8 @@ export const HeroSection: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Bento Showcase Card with subtle v62 tilt (shown compact first on mobile, side-by-side on md+) */}
-            <div className="order-first md:order-none md:col-span-5">
+            {/* Right Bento Showcase Card with subtle v62 tilt (desktop only) */}
+            <div className="hidden lg:block lg:col-span-5">
               <V62HeroShowcaseCard variant="bento" shoes={spotlightShoes} />
             </div>
           </div>
@@ -253,8 +253,8 @@ export const HeroSection: React.FC = () => {
       <section className="bg-[#ECEEEB] pt-2 sm:pt-4 pb-8 md:pb-14">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-4 sm:space-y-5">
           {/* Obsidian Hero Card */}
-          <div className="bg-[#141714] text-white rounded-[26px] sm:rounded-[30px] p-5 sm:p-8 lg:p-12 shadow-[0_12px_40px_rgba(0,0,0,0.12)] grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-8 items-center">
-            <div className="md:col-span-6 space-y-4 sm:space-y-6 text-center md:text-left">
+          <div className="bg-[#141714] text-white rounded-[26px] sm:rounded-[30px] p-5 sm:p-8 lg:p-12 shadow-[0_12px_40px_rgba(0,0,0,0.12)] grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center">
+            <div className="lg:col-span-6 space-y-4 sm:space-y-6 text-center lg:text-left">
               <span className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-[#24392C] text-[#98C19F] text-[11px] sm:text-xs font-semibold">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 Agra Craft • Limited Atelier Release
@@ -264,12 +264,12 @@ export const HeroSection: React.FC = () => {
                 <h1 className="text-2xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-[1.1]">
                   The Architectural Shoe. Crafted in Shadow &amp; Patina.
                 </h1>
-                <p className="text-xs sm:text-sm lg:text-base text-[#A9AEA8] max-w-xl mx-auto md:mx-0 leading-relaxed">
+                <p className="text-xs sm:text-sm lg:text-base text-[#A9AEA8] max-w-xl mx-auto lg:mx-0 leading-relaxed">
                   Full-grain leathers, Blake-stitched durability, and memory footbeds engineered in Agra for modern India.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 sm:gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 sm:gap-3 pt-1">
                 <Link
                   to="/shop"
                   className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-[#98C19F] text-[#0E1A12] text-xs sm:text-sm font-semibold hover:bg-[#B2D5B8] transition-colors"
@@ -285,7 +285,7 @@ export const HeroSection: React.FC = () => {
               </div>
             </div>
 
-            <div className="order-first md:order-none md:col-span-6">
+            <div className="hidden lg:block lg:col-span-6">
               <V62HeroShowcaseCard variant="dark_drop" shoes={spotlightShoes} />
             </div>
           </div>
@@ -374,8 +374,8 @@ export const HeroSection: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Editorial Showcase Images */}
-          <div className="lg:col-span-6 relative">
+          {/* Right Editorial Showcase Images (desktop only) */}
+          <div className="hidden lg:block lg:col-span-6 relative">
             <div className="relative mx-auto max-w-md lg:max-w-none">
               {/* Primary Main Image with architectural framing */}
               <div className="aspect-square lg:aspect-[5/4] max-h-[min(66vh,520px)] w-full rounded-sm overflow-hidden bg-white shadow-elevated border border-ivory-200 relative group flex items-center justify-center p-6 pb-24">
