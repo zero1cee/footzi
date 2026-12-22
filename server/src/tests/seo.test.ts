@@ -233,23 +233,23 @@ describe('SEO', () => {
       const prevSocial = process.env.SOCIAL_LINKS;
       try {
         delete process.env.SOCIAL_LINKS;
-        expect(configuredSocialLinks()).toEqual([]);
+        expect(configuredSocialLinks()).toEqual(['https://www.instagram.com/footzi.in/']);
         const withoutSocial = (await seoForPath('/', BASE)).seo.jsonLd as any;
         const orgWithout = withoutSocial['@graph'].find((n: any) => n['@type'] === 'Organization');
-        expect(orgWithout.sameAs).toBeUndefined();
+        expect(orgWithout.sameAs).toEqual(['https://www.instagram.com/footzi.in/']);
 
-        process.env.SOCIAL_LINKS = 'https://www.instagram.com/footzi.in, not-a-url, https://www.linkedin.com/company/footzi';
+        process.env.SOCIAL_LINKS = 'https://www.instagram.com/footzi.in/, not-a-url, https://www.linkedin.com/company/footzi';
         const withSocial = (await seoForPath('/', BASE)).seo.jsonLd as any;
         const orgWith = withSocial['@graph'].find((n: any) => n['@type'] === 'Organization');
         expect(orgWith.sameAs).toEqual([
-          'https://www.instagram.com/footzi.in',
+          'https://www.instagram.com/footzi.in/',
           'https://www.linkedin.com/company/footzi',
         ]);
 
         const settingsRes = await request(app).get('/api/settings');
         expect(settingsRes.status).toBe(200);
         expect(settingsRes.body.socialLinks).toEqual([
-          'https://www.instagram.com/footzi.in',
+          'https://www.instagram.com/footzi.in/',
           'https://www.linkedin.com/company/footzi',
         ]);
 

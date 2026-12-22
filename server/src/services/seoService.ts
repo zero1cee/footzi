@@ -90,11 +90,13 @@ const CATEGORY_SEO: Record<string, { title: string; heading: string; description
   },
 };
 
-/** Parses SOCIAL_LINKS into deduplicated http(s) URLs for Schema.org Organization.sameAs. */
+export const OFFICIAL_INSTAGRAM_URL = 'https://www.instagram.com/footzi.in/';
+
+/** Parses SOCIAL_LINKS into deduplicated http(s) URLs (always including the official Instagram handle) for Schema.org Organization.sameAs. */
 export const configuredSocialLinks = (raw = process.env.SOCIAL_LINKS): string[] => {
-  if (!raw) return [];
-  const seen = new Set<string>();
-  const out: string[] = [];
+  const seen = new Set<string>([OFFICIAL_INSTAGRAM_URL]);
+  const out: string[] = [OFFICIAL_INSTAGRAM_URL];
+  if (!raw) return out;
   for (const part of raw.split(/[,\s]+/)) {
     const trimmed = part.trim();
     if (!trimmed) continue;

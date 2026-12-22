@@ -6,7 +6,7 @@ import { AgraHeritageBanner } from '@/components/home/AgraHeritageBanner';
 import { CraftsmanshipStory } from '@/components/home/CraftsmanshipStory';
 import { TrustFeatures } from '@/components/home/TrustFeatures';
 import { useDocumentMeta, DEFAULT_TITLE, DEFAULT_DESCRIPTION } from '@/hooks/useDocumentMeta';
-import { SUPPORT_EMAIL } from '@/lib/utils';
+import { SUPPORT_EMAIL, INSTAGRAM_URL } from '@/lib/utils';
 import { useSettingsStore } from '@/store/useSettingsStore';
 
 const parseEnvSocialLinks = (raw: unknown): string[] => {
@@ -20,9 +20,10 @@ const parseEnvSocialLinks = (raw: unknown): string[] => {
 export const HomePage: React.FC = () => {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://footzi.in';
   const storeSocialLinks = useSettingsStore((s) => s.settings.socialLinks);
-  const sameAs = storeSocialLinks?.length
-    ? storeSocialLinks
-    : parseEnvSocialLinks((import.meta as any).env?.VITE_SOCIAL_LINKS);
+  const envSocialLinks = parseEnvSocialLinks((import.meta as any).env?.VITE_SOCIAL_LINKS);
+  const sameAs = Array.from(
+    new Set([INSTAGRAM_URL, ...(storeSocialLinks ?? []), ...envSocialLinks])
+  );
 
   useDocumentMeta({
     title: DEFAULT_TITLE,

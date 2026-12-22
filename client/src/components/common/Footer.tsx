@@ -4,7 +4,7 @@ import { ArrowRight, CheckCircle2, Shield, Truck, RefreshCw, Award } from 'lucid
 import { DEFAULT_SETTINGS, useSettingsStore } from '@/store/useSettingsStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToastStore';
-import { SUPPORT_EMAIL } from '@/lib/utils';
+import { SUPPORT_EMAIL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from '@/lib/utils';
 import { inquiryService } from '@/services/inquiryService';
 import { BrandMark } from '@/components/common/BrandMark';
 import { isAdminRole } from '@/utils/rbac';
@@ -122,9 +122,29 @@ export const Footer: React.FC = () => {
             <p className="text-xs text-charcoal-400 leading-relaxed max-w-sm">
               Footzi bridges the timeless stone symmetry and 500-year leathercraft tradition of Agra with contemporary Indian minimalist footwear design. Every silhouette is calibrated for comfort and distinction.
             </p>
-            <div className="pt-2 text-xs text-charcoal-400 space-y-1">
+            <div className="pt-2 text-xs text-charcoal-400 space-y-1.5">
               <p><strong className="text-ivory-200">Atelier:</strong> Taj Nagari Phase II, Agra, Uttar Pradesh 282001</p>
               <p><strong className="text-ivory-200">Customer Care:</strong> <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-ivory-100 transition-colors underline decoration-charcoal-700">{SUPPORT_EMAIL}</a> | <span className="whitespace-nowrap">+91 562 284 9000</span></p>
+              <div className="pt-1.5">
+                <a
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Follow Footzi on Instagram"
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    isV62
+                      ? 'border-[#2C332C] bg-[#1B1F1B] text-[#E4E7E3] hover:border-[#98C19F] hover:text-[#98C19F]'
+                      : 'border-charcoal-700 bg-charcoal-900 text-ivory-200 hover:border-sand-400 hover:text-sand-300'
+                  }`}
+                >
+                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                  </svg>
+                  <span>{INSTAGRAM_HANDLE}</span>
+                </a>
+              </div>
             </div>
           </div>
 

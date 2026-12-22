@@ -3,6 +3,8 @@ import { twMerge } from 'tailwind-merge';
 
 export const SUPPORT_EMAIL = 'customer@support.footzi.in';
 export const GRIEVANCE_EMAIL = 'admin@support.footzi.in';
+export const INSTAGRAM_HANDLE = '@footzi.in';
+export const INSTAGRAM_URL = 'https://www.instagram.com/footzi.in/';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
