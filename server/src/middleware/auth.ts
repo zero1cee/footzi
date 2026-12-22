@@ -1,7 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { User, IUser } from '../models/User.js';
-import { getJwtSecret } from '../config/env.js';
+import { RevokedToken } from '../models/RevokedToken.js';
+import { getCorsOrigins, getJwtSecret } from '../config/env.js';
+import { readSessionCookie } from '../utils/sessionCookie.js';
 import { isSharedDemoAccount } from '../config/demo.js';
 import { hasPermission, isAdminRole, Permission } from '../config/rbac.js';
 
@@ -17,27 +19,68 @@ interface JwtPayload {
   email: string;
   role: string;
   iat?: number;
+  exp?: number;
+  jti?: string;
 }
+
+const extractToken = (req: Request): { token?: string; fromCookie: boolean } => {
+  const cookieToken = readSessionCookie(req);
+  if (cookieToken) return { token: cookieToken, fromCookie: true };
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return { token: bearer, fromCookie: false };
+  }
+  return { token: undefined, fromCookie: false };
+};
+
+const isAllowedOrigin = (req: Request): boolean => {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  const normalized = origin.replace(/\/$/, '').toLowerCase();
+  const allowed = new Set(getCorsOrigins().map((o) => o.replace(/\/$/, '').toLowerCase()));
+  const host = req.get('host');
+  if (host) {
+    allowed.add(`${req.protocol}://${host}`.toLowerCase());
+    allowed.add(`https://${host}`.toLowerCase());
+  }
+  return allowed.has(normalized);
+};
 
 export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    let token: string | undefined;
-
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      token = authHeader.split(' ')[1];
-    }
+    const { token, fromCookie } = extractToken(req);
 
     if (!token) {
       res.status(401).json({
         error: 'Authentication required',
-        message: 'No Bearer authentication token provided. Please log in.',
+        message: 'No authentication session provided. Please log in.',
+      });
+      return;
+    }
+
+    // Defense-in-depth CSRF check for cookie-authenticated mutations
+    if (fromCookie && !SAFE_METHODS.has(req.method) && !isAllowedOrigin(req)) {
+      res.status(403).json({
+        error: 'Cross-site request blocked',
+        message: 'Request origin is not permitted for cookie-authenticated changes.',
       });
       return;
     }
 
     const secret = getJwtSecret();
     const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] }) as JwtPayload;
+
+    if (decoded.jti) {
+      const revoked = await RevokedToken.exists({ jti: decoded.jti });
+      if (revoked) {
+        res.status(401).json({
+          error: 'Session expired',
+          message: 'You have signed out of this session. Please log in again.',
+        });
+        return;
+      }
+    }
 
     const user = await User.findById(decoded.id);
 
@@ -68,12 +111,20 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
   }
 };
 
-/** Signs the user in when a valid token is sent, and carries on as a guest otherwise. */
+/** Signs the user in when a valid cookie or token is sent, and carries on as a guest otherwise. */
 export const optionalAuthenticate = async (req: AuthRequest, _res: Response, next: NextFunction): Promise<void> => {
-  const header = req.headers.authorization;
-  if (header && header.startsWith('Bearer ')) {
+  const { token, fromCookie } = extractToken(req);
+  if (token) {
+    if (fromCookie && !SAFE_METHODS.has(req.method) && !isAllowedOrigin(req)) {
+      next();
+      return;
+    }
     try {
-      const decoded = jwt.verify(header.split(' ')[1], getJwtSecret(), { algorithms: ['HS256'] }) as JwtPayload;
+      const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as JwtPayload;
+      if (decoded.jti && (await RevokedToken.exists({ jti: decoded.jti }))) {
+        next();
+        return;
+      }
       const user = await User.findById(decoded.id);
       const stale = user?.passwordChangedAt && decoded.iat && decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000);
       if (user && !stale) req.user = user;

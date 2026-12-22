@@ -1,5 +1,6 @@
 import { Product, ProductReview, ShoeSize } from '@/types';
 import { parseApiJson } from '@/lib/utils';
+import { bearerHeaders } from '@/lib/auth';
 
 export interface ProductQueryParams {
   category?: string;
@@ -209,7 +210,7 @@ export const productService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify(review),
     });

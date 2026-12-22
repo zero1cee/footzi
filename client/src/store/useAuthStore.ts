@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { authService, AuthUser, SavedAddress } from '@/services/authService';
+import { COOKIE_SESSION_TOKEN } from '@/lib/auth';
 import { isBackendUnreachable } from '@/lib/utils';
 
 interface AuthState {
@@ -40,7 +41,7 @@ export const useAuthStore = create<AuthState>()(
           const res = await authService.login(email, password);
           set({
             user: res.user,
-            token: res.token,
+            token: COOKIE_SESSION_TOKEN,
             isAuthenticated: true,
             isLoading: false,
           });
@@ -97,7 +98,7 @@ export const useAuthStore = create<AuthState>()(
           const res = await authService.googleAuth(credential);
           set({
             user: res.user,
-            token: res.token,
+            token: COOKIE_SESSION_TOKEN,
             isAuthenticated: true,
             isLoading: false,
           });
@@ -120,7 +121,7 @@ export const useAuthStore = create<AuthState>()(
           });
           set({
             user: res.user,
-            token: res.token,
+            token: COOKIE_SESSION_TOKEN,
             isAuthenticated: true,
             isLoading: false,
           });
@@ -195,8 +196,8 @@ export const useAuthStore = create<AuthState>()(
         if (!token) return 'Please sign in again.';
         try {
           const res = await authService.changePassword(currentPassword, newPassword, token);
-          // The server voids older tokens, so keep this device signed in with the fresh one
-          set({ user: res.user, token: res.token, isAuthenticated: true });
+          // The server voids older tokens and sets a fresh HttpOnly cookie
+          set({ user: res.user, token: COOKIE_SESSION_TOKEN, isAuthenticated: true });
           return null;
         } catch (err: any) {
           return err.message || 'Failed to change your password';
@@ -206,7 +207,7 @@ export const useAuthStore = create<AuthState>()(
       resetPassword: async (resetToken, newPassword) => {
         try {
           const res = await authService.resetPassword(resetToken, newPassword);
-          set({ user: res.user, token: res.token, isAuthenticated: true, error: null });
+          set({ user: res.user, token: COOKIE_SESSION_TOKEN, isAuthenticated: true, error: null });
           return null;
         } catch (err: any) {
           return err.message || 'Could not reset your password';
@@ -214,7 +215,8 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
-        authService.logout();
+        const currentToken = get().token;
+        void authService.logout(currentToken);
         set({
           user: null,
           token: null,
@@ -224,20 +226,20 @@ export const useAuthStore = create<AuthState>()(
       },
 
       checkAuth: async () => {
-        const token = get().token;
-        if (!token) return;
+        const { token, isAuthenticated } = get();
+        if (!token && !isAuthenticated) return;
 
         // Auto-heal legacy mock tokens from local storage so live backend routes work cleanly
-        if (token.startsWith('demo-jwt-token')) {
+        if (token?.startsWith('demo-jwt-token')) {
           set({ user: null, token: null, isAuthenticated: false });
           return;
         }
 
         try {
-          const user = await authService.getMe(token);
-          set({ user, isAuthenticated: true });
+          const user = await authService.getMe(token || COOKIE_SESSION_TOKEN);
+          set({ user, token: token && token !== COOKIE_SESSION_TOKEN ? token : COOKIE_SESSION_TOKEN, isAuthenticated: true });
         } catch {
-          // Token expired or invalid signature
+          // Cookie/token expired, revoked, or invalid
           set({ user: null, token: null, isAuthenticated: false });
         }
       },
@@ -246,11 +248,30 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'footzi-auth-storage',
+      // Never persist raw JWTs in localStorage: real sessions live solely in the HttpOnly cookie
       partialize: (state) => ({
         user: state.user,
-        token: state.token,
         isAuthenticated: state.isAuthenticated,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        if (state.isAuthenticated && !state.token) {
+          state.token = COOKIE_SESSION_TOKEN;
+        }
+        // Scrub any legacy raw token stored before the HttpOnly cookie migration
+        try {
+          const raw = localStorage.getItem('footzi-auth-storage');
+          if (raw && raw.includes('"token"')) {
+            const parsed = JSON.parse(raw);
+            if (parsed?.state && 'token' in parsed.state) {
+              delete parsed.state.token;
+              localStorage.setItem('footzi-auth-storage', JSON.stringify(parsed));
+            }
+          }
+        } catch {
+          // Ignore storage errors
+        }
+      },
     }
   )
 );

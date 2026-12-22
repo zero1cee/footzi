@@ -1,4 +1,5 @@
 import { parseApiJson } from '@/lib/utils';
+import { bearerHeaders } from '@/lib/auth';
 
 export interface CreateOrderPayload {
   customerName: string;
@@ -29,9 +30,9 @@ export type OrderAuth = string | { bearer?: string | null; orderToken?: string |
 
 const authHeaders = (auth: OrderAuth): Record<string, string> => {
   if (!auth) return {};
-  if (typeof auth === 'string') return { Authorization: `Bearer ${auth}` };
+  if (typeof auth === 'string') return bearerHeaders(auth);
   return {
-    ...(auth.bearer ? { Authorization: `Bearer ${auth.bearer}` } : {}),
+    ...bearerHeaders(auth.bearer),
     ...(auth.orderToken ? { 'X-Order-Token': auth.orderToken } : {}),
   };
 };
@@ -87,7 +88,7 @@ export const orderService = {
 
   async getMyOrders(token: string) {
     const res = await fetch('/api/orders/my-orders', {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to fetch orders');
   },

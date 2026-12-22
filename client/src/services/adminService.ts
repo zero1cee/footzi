@@ -1,4 +1,5 @@
 import { parseApiJson } from '@/lib/utils';
+import { bearerHeaders } from '@/lib/auth';
 
 export const adminService = {
   async getAnalytics(token: string, params?: { days?: number; from?: string; to?: string }) {
@@ -11,14 +12,14 @@ export const adminService = {
     }
     const qs = q.toString();
     const res = await fetch(`/api/admin/analytics${qs ? `?${qs}` : ''}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to retrieve admin analytics');
   },
 
   async getSupplierOrders(token: string) {
     const res = await fetch('/api/admin/supplier-orders', {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to retrieve supplier orders');
   },
@@ -28,7 +29,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify({ status, note }),
     });
@@ -38,7 +39,7 @@ export const adminService = {
 
   async getInventory(token: string) {
     const res = await fetch('/api/admin/inventory', {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to retrieve inventory');
   },
@@ -55,7 +56,7 @@ export const adminService = {
     q.set('page', String(params.page ?? 1));
     q.set('limit', String(params.limit ?? 20));
     const res = await fetch(`/api/admin/inventory?${q.toString()}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load location inventory');
   },
@@ -76,7 +77,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
         ...(payload.idempotencyKey ? { 'Idempotency-Key': payload.idempotencyKey } : {}),
       },
       body: JSON.stringify(payload),
@@ -95,7 +96,7 @@ export const adminService = {
     q.set('page', String(params.page ?? 1));
     q.set('limit', String(params.limit ?? 20));
     const res = await fetch(`/api/admin/inventory/movements?${q.toString()}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load inventory movements');
   },
@@ -105,7 +106,7 @@ export const adminService = {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify({ availableStock, ...(reason ? { reason } : {}) }),
     });
@@ -114,7 +115,7 @@ export const adminService = {
 
   async getLocations(token: string, includeInactive = true) {
     const res = await fetch(`/api/admin/locations?includeInactive=${includeInactive ? 'true' : 'false'}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load locations');
   },
@@ -122,7 +123,7 @@ export const adminService = {
   async createLocation(data: Record<string, unknown>, token: string) {
     const res = await fetch('/api/admin/locations', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to create location');
@@ -131,7 +132,7 @@ export const adminService = {
   async updateLocation(id: string, data: Record<string, unknown>, token: string) {
     const res = await fetch(`/api/admin/locations/${id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to update location');
@@ -143,7 +144,7 @@ export const adminService = {
     if (params?.activeOnly) q.set('activeOnly', 'true');
     const qs = q.toString();
     const res = await fetch(`/api/admin/suppliers${qs ? `?${qs}` : ''}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load suppliers');
   },
@@ -151,7 +152,7 @@ export const adminService = {
   async createSupplier(data: Record<string, unknown>, token: string) {
     const res = await fetch('/api/admin/suppliers', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to create supplier');
@@ -160,7 +161,7 @@ export const adminService = {
   async updateSupplier(id: string, data: Record<string, unknown>, token: string) {
     const res = await fetch(`/api/admin/suppliers/${id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to update supplier');
@@ -173,14 +174,14 @@ export const adminService = {
     q.set('page', String(params.page ?? 1));
     q.set('limit', '15');
     const res = await fetch(`/api/admin/purchase-orders?${q.toString()}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load purchase orders');
   },
 
   async getPurchaseOrder(id: string, token: string) {
     const res = await fetch(`/api/admin/purchase-orders/${id}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load purchase order details');
   },
@@ -188,7 +189,7 @@ export const adminService = {
   async createPurchaseOrder(data: Record<string, unknown>, token: string) {
     const res = await fetch('/api/admin/purchase-orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to create purchase order');
@@ -197,7 +198,7 @@ export const adminService = {
   async updatePurchaseOrder(id: string, data: Record<string, unknown>, token: string) {
     const res = await fetch(`/api/admin/purchase-orders/${id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to update purchase order');
@@ -208,7 +209,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
       body: JSON.stringify({ idempotencyKey }),
@@ -230,7 +231,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
         ...(payload.idempotencyKey ? { 'Idempotency-Key': payload.idempotencyKey } : {}),
       },
       body: JSON.stringify(payload),
@@ -241,7 +242,7 @@ export const adminService = {
   async cancelPurchaseOrder(id: string, reason: string | undefined, token: string) {
     const res = await fetch(`/api/admin/purchase-orders/${id}/cancel`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify({ reason }),
     });
     return parseApiJson(res, 'Failed to cancel purchase order');
@@ -254,14 +255,14 @@ export const adminService = {
     q.set('page', String(params.page ?? 1));
     q.set('limit', '15');
     const res = await fetch(`/api/admin/stock-transfers?${q.toString()}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load stock transfers');
   },
 
   async getStockTransfer(id: string, token: string) {
     const res = await fetch(`/api/admin/stock-transfers/${id}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load stock transfer details');
   },
@@ -269,7 +270,7 @@ export const adminService = {
   async createStockTransfer(data: Record<string, unknown>, token: string) {
     const res = await fetch('/api/admin/stock-transfers', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to create stock transfer');
@@ -280,7 +281,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
       body: JSON.stringify({ idempotencyKey }),
@@ -293,7 +294,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
       body: JSON.stringify({ idempotencyKey }),
@@ -314,7 +315,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
         ...(payload.idempotencyKey ? { 'Idempotency-Key': payload.idempotencyKey } : {}),
       },
       body: JSON.stringify(payload),
@@ -325,7 +326,7 @@ export const adminService = {
   async cancelStockTransfer(id: string, reason: string | undefined, token: string) {
     const res = await fetch(`/api/admin/stock-transfers/${id}/cancel`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify({ reason }),
     });
     return parseApiJson(res, 'Failed to cancel stock transfer');
@@ -338,14 +339,14 @@ export const adminService = {
     q.set('page', String(params.page ?? 1));
     q.set('limit', '20');
     const res = await fetch(`/api/admin/audit-logs?${q.toString()}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load audit logs');
   },
 
   async getReturns(token: string) {
     const res = await fetch('/api/admin/returns', {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to retrieve returns');
   },
@@ -361,7 +362,7 @@ export const adminService = {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify({ status, adminNotes, replacementTrackingNumber }),
     });
@@ -373,7 +374,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify(productData),
     });
@@ -383,7 +384,7 @@ export const adminService = {
   async toggleProductActive(id: string, token: string) {
     const res = await fetch(`/api/admin/products/${id}/toggle-active`, {
       method: 'PATCH',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to toggle product status');
   },
@@ -393,7 +394,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify({ image, folder: 'footzi/products' }),
     });
@@ -407,19 +408,19 @@ export const adminService = {
     if (params.search) q.set('search', params.search);
     q.set('page', String(params.page ?? 1));
     q.set('limit', '15');
-    const res = await fetch(`/api/admin/orders?${q.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch(`/api/admin/orders?${q.toString()}`, { headers: { ...bearerHeaders(token) } });
     return parseApiJson(res, 'Failed to retrieve orders');
   },
 
   async getOrderDetail(id: string, token: string) {
-    const res = await fetch(`/api/admin/orders/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch(`/api/admin/orders/${id}`, { headers: { ...bearerHeaders(token) } });
     return parseApiJson(res, 'Failed to load order details');
   },
 
   async cancelOrder(id: string, reason: string | undefined, token: string) {
     const res = await fetch(`/api/admin/orders/${id}/cancel`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify({ reason }),
     });
     return parseApiJson(res, 'Failed to cancel order');
@@ -428,7 +429,7 @@ export const adminService = {
   async refundCancelledOrder(id: string, token: string) {
     const res = await fetch(`/api/admin/orders/${id}/refund`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to refund the order');
   },
@@ -436,20 +437,20 @@ export const adminService = {
   async deleteOrder(id: string, token: string) {
     const res = await fetch(`/api/admin/orders/${id}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to delete the order');
   },
 
   async getCoupons(token: string) {
-    const res = await fetch('/api/admin/coupons', { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch('/api/admin/coupons', { headers: { ...bearerHeaders(token) } });
     return parseApiJson(res, 'Failed to retrieve coupons');
   },
 
   async createCoupon(data: Record<string, unknown>, token: string) {
     const res = await fetch('/api/admin/coupons', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to create the coupon');
@@ -458,7 +459,7 @@ export const adminService = {
   async updateCoupon(id: string, data: Record<string, unknown>, token: string) {
     const res = await fetch(`/api/admin/coupons/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to update the coupon');
@@ -466,14 +467,14 @@ export const adminService = {
 
   /** Every product, including archived ones. */
   async getAllProducts(token: string) {
-    const res = await fetch('/api/admin/products', { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch('/api/admin/products', { headers: { ...bearerHeaders(token) } });
     return parseApiJson(res, 'Failed to retrieve the catalog');
   },
 
   async updateProduct(id: string, data: Record<string, unknown>, token: string) {
     const res = await fetch(`/api/admin/products/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to update the product');
@@ -482,7 +483,7 @@ export const adminService = {
   async deleteProduct(id: string, token: string) {
     const res = await fetch(`/api/admin/products/${id}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to delete the product');
   },
@@ -492,7 +493,7 @@ export const adminService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify({ refreshSeeded }),
     });
@@ -509,7 +510,7 @@ export const adminService = {
     } else {
       q.set('days', String(params.days ?? 30));
     }
-    const res = await fetch(`/api/admin/reports/sales?${q.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch(`/api/admin/reports/sales?${q.toString()}`, { headers: { ...bearerHeaders(token) } });
     return parseApiJson(res, 'Failed to load the sales report');
   },
 
@@ -519,20 +520,20 @@ export const adminService = {
     if (params.sort) q.set('sort', params.sort);
     q.set('page', String(params.page ?? 1));
     q.set('limit', '20');
-    const res = await fetch(`/api/admin/customers?${q.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch(`/api/admin/customers?${q.toString()}`, { headers: { ...bearerHeaders(token) } });
     return parseApiJson(res, 'Failed to load customers');
   },
 
   async getCustomerDetail(email: string, token: string) {
     const res = await fetch(`/api/admin/customers/${encodeURIComponent(email)}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to load customer details');
   },
 
   /** Downloads a spreadsheet. It goes through fetch so the sign-in token is sent, then saves the file. */
   async downloadCsv(path: string, token: string): Promise<void> {
-    const res = await fetch(path, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch(path, { headers: { ...bearerHeaders(token) } });
     if (!res.ok) {
       let message = 'The export failed';
       try {
@@ -554,14 +555,14 @@ export const adminService = {
   },
 
   async getSettings(token: string) {
-    const res = await fetch('/api/admin/settings', { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch('/api/admin/settings', { headers: { ...bearerHeaders(token) } });
     return parseApiJson(res, 'Failed to load the settings');
   },
 
   async updateSettings(data: Record<string, unknown>, token: string) {
     const res = await fetch('/api/admin/settings', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson(res, 'Failed to save the settings');
@@ -570,14 +571,14 @@ export const adminService = {
   async sendTestEmail(to: string | undefined, token: string) {
     const res = await fetch('/api/admin/email-test', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(to ? { to } : {}),
     });
     return parseApiJson<{ message: string; emailStatus?: any }>(res, 'Email delivery check failed');
   },
 
   async getTeamMembers(token: string) {
-    const res = await fetch('/api/admin/team', { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch('/api/admin/team', { headers: { ...bearerHeaders(token) } });
     return parseApiJson<{ members: any[]; roles: Record<string, any> }>(res, 'Failed to load team members');
   },
 
@@ -587,7 +588,7 @@ export const adminService = {
   ) {
     const res = await fetch('/api/admin/team', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return parseApiJson<{ message: string; member: any }>(res, 'Could not create team member');
@@ -596,7 +597,7 @@ export const adminService = {
   async updateTeamMemberRole(id: string, role: string, token: string) {
     const res = await fetch(`/api/admin/team/${id}/role`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify({ role }),
     });
     return parseApiJson<{ message: string; member: any }>(res, 'Could not update team member role');

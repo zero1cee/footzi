@@ -1,4 +1,5 @@
 import { parseApiJson } from '@/lib/utils';
+import { bearerHeaders } from '@/lib/auth';
 
 export interface RequestReturnPayload {
   orderId: string;
@@ -24,7 +25,7 @@ export const returnService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify(payload),
     });
@@ -35,7 +36,7 @@ export const returnService = {
   async getMyReturns(token: string) {
     const res = await fetch('/api/returns/my-returns', {
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
     });
 
@@ -45,7 +46,7 @@ export const returnService = {
   async getReturnById(id: string, token: string) {
     const res = await fetch(`/api/returns/${id}`, {
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
     });
 

@@ -1,4 +1,5 @@
 import { parseApiJson } from '@/lib/utils';
+import { bearerHeaders } from '@/lib/auth';
 
 export interface SavedAddress {
   _id?: string;
@@ -71,7 +72,7 @@ export const authService = {
 
   async getMe(token: string): Promise<AuthUser> {
     const res = await fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
 
     const body = await parseApiJson<{ user: AuthUser }>(res, 'Failed to authenticate session');
@@ -83,7 +84,7 @@ export const authService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify(address),
     });
@@ -95,7 +96,7 @@ export const authService = {
   async updateProfile(data: { name?: string; phone?: string }, token: string): Promise<AuthUser> {
     const res = await fetch('/api/auth/profile', {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(data),
     });
     return (await parseApiJson<{ user: AuthUser }>(res, 'Failed to update your profile')).user;
@@ -104,7 +105,7 @@ export const authService = {
   async updateAddress(id: string, address: Partial<SavedAddress>, token: string): Promise<AuthUser> {
     const res = await fetch(`/api/auth/addresses/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify(address),
     });
     return (await parseApiJson<{ user: AuthUser }>(res, 'Failed to update the address')).user;
@@ -113,7 +114,7 @@ export const authService = {
   async deleteAddress(id: string, token: string): Promise<AuthUser> {
     const res = await fetch(`/api/auth/addresses/${id}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return (await parseApiJson<{ user: AuthUser }>(res, 'Failed to remove the address')).user;
   },
@@ -121,7 +122,7 @@ export const authService = {
   async changePassword(currentPassword: string, newPassword: string, token: string): Promise<AuthResponse> {
     const res = await fetch('/api/auth/change-password', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify({ currentPassword, newPassword }),
     });
     return parseApiJson<AuthResponse>(res, 'Failed to change your password');
@@ -145,9 +146,9 @@ export const authService = {
     return parseApiJson<AuthResponse>(res, 'Could not reset your password');
   },
 
-  async logout(): Promise<void> {
+  async logout(token?: string | null): Promise<void> {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', headers: bearerHeaders(token) });
     } catch {
       // Ignored
     }

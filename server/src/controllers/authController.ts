@@ -1,5 +1,9 @@
 import { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import { authService } from '../services/authService.js';
+import { RevokedToken } from '../models/RevokedToken.js';
+import { getJwtSecret } from '../config/env.js';
+import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../utils/sessionCookie.js';
 import {
   registerSchema,
   loginSchema,
@@ -17,6 +21,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
   try {
     const validatedData = registerSchema.parse(req.body);
     const { user, token } = await authService.register(validatedData);
+    setSessionCookie(res, token);
 
     res.status(201).json({
       message: 'Account registered successfully',
@@ -36,6 +41,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = loginSchema.parse(req.body);
     const { user, token } = await authService.login(email, password);
+    setSessionCookie(res, token);
 
     res.status(200).json({
       message: 'Login successful',
@@ -62,6 +68,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
   try {
     const { credential } = googleAuthSchema.parse(req.body);
     const { user, token, isNewUser } = await authService.authenticateWithGoogle(credential);
+    setSessionCookie(res, token);
 
     res.status(isNewUser ? 201 : 200).json({
       message: isNewUser ? 'Account registered with Google successfully' : 'Signed in with Google',
@@ -78,8 +85,29 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
   }
 };
 
-export const logout = async (_req: Request, res: Response): Promise<void> => {
-  res.status(200).json({ message: 'Logged out successfully. Please clear client-stored tokens.' });
+export const logout = async (req: Request, res: Response): Promise<void> => {
+  const authHeader = req.headers.authorization;
+  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+  const token = readSessionCookie(req) || bearer;
+
+  if (token) {
+    try {
+      const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as { jti?: string; exp?: number };
+      if (decoded.jti) {
+        const expiresAt = decoded.exp ? new Date(decoded.exp * 1000) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        await RevokedToken.updateOne(
+          { jti: decoded.jti },
+          { $setOnInsert: { jti: decoded.jti, expiresAt } },
+          { upsert: true }
+        );
+      }
+    } catch {
+      // Expired or malformed tokens still clear the cookie cleanly
+    }
+  }
+
+  clearSessionCookie(res);
+  res.status(200).json({ message: 'Logged out successfully.' });
 };
 
 export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -151,6 +179,7 @@ export const changePassword = async (req: AuthRequest, res: Response): Promise<v
   try {
     const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
     const { user, token } = await authService.changePassword(req.user!.id, currentPassword, newPassword);
+    setSessionCookie(res, token);
     res.status(200).json({ message: 'Password changed. Other devices have been signed out.', token, user });
   } catch (error: any) {
     fail(res, error);
@@ -172,6 +201,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
   try {
     const { token, newPassword } = resetPasswordSchema.parse(req.body);
     const result = await authService.resetPassword(token, newPassword);
+    setSessionCookie(res, result.token);
     res.status(200).json({ message: 'Password updated. You are now signed in.', token: result.token, user: result.user });
   } catch (error: any) {
     fail(res, error);

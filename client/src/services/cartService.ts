@@ -1,4 +1,5 @@
 import { parseApiJson } from '@/lib/utils';
+import { bearerHeaders } from '@/lib/auth';
 
 // Mirrors the cart line stored by the server (server/src/models/Cart.ts)
 export interface ServerCartItem {
@@ -27,7 +28,7 @@ export interface ServerCart {
 export const cartService = {
   async getCart(token: string): Promise<ServerCart> {
     const res = await fetch('/api/cart', {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson<ServerCart>(res, 'Failed to fetch cart');
   },
@@ -46,7 +47,7 @@ export const cartService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify(item),
     });
@@ -62,7 +63,7 @@ export const cartService = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify({ items }),
     });
@@ -75,7 +76,7 @@ export const cartService = {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...bearerHeaders(token),
       },
       body: JSON.stringify({ quantity }),
     });
@@ -85,7 +86,7 @@ export const cartService = {
   async removeItem(sku: string, token: string): Promise<{ message: string; cart: ServerCart }> {
     const res = await fetch(`/api/cart/items/${encodeURIComponent(sku)}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to remove item');
   },
@@ -93,7 +94,7 @@ export const cartService = {
   async clearCart(token: string): Promise<{ message: string; cart: ServerCart }> {
     const res = await fetch('/api/cart', {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...bearerHeaders(token) },
     });
     return parseApiJson(res, 'Failed to clear bag');
   },

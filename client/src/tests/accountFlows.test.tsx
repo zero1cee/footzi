@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
+import { COOKIE_SESSION_TOKEN } from '../lib/auth';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { OrderDetailPage } from '../pages/OrderDetailPage';
@@ -24,13 +25,14 @@ describe('account flows', () => {
   });
 
   describe('changing a password', () => {
-    it('keeps this device signed in by adopting the fresh token the server returns', async () => {
+    it('keeps this device signed in via the HttpOnly cookie session without storing the raw token', async () => {
       fetchMock.mockResolvedValue(ok({ message: 'ok', token: 'fresh-token', user: customer }));
 
       const failure = await useAuthStore.getState().changePassword('old-pass-1', 'new-pass-1234');
 
       expect(failure).toBeNull();
-      expect(useAuthStore.getState().token).toBe('fresh-token');
+      expect(useAuthStore.getState().token).toBe(COOKIE_SESSION_TOKEN);
+      expect(useAuthStore.getState().isAuthenticated).toBe(true);
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe('/api/auth/change-password');
       expect(init.headers.Authorization).toBe('Bearer old-token');
@@ -100,7 +102,8 @@ describe('account flows', () => {
       fireEvent.click(screen.getByRole('button', { name: /update password/i }));
 
       expect(await screen.findByText('Account home')).toBeInTheDocument();
-      expect(useAuthStore.getState().token).toBe('reset-session');
+      expect(useAuthStore.getState().token).toBe(COOKIE_SESSION_TOKEN);
+      expect(useAuthStore.getState().isAuthenticated).toBe(true);
       expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ token: 'b'.repeat(64), newPassword: 'Brand-New-Pass1' });
     });
 

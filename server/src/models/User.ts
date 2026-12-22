@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/env.js';
@@ -148,7 +149,7 @@ UserSchema.methods.generateAuthToken = function (): string {
       role: this.role,
     },
     secret,
-    { expiresIn: expiresIn as any }
+    { expiresIn: expiresIn as any, jwtid: crypto.randomUUID() }
   );
 };
 

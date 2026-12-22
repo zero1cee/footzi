@@ -1,4 +1,5 @@
 import { parseApiJson } from '@/lib/utils';
+import { bearerHeaders } from '@/lib/auth';
 
 /** A coupon the server has accepted for the current bag. */
 export interface AppliedCoupon {
@@ -26,7 +27,7 @@ export const couponService = {
   async validate(code: string, subtotal: number, token?: string | null, email?: string): Promise<AppliedCoupon & { discount: number }> {
     const res = await fetch('/api/coupons/validate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json', ...bearerHeaders(token) },
       body: JSON.stringify({ code, subtotal, ...(email ? { email } : {}) }),
     });
     return parseApiJson(res, 'This coupon code is not valid.');

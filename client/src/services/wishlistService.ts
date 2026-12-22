@@ -1,4 +1,5 @@
 import { parseApiJson } from '@/lib/utils';
+import { bearerHeaders } from '@/lib/auth';
 
 /** The list the server answered with, checked, so an unexpected reply can never wipe the wishlist. */
 const idsFrom = (body: { productIds?: unknown }): string[] => {
@@ -8,7 +9,7 @@ const idsFrom = (body: { productIds?: unknown }): string[] => {
   return body.productIds as string[];
 };
 
-const headers = (token: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` });
+const headers = (token: string) => ({ 'Content-Type': 'application/json', ...bearerHeaders(token) });
 
 export const wishlistService = {
   async get(token: string): Promise<string[]> {
