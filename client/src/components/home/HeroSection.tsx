@@ -4,7 +4,7 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useProducts } from '@/hooks/useProducts';
-import { formatINR, optimizeImageUrl } from '@/lib/utils';
+import { formatINR, optimizeImageUrl, buildImageSrcSet } from '@/lib/utils';
 import type { Product } from '@/types';
 
 const FALLBACK_HERO_IMG =
@@ -70,7 +70,11 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
           <img
             decoding="async"
             ref={(el) => el?.setAttribute('fetchpriority', 'high')}
-            src={optimizeImageUrl(heroImage, 960)}
+            width={640}
+            height={480}
+            src={optimizeImageUrl(heroImage, 640)}
+            srcSet={buildImageSrcSet(heroImage, [480, 640, 960])}
+            sizes="(max-width: 1023px) 0px, 460px"
             alt={activeShoe?.name || 'Footzi Handcrafted Agra Footwear'}
             className="w-full h-full object-contain object-center mix-blend-multiply group-hover:scale-105 transition-transform duration-700"
           />
@@ -115,7 +119,7 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
             >
               {activeShoe.name}
             </p>
-            <p className={`hidden sm:block text-xs truncate ${dark ? 'text-[#A9AEA8]' : 'text-[#6E736D]'}`}>
+            <p className={`hidden sm:block text-xs truncate ${dark ? 'text-[#A9AEA8]' : 'text-[#565B55]'}`}>
               {activeShoe.material}
               {dark ? ` • ${formatINR(activeShoe.price)}` : ''}
             </p>
@@ -223,15 +227,15 @@ export const HeroSection: React.FC = () => {
                 <div className="pt-4 sm:pt-5 border-t border-[#ECEEEB] grid grid-cols-3 gap-2.5 sm:gap-4">
                   <div>
                     <p className="text-base sm:text-xl lg:text-2xl font-semibold text-[#181A18]">100%</p>
-                    <p className="text-[10px] sm:text-[11px] text-[#6E736D] mt-0.5 leading-tight">Full-Grain Leather</p>
+                    <p className="text-[10px] sm:text-[11px] text-[#565B55] mt-0.5 leading-tight">Full-Grain Leather</p>
                   </div>
                   <div>
                     <p className="text-base sm:text-xl lg:text-2xl font-semibold text-[#3B664A]">{formatINR(freeShippingThreshold)}+</p>
-                    <p className="text-[10px] sm:text-[11px] text-[#6E736D] mt-0.5 leading-tight">Free Express Shipping</p>
+                    <p className="text-[10px] sm:text-[11px] text-[#565B55] mt-0.5 leading-tight">Free Express Shipping</p>
                   </div>
                   <div>
                     <p className="text-base sm:text-xl lg:text-2xl font-semibold text-[#181A18]">{returnWindowDays} Days</p>
-                    <p className="text-[10px] sm:text-[11px] text-[#6E736D] mt-0.5 leading-tight">Doorstep Exchange</p>
+                    <p className="text-[10px] sm:text-[11px] text-[#565B55] mt-0.5 leading-tight">Doorstep Exchange</p>
                   </div>
                 </div>
               </div>
@@ -296,21 +300,21 @@ export const HeroSection: React.FC = () => {
               <span className="w-10 h-10 rounded-full bg-[#E3F2E7] text-[#2F6242] font-bold text-sm flex items-center justify-center shrink-0">100%</span>
               <div>
                 <p className="text-sm font-semibold text-[#181A18]">Full-Grain Leather</p>
-                <p className="text-xs text-[#6E736D]">Certified Agra craftsmanship</p>
+                <p className="text-xs text-[#565B55]">Certified Agra craftsmanship</p>
               </div>
             </div>
             <div className="bg-white rounded-[22px] p-4 border border-[#E5E8E3] shadow-xs flex items-center gap-3.5">
               <span className="w-10 h-10 rounded-full bg-[#F5EFE0] text-[#8E6F3E] font-bold text-xs flex items-center justify-center shrink-0">₹</span>
               <div>
                 <p className="text-sm font-semibold text-[#181A18]">Free Ship {formatINR(freeShippingThreshold)}+</p>
-                <p className="text-xs text-[#6E736D]">Insured Delhivery Express</p>
+                <p className="text-xs text-[#565B55]">Insured Delhivery Express</p>
               </div>
             </div>
             <div className="bg-white rounded-[22px] p-4 border border-[#E5E8E3] shadow-xs md:rotate-[0.5deg] hover:rotate-0 transition-transform flex items-center gap-3.5">
               <span className="w-10 h-10 rounded-full bg-[#ECEAF6] text-[#5B5896] font-bold text-sm flex items-center justify-center shrink-0">{returnWindowDays}d</span>
               <div>
                 <p className="text-sm font-semibold text-[#181A18]">{returnWindowDays}-Day Size Swap</p>
-                <p className="text-xs text-[#6E736D]">Doorstep reverse pickup</p>
+                <p className="text-xs text-[#565B55]">Doorstep reverse pickup</p>
               </div>
             </div>
           </div>

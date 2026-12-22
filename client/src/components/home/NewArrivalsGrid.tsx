@@ -178,7 +178,7 @@ export const NewArrivalsGrid: React.FC = () => {
                     ? `px-3 sm:px-4 py-1.5 text-[11px] sm:text-xs font-medium rounded-full whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                         selectedCategory === cat
                           ? 'bg-[#111311] text-white'
-                          : 'text-[#6E736D] hover:text-[#181A18] hover:bg-[#F3F5F2]'
+                          : 'text-[#565B55] hover:text-[#181A18] hover:bg-[#F3F5F2]'
                       }`
                     : `px-4 py-2.5 text-xs uppercase tracking-wider font-medium rounded-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                         selectedCategory === cat
@@ -375,7 +375,7 @@ export const NewArrivalsGrid: React.FC = () => {
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 lg:gap-8">
             {displayedProducts.map((product, index) => (
               <div key={product.id || product.slug} className={index >= 8 ? 'hidden lg:flex' : 'flex'}>
-                <ProductCard product={product} compactMobile className="w-full" />
+                <ProductCard product={product} compactMobile priority={index < 2} className="w-full" />
               </div>
             ))}
           </div>

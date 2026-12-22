@@ -19,9 +19,19 @@ export function optimizeImageUrl(url: string | undefined, width = 800): string {
   if (url.startsWith('https://res.cloudinary.com/') && url.includes('/image/upload/')) {
     const marker = '/image/upload/';
     const idx = url.indexOf(marker);
+    const prefix = url.slice(0, idx + marker.length);
     const rest = url.slice(idx + marker.length);
+    // If the URL already carries an explicit width transform on a versioned path, replace it cleanly for srcset sizing;
+    // preserve URLs already marked f_auto without a width so callers keep their exact transform contract.
+    if (rest.startsWith('f_auto') && !/(?:^|,)w_\d+/.test(rest.split('/')[0] || '')) {
+      return url;
+    }
+    const versionMatch = rest.match(/^(?:[^/]+\/)?(v\d+\/.+)$/);
+    if (versionMatch && !rest.startsWith('v')) {
+      return `${prefix}f_auto,q_auto,w_${width},c_limit/${versionMatch[1]}`;
+    }
     if (!rest.startsWith('f_auto') && !rest.startsWith('w_')) {
-      return `${url.slice(0, idx + marker.length)}f_auto,q_auto,w_${width},c_limit/${rest}`;
+      return `${prefix}f_auto,q_auto,w_${width},c_limit/${rest}`;
     }
   }
   if (url.startsWith('https://images.unsplash.com/')) {
@@ -38,6 +48,19 @@ export function optimizeImageUrl(url: string | undefined, width = 800): string {
     }
   }
   return url;
+}
+
+/** Builds responsive srcset candidates for Cloudinary and Unsplash URLs; returns undefined for other hosts. */
+export function buildImageSrcSet(
+  url: string | undefined,
+  widths: number[] = [320, 480, 640]
+): string | undefined {
+  if (!url) return undefined;
+  const supported =
+    (url.startsWith('https://res.cloudinary.com/') && url.includes('/image/upload/')) ||
+    url.startsWith('https://images.unsplash.com/');
+  if (!supported) return undefined;
+  return widths.map((w) => `${optimizeImageUrl(url, w)} ${w}w`).join(', ');
 }
 
 export function formatINR(amount: number): string {

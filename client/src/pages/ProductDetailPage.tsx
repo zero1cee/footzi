@@ -24,7 +24,7 @@ import { useProducts, useProductBySlug, useSubmitReview } from '@/hooks/useProdu
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { useCartStore } from '@/store/useCartStore';
 import { useAuthStore } from '@/store/useAuthStore';
-import { formatINR, optimizeImageUrl } from '@/lib/utils';
+import { formatINR, optimizeImageUrl, buildImageSrcSet } from '@/lib/utils';
 import { Product, ShoeSize, ProductReview } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -398,7 +398,11 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                       decoding="async"
                       loading={idx === 0 ? 'eager' : 'lazy'}
                       ref={idx === 0 ? (el) => el?.setAttribute('fetchpriority', 'high') : undefined}
-                      src={optimizeImageUrl(img, 1200)}
+                      width={800}
+                      height={800}
+                      src={optimizeImageUrl(img, 800)}
+                      srcSet={buildImageSrcSet(img, [480, 768, 1200])}
+                      sizes="(max-width: 639px) 92vw, (max-width: 1023px) 88vw, 560px"
                       alt={`${product.name} — ${product.category} by ${product.brand || 'Footzi Atelier'} (View ${idx + 1})`}
                       style={{
                         transformOrigin:

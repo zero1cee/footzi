@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Eye, Star } from 'lucide-react';
 import { Product } from '@/types';
-import { formatINR, optimizeImageUrl } from '@/lib/utils';
+import { formatINR, optimizeImageUrl, buildImageSrcSet } from '@/lib/utils';
 import { useCartStore } from '@/store/useCartStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { Badge } from './Badge';
@@ -10,10 +10,11 @@ import { Badge } from './Badge';
 interface ProductCardProps {
   product: Product;
   compactMobile?: boolean;
+  priority?: boolean;
   className?: string;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile = false, className = '' }) => {
+export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile = false, priority = false, className = '' }) => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const { toggleWishlist, isInWishlist, setQuickViewProduct } = useCartStore();
@@ -56,13 +57,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile
           }`}
         >
           <img
-            src={optimizeImageUrl(displayImage, 600)}
+            src={optimizeImageUrl(displayImage, 480)}
+            srcSet={buildImageSrcSet(displayImage, [280, 400, 600])}
+            sizes="(max-width: 639px) 45vw, (max-width: 1023px) 44vw, 340px"
+            width={480}
+            height={480}
             alt={`${product.name} — ${product.category} footwear by ${product.brand || 'Footzi'}`}
             decoding="async"
+            ref={priority ? (el) => el?.setAttribute('fetchpriority', 'high') : undefined}
             className={`w-full h-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-105 ${
               isV62 ? 'mix-blend-multiply' : ''
             }`}
-            loading="lazy"
+            loading={priority ? 'eager' : 'lazy'}
             onError={(e) => {
               const target = e.currentTarget;
               if (!target.src.includes('placeholder-shoe.svg')) {

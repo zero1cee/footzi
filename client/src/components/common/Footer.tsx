@@ -56,7 +56,7 @@ export const Footer: React.FC = () => {
               <Award className={`w-6 h-6 shrink-0 mt-0.5 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
               <div>
                 <p className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base text-ivory-50`}>Agra Artisanal Heritage</p>
-                <p className="text-xs text-charcoal-400 mt-1 leading-relaxed">
+                <p className="text-xs text-[#B8B3AC] mt-1 leading-relaxed">
                   Generational shoemakers crafting each pair with architectural balance.
                 </p>
               </div>
@@ -66,7 +66,7 @@ export const Footer: React.FC = () => {
               <Shield className={`w-6 h-6 shrink-0 mt-0.5 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
               <div>
                 <p className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base text-ivory-50`}>100% Genuine Leathers</p>
-                <p className="text-xs text-charcoal-400 mt-1 leading-relaxed">
+                <p className="text-xs text-[#B8B3AC] mt-1 leading-relaxed">
                   Certified full-grain, vegetable-tanned hides and butter-soft Italian nappa.
                 </p>
               </div>
@@ -76,7 +76,7 @@ export const Footer: React.FC = () => {
               <Truck className={`w-6 h-6 shrink-0 mt-0.5 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
               <div>
                 <p className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base text-ivory-50`}>Pan-India Express</p>
-                <p className="text-xs text-charcoal-400 mt-1 leading-relaxed">
+                <p className="text-xs text-[#B8B3AC] mt-1 leading-relaxed">
                   Dispatched within 24 hours with live Delhivery Express courier tracking.
                 </p>
               </div>
@@ -86,7 +86,7 @@ export const Footer: React.FC = () => {
               <RefreshCw className={`w-6 h-6 shrink-0 mt-0.5 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`} />
               <div>
                 <p className={`${isV62 ? 'font-semibold' : 'font-serif font-medium'} text-base text-ivory-50`}>Hassle-Free Exchanges</p>
-                <p className="text-xs text-charcoal-400 mt-1 leading-relaxed">
+                <p className="text-xs text-[#B8B3AC] mt-1 leading-relaxed">
                   Complimentary {returnWindowDays}-day doorstep size replacement across all pincodes.
                 </p>
               </div>
@@ -119,10 +119,10 @@ export const Footer: React.FC = () => {
                 </span>
               </span>
             </Link>
-            <p className="text-xs text-charcoal-400 leading-relaxed max-w-sm">
+            <p className="text-xs text-[#B8B3AC] leading-relaxed max-w-sm">
               Footzi bridges the timeless stone symmetry and 500-year leathercraft tradition of Agra with contemporary Indian minimalist footwear design. Every silhouette is calibrated for comfort and distinction.
             </p>
-            <div className="pt-2 text-xs text-charcoal-400 space-y-1.5">
+            <div className="pt-2 text-xs text-[#B8B3AC] space-y-1.5">
               <p><strong className="text-ivory-200">Atelier:</strong> Taj Nagari Phase II, Agra, Uttar Pradesh 282001</p>
               <p><strong className="text-ivory-200">Customer Care:</strong> <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-ivory-100 transition-colors underline decoration-charcoal-700">{SUPPORT_EMAIL}</a> | <span className="whitespace-nowrap">+91 562 284 9000</span></p>
               <div className="pt-1.5">
@@ -153,7 +153,7 @@ export const Footer: React.FC = () => {
             <h2 className={`text-xs font-semibold uppercase tracking-widest mb-4 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`}>
               Collections
             </h2>
-            <ul className="space-y-2.5 text-xs text-charcoal-400">
+            <ul className="space-y-2.5 text-xs text-[#B8B3AC]">
               <li>
                 <Link to="/shop?category=Sports" className="hover:text-ivory-100 transition-colors">
                   Performance Sports
@@ -192,7 +192,7 @@ export const Footer: React.FC = () => {
             <h2 className={`text-xs font-semibold uppercase tracking-widest mb-4 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`}>
               Concierge & Care
             </h2>
-            <ul className="space-y-2.5 text-xs text-charcoal-400">
+            <ul className="space-y-2.5 text-xs text-[#B8B3AC]">
               <li>
                 <Link to="/account/orders" className="hover:text-ivory-100 transition-colors">
                   Track Your Shipment
@@ -246,7 +246,7 @@ export const Footer: React.FC = () => {
             <h2 className={`text-xs font-semibold uppercase tracking-widest mb-4 ${isV62 ? 'text-[#98C19F]' : 'text-sand-400'}`}>
               The Footzi Journal
             </h2>
-            <p className="text-xs text-charcoal-400 leading-relaxed mb-4">
+            <p className="text-xs text-[#B8B3AC] leading-relaxed mb-4">
               Receive private invitations to limited artisan batch releases and footwear care chronicles.
             </p>
 
@@ -308,7 +308,7 @@ export const Footer: React.FC = () => {
 
         {/* Bottom Bar: Legal Links & Copyright */}
         <div className={`mt-16 pt-8 border-t space-y-6 ${isV62 ? 'border-[#252A25]' : 'border-charcoal-800'}`}>
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-6 gap-y-2 text-[11px] text-charcoal-400">
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-6 gap-y-2 text-[11px] text-[#B8B3AC]">
             <Link to="/privacy-policy" className={`${isV62 ? 'hover:text-[#98C19F]' : 'hover:text-sand-400'} transition-colors`}>
               Privacy Policy
             </Link>
@@ -333,14 +333,14 @@ export const Footer: React.FC = () => {
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-charcoal-500">
             <div>
               <p>© {new Date().getFullYear()} {legal.companyName}. All rights reserved.</p>
-              <p className="text-[11px] text-charcoal-400/80 mt-0.5">
+              <p className="text-[11px] text-[#B8B3AC]/80 mt-0.5">
                 {legal.gstin ? `GSTIN: ${legal.gstin} • ` : ''}HSN {legal.hsnCode} • Architecturally Conceived in {legal.city}, {legal.state}.
               </p>
             </div>
 
             {/* Payment & Security Badges */}
             <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center">
-              <span className="text-[10px] tracking-wider uppercase text-charcoal-400 whitespace-nowrap">
+              <span className="text-[10px] tracking-wider uppercase text-[#B8B3AC] whitespace-nowrap">
                 Secured with Razorpay
               </span>
               <div

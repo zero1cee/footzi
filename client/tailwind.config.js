@@ -25,8 +25,8 @@ export default {
           800: '#222222',
           700: '#363636',
           600: '#4F4F4F',
-          500: '#5A5652', // Crisp secondary font color
-          400: '#78736E', // Legible caption/meta font color (meets WCAG AA)
+          500: '#54504C', // Crisp secondary font color (WCAG AA+)
+          400: '#625D58', // Legible caption/meta font color (5.67:1 on #F3EFE6, 6.51:1 on #FFFFFF)
           300: '#C4C4C4',
           200: '#E2E2E2',
           100: '#F2F2F2',
@@ -38,8 +38,8 @@ export default {
           300: '#D9C1A5',
           400: '#C8A27C', // Primary warm accent (tanned leather / warm sandstone)
           500: '#B3895F',
-          600: '#966F47',
-          700: '#755434',
+          600: '#7D5832', // 5.98:1 on #FAF8F5, 6.34:1 on #FFFFFF (WCAG AA+)
+          700: '#634424',
         },
         terracotta: {
           300: '#E89874',

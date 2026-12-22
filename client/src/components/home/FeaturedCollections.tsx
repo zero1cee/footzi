@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
 import { Product } from '@/types';
-import { optimizeImageUrl } from '@/lib/utils';
+import { optimizeImageUrl, buildImageSrcSet } from '@/lib/utils';
 import { useSettingsStore } from '@/store/useSettingsStore';
 
 const PASTEL_STYLES = [
@@ -77,7 +77,7 @@ export const FeaturedCollections: React.FC = () => {
               Shop by Silhouette
             </h2>
           </div>
-          <p className={`text-xs sm:text-sm max-w-md mt-2 md:mt-0 ${isV62 ? 'text-[#6E736D]' : 'text-charcoal-500 font-light'}`}>
+          <p className={`text-xs sm:text-sm max-w-md mt-2 md:mt-0 ${isV62 ? 'text-[#565B55]' : 'text-charcoal-500 font-light'}`}>
             Form follows function. Each category is engineered around anatomical lasts designed specifically for Indian feet.
           </p>
         </div>
@@ -126,7 +126,11 @@ export const FeaturedCollections: React.FC = () => {
                     <img
                       decoding="async"
                       loading="lazy"
-                      src={optimizeImageUrl(cardImage, 600)}
+                      width={480}
+                      height={360}
+                      src={optimizeImageUrl(cardImage, 480)}
+                      srcSet={buildImageSrcSet(cardImage, [320, 480, 640])}
+                      sizes="(max-width: 639px) 88vw, (max-width: 1023px) 44vw, 270px"
                       alt={cat.name}
                       className={`w-full h-full object-contain object-center mix-blend-multiply transition-transform duration-500 ${
                         isUnavailable ? 'opacity-45 grayscale' : 'group-hover:scale-105'
@@ -156,7 +160,11 @@ export const FeaturedCollections: React.FC = () => {
                 <img
                   decoding="async"
                   loading="lazy"
-                  src={optimizeImageUrl(cardImage, 700)}
+                  width={480}
+                  height={384}
+                  src={optimizeImageUrl(cardImage, 480)}
+                  srcSet={buildImageSrcSet(cardImage, [320, 480, 700])}
+                  sizes="(max-width: 639px) 92vw, (max-width: 1023px) 45vw, 290px"
                   alt={cat.name}
                   className={`w-full h-full object-cover object-center transition-all duration-700 ease-out ${
                     isUnavailable

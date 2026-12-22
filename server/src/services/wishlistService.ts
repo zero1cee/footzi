@@ -42,12 +42,16 @@ export class WishlistService {
 
   /** Folds a guest's hearts into the account's list (a union), so signing in never loses either side. */
   async merge(userId: string, productIds: unknown[]): Promise<string[]> {
-    const valid = await validProductIds(productIds);
-    const current = await this.get(userId);
+    if (!Array.isArray(productIds) || productIds.length === 0) {
+      return this.get(userId);
+    }
+    // Parallelize validation and existing-list read; return merged list without a redundant 4th round trip
+    const [valid, current] = await Promise.all([validProductIds(productIds), this.get(userId)]);
     const room = Math.max(0, MAX_WISHLIST - current.length);
     const fresh = valid.filter((id) => !current.includes(id.toString())).slice(0, room);
-    if (fresh.length > 0) await User.updateOne({ _id: userId }, { $addToSet: { wishlist: { $each: fresh } } });
-    return this.get(userId);
+    if (fresh.length === 0) return current;
+    await User.updateOne({ _id: userId }, { $addToSet: { wishlist: { $each: fresh } } });
+    return [...current, ...fresh.map((id) => id.toString())];
   }
 }
 

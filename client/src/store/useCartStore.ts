@@ -11,6 +11,8 @@ import { toast } from './useToastStore';
 
 // Monotonic per-product counter so an older failed wishlist request never reverts a newer toggle
 const wishlistSeq = new Map<string, number>();
+let cartSyncInFlight: Promise<void> | null = null;
+let wishlistSyncInFlight: Promise<void> | null = null;
 
 interface CartState {
   items: CartItem[];
@@ -165,43 +167,49 @@ export const useCartStore = create<CartState>()(
       syncWithBackend: async () => {
         const token = useAuthStore.getState().token;
         if (!token || token.startsWith('demo-jwt-token')) return;
-
-        try {
-          // Anything added as a guest (or on another device's stale copy) is merged into
-          // the saved bag first, then the saved bag becomes the source of truth.
-          const local = get().items.map((i) => ({
-            productId: i.productId,
-            variantSku: i.sku,
-            size: i.size,
-            color: i.color,
-            quantity: i.quantity,
-          }));
-          const serverCart =
-            local.length > 0
-              ? (await cartService.mergeItems(local, token)).cart
-              : await cartService.getCart(token);
-
-          if (serverCart && Array.isArray(serverCart.items)) {
-            const mappedItems: CartItem[] = serverCart.items.map((si) => ({
-              id: `${si.product}-${si.variantSku}`,
-              productId: si.product,
-              productName: si.productName,
-              productSlug: si.productSlug,
-              variantId: si.variantSku,
-              sku: si.variantSku,
-              size: si.size as ShoeSize,
-              color: si.color,
-              colorHex: si.colorHex || '#1C1C1C',
-              price: si.unitPrice,
-              image: si.image || '',
-              quantity: si.quantity,
-              stock: typeof (si as any).stock === 'number' ? (si as any).stock : Math.max(si.quantity, 10),
+        // Dedupe overlapping sync calls (e.g. App mount + auth state subscriber firing together)
+        if (cartSyncInFlight) return cartSyncInFlight;
+        cartSyncInFlight = (async () => {
+          try {
+            // Anything added as a guest (or on another device's stale copy) is merged into
+            // the saved bag first, then the saved bag becomes the source of truth.
+            const local = get().items.map((i) => ({
+              productId: i.productId,
+              variantSku: i.sku,
+              size: i.size,
+              color: i.color,
+              quantity: i.quantity,
             }));
-            set({ items: mappedItems });
+            const serverCart =
+              local.length > 0
+                ? (await cartService.mergeItems(local, token)).cart
+                : await cartService.getCart(token);
+
+            if (serverCart && Array.isArray(serverCart.items)) {
+              const mappedItems: CartItem[] = serverCart.items.map((si) => ({
+                id: `${si.product}-${si.variantSku}`,
+                productId: si.product,
+                productName: si.productName,
+                productSlug: si.productSlug,
+                variantId: si.variantSku,
+                sku: si.variantSku,
+                size: si.size as ShoeSize,
+                color: si.color,
+                colorHex: si.colorHex || '#1C1C1C',
+                price: si.unitPrice,
+                image: si.image || '',
+                quantity: si.quantity,
+                stock: typeof (si as any).stock === 'number' ? (si as any).stock : Math.max(si.quantity, 10),
+              }));
+              set({ items: mappedItems });
+            }
+          } catch {
+            // Keep local storage items if offline
+          } finally {
+            cartSyncInFlight = null;
           }
-        } catch {
-          // Keep local storage items if offline
-        }
+        })();
+        return cartSyncInFlight;
       },
 
       openCart: () => set({ isOpen: true }),
@@ -230,11 +238,19 @@ export const useCartStore = create<CartState>()(
       syncWishlist: async () => {
         const token = useAuthStore.getState().token;
         if (!token || token.startsWith('demo-jwt-token')) return;
-        try {
-          set({ wishlist: await wishlistService.merge(get().wishlist, token) });
-        } catch {
-          // Offline or the server is down: keep the local list and try again next time
-        }
+        if (wishlistSyncInFlight) return wishlistSyncInFlight;
+        wishlistSyncInFlight = (async () => {
+          try {
+            const local = get().wishlist;
+            const synced = local.length > 0 ? await wishlistService.merge(local, token) : await wishlistService.get(token);
+            set({ wishlist: synced });
+          } catch {
+            // Offline or the server is down: keep the local list and try again next time
+          } finally {
+            wishlistSyncInFlight = null;
+          }
+        })();
+        return wishlistSyncInFlight;
       },
 
       isInWishlist: (productId) => get().wishlist.includes(productId),

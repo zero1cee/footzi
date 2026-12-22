@@ -18,5 +18,17 @@ export const requestContext = (req: Request, res: Response, next: NextFunction):
   const incoming = req.get('x-request-id');
   req.id = incoming && SAFE_ID.test(incoming) ? incoming : crypto.randomUUID();
   res.setHeader('X-Request-Id', req.id);
+
+  // Expose real server processing duration in DevTools without leaking internal details
+  const start = process.hrtime.bigint();
+  const origWriteHead = res.writeHead.bind(res);
+  res.writeHead = function (this: Response, statusCode: number, ...rest: any[]) {
+    if (!res.headersSent) {
+      const durMs = Number(process.hrtime.bigint() - start) / 1e6;
+      res.setHeader('Server-Timing', `app;dur=${durMs.toFixed(1)}`);
+    }
+    return (origWriteHead as any)(statusCode, ...rest);
+  } as any;
+
   next();
 };

@@ -98,20 +98,24 @@ export class CartService {
    * are refreshed from the catalog, and anything unavailable is skipped.
    */
   async mergeItems(userId: string, items: AddItemDTO[]): Promise<ICart> {
-    const ids = [...new Set(items.map((i) => i.productId))].filter((id) => mongoose.isValidObjectId(id));
-    const products = await Product.find({ _id: { $in: ids }, isActive: true });
-    const byId = new Map(products.map((p) => [String(p._id), p]));
-
-    let cart = await Cart.findOne({ user: userId });
-    if (!cart) {
-      cart = new Cart({ user: userId, items: [] });
+    if (items.length === 0) {
+      return this.getCart(userId);
     }
 
-    const invRecords = await Inventory.find({
-      variantSku: { $in: items.map((i) => i.variantSku) },
-    })
-      .select('variantSku availableStock')
-      .lean();
+    const ids = [...new Set(items.map((i) => i.productId))].filter((id) => mongoose.isValidObjectId(id));
+    const skus = [...new Set(items.map((i) => i.variantSku).filter(Boolean))];
+
+    // Parallelize independent DB reads instead of 3 sequential round trips
+    const [products, existingCart, invRecords] = await Promise.all([
+      ids.length > 0 ? Product.find({ _id: { $in: ids }, isActive: true }) : Promise.resolve([]),
+      Cart.findOne({ user: userId }),
+      skus.length > 0
+        ? Inventory.find({ variantSku: { $in: skus } }).select('variantSku availableStock').lean()
+        : Promise.resolve([]),
+    ]);
+
+    const byId = new Map(products.map((p) => [String(p._id), p]));
+    const cart = existingCart ?? new Cart({ user: userId, items: [] });
     const availBySku = new Map(invRecords.map((r) => [r.variantSku, Math.max(0, r.availableStock)]));
 
     for (const wanted of items) {
