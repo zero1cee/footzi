@@ -496,10 +496,10 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
           </div>
 
           {/* Right Column: Buying Options & Details */}
-          <div className="lg:col-span-6 flex flex-col justify-start space-y-6">
-            <div>
-              {/* Origin & Brand badge */}
-              <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-widest text-sand-600 font-semibold mb-2">
+          <div className="lg:col-span-6 flex flex-col justify-start gap-6">
+            <div className="order-1">
+              {/* Origin & Brand badge (desktop only) */}
+              <div className="hidden lg:inline-flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-widest text-sand-600 font-semibold mb-2">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{product.brand || 'Footzi Atelier'}</span>
                 <span aria-hidden="true">•</span>
@@ -539,7 +539,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
               </div>
 
               {/* Price */}
-              <div className="flex items-baseline gap-3 my-5">
+              <div className="flex items-baseline gap-3 mt-5">
                 <span className="text-2xl font-bold text-charcoal-950 font-sans">
                   {formatINR(activePrice)}
                 </span>
@@ -557,15 +557,16 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                   Taxes Included
                 </span>
               </div>
-
-              <p className="text-xs text-charcoal-600 leading-relaxed font-light">
-                {product.description}
-              </p>
             </div>
+
+            {/* Description: below Instant Buy Now on mobile/tablet, directly below price on desktop */}
+            <p className="order-5 lg:order-2 text-xs text-charcoal-600 leading-relaxed font-light pt-4 border-t border-ivory-200 lg:pt-0 lg:-mt-1 lg:border-t-0">
+              {product.description}
+            </p>
 
             {/* Color Swatches */}
             {product.colors.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-ivory-200">
+              <div className="order-2 lg:order-3 space-y-2 pt-2 border-t border-ivory-200">
                 <div className="flex items-center justify-between text-xs uppercase tracking-wider text-charcoal-700 font-medium">
                   <span>Selected Shade: <strong className="text-charcoal-900">{selectedColor.name}</strong></span>
                 </div>
@@ -600,7 +601,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
             )}
 
             {/* Shoe Size Selector */}
-            <div className="space-y-2 pt-2 border-t border-ivory-200">
+            <div className="order-3 lg:order-4 space-y-2 pt-2 border-t border-ivory-200">
               <div className="flex items-center justify-between text-xs uppercase tracking-wider text-charcoal-700 font-medium">
                 <span>Select Indian Size (UK): <strong className="text-charcoal-900">{selectedSize}</strong></span>
                 <button
@@ -668,7 +669,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
             </div>
 
             {/* Quantity and Purchase Buttons */}
-            <div ref={ctaRef} className="space-y-4 pt-3">
+            <div ref={ctaRef} className="order-4 lg:order-5 space-y-4 pt-3">
               <div className="flex items-center gap-4">
                 <span className="text-xs uppercase tracking-wider text-charcoal-700 font-semibold">Quantity:</span>
                 <div className="flex items-center border border-ivory-300 rounded-xs bg-white">
@@ -742,10 +743,12 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
             </div>
 
             {/* Pincode & Delivery Serviceability Widget */}
-            <PincodeEstimator />
+            <div className="order-6">
+              <PincodeEstimator />
+            </div>
 
             {/* Trust Assurances */}
-            <div className="grid grid-cols-3 gap-3 pt-4 border-t border-ivory-200 text-center">
+            <div className="order-7 grid grid-cols-3 gap-3 pt-4 border-t border-ivory-200 text-center">
               <div className="p-2.5 bg-white rounded-xs border border-ivory-200">
                 <Truck className="w-4 h-4 text-sand-500 mx-auto mb-1" />
                 <p className="text-[10px] font-semibold text-charcoal-900">Complimentary</p>
@@ -763,7 +766,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between px-3 py-2 bg-ivory-50 border border-ivory-200 rounded-xs text-[11px] text-charcoal-700">
+            <div className="order-8 flex items-center justify-between px-3 py-2 bg-ivory-50 border border-ivory-200 rounded-xs text-[11px] text-charcoal-700">
               <span className="font-medium">Accepted Payments</span>
               <span className="font-semibold text-charcoal-900">
                 {codEnabled ? 'Cash on Delivery & Prepaid (UPI / Cards)' : 'Prepaid Only (UPI / Cards / NetBanking)'}
@@ -771,7 +774,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
             </div>
 
             {/* Accordion Sections: Specs, Delivery, Return */}
-            <div className="space-y-2 pt-2 border-t border-ivory-200">
+            <div className="order-9 space-y-2 pt-2 border-t border-ivory-200">
               {/* Product Specifications */}
               <div className="border border-ivory-300 rounded-xs bg-white overflow-hidden">
                 <button
