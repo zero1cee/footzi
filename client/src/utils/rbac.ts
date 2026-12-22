@@ -12,6 +12,7 @@ export type Permission =
   | 'analytics:read'
   | 'orders:read'
   | 'orders:manage'
+  | 'orders:refund'
   | 'orders:delete'
   | 'fulfillment:read'
   | 'fulfillment:write'
@@ -42,6 +43,7 @@ const ALL_PERMISSIONS: Permission[] = [
   'analytics:read',
   'orders:read',
   'orders:manage',
+  'orders:refund',
   'orders:delete',
   'fulfillment:read',
   'fulfillment:write',

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Mail, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { authService } from '@/services/authService';
 import { Button } from '@/components/ui/Button';
+import { TurnstileWidget, useTurnstileSiteKey } from '@/components/common/TurnstileWidget';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
 export const ForgotPasswordPage: React.FC = () => {
@@ -11,15 +12,22 @@ export const ForgotPasswordPage: React.FC = () => {
   const [isSending, setIsSending] = useState(false);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileSiteKey = useTurnstileSiteKey();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (turnstileSiteKey && !turnstileToken) {
+      setError('Please complete the security check before continuing.');
+      return;
+    }
     setIsSending(true);
     try {
-      setSentMessage(await authService.forgotPassword(email.trim()));
+      setSentMessage(await authService.forgotPassword(email.trim(), turnstileToken || undefined));
     } catch (err: any) {
       setError(err.message || 'Could not send the reset email');
+      if (turnstileSiteKey) setTurnstileToken(null);
     } finally {
       setIsSending(false);
     }
@@ -65,11 +73,14 @@ export const ForgotPasswordPage: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
+                    className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-base sm:text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
                   />
-                  <Mail className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" />
+                  <Mail className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" aria-hidden="true" />
                 </div>
               </div>
+              {turnstileSiteKey && (
+                <TurnstileWidget onTokenChange={setTurnstileToken} />
+              )}
               <Button type="submit" variant="primary" size="lg" isLoading={isSending} className="w-full">
                 Send reset link
               </Button>

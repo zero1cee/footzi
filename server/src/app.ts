@@ -25,8 +25,6 @@ import { reportClientError } from './controllers/clientErrorController.js';
 import mongoose from 'mongoose';
 import { getCorsOrigins, isProduction } from './config/env.js';
 import { buildMerchantFeed, buildSitemap, injectSeo, publicBaseUrl, robotsTxt, seoForPath } from './services/seoService.js';
-import { getEmailDeliveryStatus } from './services/emailService.js';
-import { workerRegistry } from './utils/workerRunner.js';
 
 // Resolved from this file rather than process.cwd(), so the server works
 // whichever directory it is started from (src/ in dev, dist/ in production).
@@ -102,20 +100,26 @@ export const createApp = (): Express => {
       credentials: true,
     })
   );
-  // rawBody is kept so the Razorpay webhook can verify its signature over the exact bytes sent
+  // rawBody is kept ONLY on the Razorpay webhook so signature verification uses the exact bytes sent
   const keepRawBody = (req: any, _res: any, buf: Buffer) => {
     req.rawBody = buf;
   };
-  // Only the admin image upload needs a large body (a base64 photo). Everything else is capped at
-  // 100 kB, which also stops an oversized list from being used to exhaust the server's memory.
-  app.use('/api/admin/products/upload-image', express.json({ limit: '8mb', verify: keepRawBody }));
-  app.use(express.json({ limit: '100kb', verify: keepRawBody }));
+  app.use('/api/payments/webhook', express.json({ limit: '256kb', verify: keepRawBody }));
+  // The admin image upload route mounts its own 8 MB parser AFTER auth & permission checks.
+  // Everything else is capped at 100 kB to protect server memory.
+  const defaultJsonParser = express.json({ limit: '100kb' });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/api/admin/products/upload-image' || req.path === '/api/payments/webhook') {
+      return next();
+    }
+    return defaultJsonParser(req, res, next);
+  });
   // Express 5 leaves req.body undefined when a request carries no body; handlers expect an object
   app.use((req: Request, _res: Response, next: NextFunction) => {
     if (req.body === undefined) req.body = {};
     next();
   });
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.urlencoded({ extended: false, limit: '100kb' }));
   if (!isTest) {
     morgan.token('id', (req) => (req as Request).id || '-');
     // Strip query strings in production logs so single-use tokens can never leak into HTTP access logs.
@@ -130,21 +134,12 @@ export const createApp = (): Express => {
   }
   app.use('/images', express.static(path.join(SERVER_ROOT, 'public/images'), { maxAge: '7d' }));
 
-  // Liveness: the process is up. Render's health check uses this, so a database blip never restarts the server.
+  // Public liveness check: intentionally minimal so internal worker errors and email config are never exposed.
+  // Detailed diagnostics live behind authenticated GET /api/admin/health (settings:read).
   app.get('/api/health', (_req: Request, res: Response) => {
-    const emailStatus = getEmailDeliveryStatus();
     res.status(200).json({
       status: 'online',
-      service: 'Footzi Luxury Footwear API',
       timestamp: new Date().toISOString(),
-      environment: process.env.NODE_ENV || 'development',
-      uptimeSeconds: Math.round(process.uptime()),
-      workers: workerRegistry.getStatus(),
-      email: {
-        provider: emailStatus.provider,
-        ready: emailStatus.ready,
-        sandboxOnly: emailStatus.sandboxOnly,
-      },
     });
   });
 

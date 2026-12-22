@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { ReturnRequest, IReturnRequest, ReturnStatus, ReturnType, IReturnItem } from '../models/ReturnRequest.js';
 import { Order, IOrderAllocation } from '../models/Order.js';
@@ -233,14 +234,14 @@ export class ReturnService {
         type === 'return' ? returnItems.reduce((sum, item) => sum + item.price * item.quantity, 0) : 0;
 
       const returnRequest = new ReturnRequest({
-        returnNumber: `RET-AGR-${Math.floor(100000 + Math.random() * 900000)}`,
+        returnNumber: `RET-AGR-${crypto.randomInt(100000, 1000000)}`,
         order: order._id,
         user: new mongoose.Types.ObjectId(userId),
         type,
         items: returnItems,
         customerComments: customerComments || '',
         status: 'requested',
-        pickupTrackingNumber: `DLV-REV-${Math.floor(10000000 + Math.random() * 90000000)}IN`,
+        pickupTrackingNumber: `DLV-REV-${crypto.randomInt(10000000, 100000000)}IN`,
         carrier: 'Delhivery Reverse Logistics',
         refundAmount,
       });
@@ -334,7 +335,7 @@ export class ReturnService {
     if (adminNotes && !refundNote) update.adminNotes = adminNotes;
     if (status === 'replacement_dispatched') {
       update.replacementTrackingNumber =
-        replacementTrackingNumber || `DLV-EXC-${Math.floor(10000000 + Math.random() * 90000000)}IN`;
+        replacementTrackingNumber || `DLV-EXC-${crypto.randomInt(10000000, 100000000)}IN`;
     }
 
     // Only one admin action can move a request out of its current status, so the

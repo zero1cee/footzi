@@ -117,11 +117,11 @@ export const orderService = {
   },
 
   /** Asks for an email with a link back to an order. The answer is the same whether or not it exists. */
-  async requestOrderLink(orderNumber: string, email: string): Promise<string> {
+  async requestOrderLink(orderNumber: string, email: string, turnstileToken?: string): Promise<string> {
     const res = await fetch('/api/orders/lookup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderNumber, email }),
+      body: JSON.stringify({ orderNumber, email, ...(turnstileToken ? { turnstileToken } : {}) }),
     });
     return (await parseApiJson<{ message: string }>(res, 'Could not send the link')).message;
   },

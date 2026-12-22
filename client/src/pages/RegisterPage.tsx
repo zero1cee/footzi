@@ -4,6 +4,7 @@ import { Lock, Mail, User, Phone, ShieldCheck, ArrowRight, Sparkles } from 'luci
 import { useAuthStore } from '@/store/useAuthStore';
 import { Button } from '@/components/ui/Button';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
+import { TurnstileWidget, useTurnstileSiteKey } from '@/components/common/TurnstileWidget';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
 export const RegisterPage: React.FC = () => {
@@ -16,6 +17,9 @@ export const RegisterPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const turnstileSiteKey = useTurnstileSiteKey();
 
   const redirectTarget = () => {
     const fromState = (location.state as any)?.from;
@@ -26,9 +30,16 @@ export const RegisterPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
-    const success = await register(name, email, password, phone);
+    setLocalError(null);
+    if (turnstileSiteKey && !turnstileToken) {
+      setLocalError('Please complete the security check before creating your account.');
+      return;
+    }
+    const success = await register(name, email, password, phone, turnstileToken || undefined);
     if (success) {
       navigate(redirectTarget());
+    } else if (turnstileSiteKey) {
+      setTurnstileToken(null);
     }
   };
 
@@ -60,9 +71,9 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           {/* Error Banner */}
-          {error && (
+          {(localError || error) && (
             <div role="alert" className="mb-6 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xs">
-              {error}
+              {localError || error}
             </div>
           )}
 
@@ -85,72 +96,83 @@ export const RegisterPage: React.FC = () => {
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
+              <label htmlFor="register-name" className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
                 Full Name
               </label>
               <div className="relative">
                 <input
+                  id="register-name"
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Vikramaditya Sen"
-                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
+                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-base sm:text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
                 />
-                <User className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" />
+                <User className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" aria-hidden="true" />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
+              <label htmlFor="register-email" className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
                 Email Address
               </label>
               <div className="relative">
                 <input
+                  id="register-email"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="vikram@example.com"
-                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
+                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-base sm:text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
                 />
-                <Mail className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" />
+                <Mail className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" aria-hidden="true" />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
+              <label htmlFor="register-phone" className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
                 Mobile Number (for SMS & WhatsApp Dispatch Alerts)
               </label>
               <div className="relative">
                 <input
+                  id="register-phone"
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+91 98765 43210"
-                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
+                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-base sm:text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
                 />
-                <Phone className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" />
+                <Phone className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" aria-hidden="true" />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
+              <label htmlFor="register-password" className="block text-[11px] uppercase tracking-wider font-semibold text-charcoal-700 mb-1">
                 Password
               </label>
               <div className="relative">
                 <input
+                  id="register-password"
                   type="password"
                   required
                   minLength={8}
+                  maxLength={128}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 8 characters"
-                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
+                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2 pl-9 text-base sm:text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
                 />
-                <Lock className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" />
+                <Lock className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-2.5" aria-hidden="true" />
               </div>
             </div>
+
+            {turnstileSiteKey && (
+              <div className="pt-1">
+                <TurnstileWidget onTokenChange={setTurnstileToken} />
+              </div>
+            )}
 
             <Button
               type="submit"

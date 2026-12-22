@@ -33,6 +33,8 @@ export const IdempotencyKey: Model<IIdempotencyKey> = mongoose.model<IIdempotenc
  * with the same idempotency key, it either returns the recorded result or rejects with a
  * clean conflict error instead of executing the mutation twice.
  */
+const PROCESSING_LEASE_MS = 60 * 1000;
+
 export async function withIdempotency<T>(
   scope: string,
   key: string | undefined,
@@ -55,6 +57,18 @@ export async function withIdempotency<T>(
       if (existing.status === 'completed') {
         return { result: existing.response as T, replayed: true };
       }
+      // If a previous worker crashed and left a 'processing' key past the lease window, reclaim it atomically
+      const ageMs = Date.now() - new Date(existing.createdAt).getTime();
+      if (ageMs > PROCESSING_LEASE_MS) {
+        const reclaimed = await IdempotencyKey.findOneAndUpdate(
+          { _id: existing._id, status: 'processing', createdAt: existing.createdAt },
+          { $set: { createdAt: new Date() } },
+          { returnDocument: 'after' }
+        );
+        if (reclaimed) {
+          return runAndCompleteIdempotency(scope, cleanKey, work);
+        }
+      }
       await new Promise((r) => setTimeout(r, 40));
     }
 
@@ -65,6 +79,14 @@ export async function withIdempotency<T>(
     throw new Error('This request is already being processed. Please wait and refresh.');
   }
 
+  return runAndCompleteIdempotency(scope, cleanKey, work);
+}
+
+async function runAndCompleteIdempotency<T>(
+  scope: string,
+  cleanKey: string,
+  work: () => Promise<T>
+): Promise<{ result: T; replayed: boolean }> {
   try {
     const result = await work();
     await IdempotencyKey.updateOne(

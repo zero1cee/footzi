@@ -87,8 +87,8 @@ describe('Phase 3 UI: Image Lightbox & Leather Craftsmanship Inspection', () => 
     fireEvent.click(resetBtn);
     expect(screen.getByText('100%')).toBeInTheDocument();
 
-    // Keyboard navigation: Escape closes lightbox
-    fireEvent.keyDown(window, { key: 'Escape' });
+    // Keyboard navigation: Escape closes lightbox (bubbled from document via useDialogA11y)
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(handleClose).toHaveBeenCalled();
 
     // Keyboard navigation: ArrowRight triggers next

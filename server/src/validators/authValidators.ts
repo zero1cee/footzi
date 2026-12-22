@@ -13,7 +13,8 @@ export const registerSchema = z.object({
     .trim(),
   password: z
     .string(required('Password is required'))
-    .min(8, 'Password must be at least 8 characters long'),
+    .min(8, 'Password must be at least 8 characters long')
+    .max(128, 'Password is too long'),
   phone: z.string().optional(),
 });
 
@@ -25,7 +26,8 @@ export const loginSchema = z.object({
     .trim(),
   password: z
     .string(required('Password is required'))
-    .min(1, 'Password cannot be empty'),
+    .min(1, 'Password cannot be empty')
+    .max(128, 'Password is too long'),
 });
 
 export const googleAuthSchema = z.object({

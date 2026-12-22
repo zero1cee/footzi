@@ -17,11 +17,13 @@ describe('monitoring and safe failures', () => {
   });
 
   describe('health checks', () => {
-    it('liveness says the process is up and never depends on the database', async () => {
+    it('liveness says the process is up and never exposes internal diagnostics', async () => {
       const res = await request(app).get('/api/health');
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ status: 'online' });
-      expect(typeof res.body.uptimeSeconds).toBe('number');
+      expect(res.body.workers).toBeUndefined();
+      expect(res.body.email).toBeUndefined();
+      expect(res.body.uptimeSeconds).toBeUndefined();
     });
 
     it('readiness reports the database as reachable', async () => {

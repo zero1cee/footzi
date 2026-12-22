@@ -49,7 +49,7 @@ export const authService = {
     return parseApiJson<AuthResponse>(res, 'Google sign-in failed');
   },
 
-  async register(data: { name: string; email: string; password: string; phone?: string }): Promise<AuthResponse> {
+  async register(data: { name: string; email: string; password: string; phone?: string; turnstileToken?: string }): Promise<AuthResponse> {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -127,11 +127,11 @@ export const authService = {
     return parseApiJson<AuthResponse>(res, 'Failed to change your password');
   },
 
-  async forgotPassword(email: string): Promise<string> {
+  async forgotPassword(email: string, turnstileToken?: string): Promise<string> {
     const res = await fetch('/api/auth/forgot-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, ...(turnstileToken ? { turnstileToken } : {}) }),
     });
     return (await parseApiJson<{ message: string }>(res, 'Could not send the reset email')).message;
   },

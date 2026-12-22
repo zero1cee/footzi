@@ -363,6 +363,7 @@ export class ProductService {
   }
 
   async toggleProductActive(id: string): Promise<IProduct | null> {
+    if (!mongoose.isValidObjectId(id)) return null;
     const product = await Product.findById(id);
     if (!product) return null;
 

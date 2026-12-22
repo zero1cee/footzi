@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { emailService } from './emailService.js';
 import { orderService } from './orderService.js';
@@ -37,8 +38,8 @@ export class SupplierFulfillmentService {
       });
     }
 
-    const supplierOrderNumber = `SUP-AGR-${Math.floor(100000 + Math.random() * 900000)}`;
-    const trackingNumber = `DLV-AGR-${Math.floor(10000000 + Math.random() * 90000000)}IN`;
+    const supplierOrderNumber = `SUP-AGR-${crypto.randomInt(100000, 1000000)}`;
+    const trackingNumber = `DLV-AGR-${crypto.randomInt(10000000, 100000000)}IN`;
 
     // Calculate wholesale supplier items cost (approx 55% of retail price)
     const supplierItems = customerOrder.items.map((item) => {

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { Order, IOrder, IOrderAllocation, IOrderItemSnapshot, IShippingAddressSnapshot } from '../models/Order.js';
 import { Product } from '../models/Product.js';
@@ -224,7 +225,7 @@ export class OrderService {
       seenSkus.add(normSku);
     }
 
-    const orderNumber = `FTZ-AGR-${Math.floor(100000 + Math.random() * 900000)}`;
+    const orderNumber = `FTZ-AGR-${crypto.randomInt(100000, 1000000)}`;
 
     const orderItems: IOrderItemSnapshot[] = [];
     let subtotal = 0;

@@ -13,10 +13,16 @@ export const AnnouncementBar: React.FC = () => {
 
   const copyCoupon = () => {
     if (!announcement.code) return;
-    navigator.clipboard.writeText(announcement.code);
+    const code = announcement.code;
     setCopied(true);
-    toast.success(`Privilege Code "${announcement.code}" copied to clipboard!`);
+    toast.success(`Privilege Code "${code}" copied to clipboard!`);
     setTimeout(() => setCopied(false), 2500);
+    if (navigator.clipboard?.writeText) {
+      Promise.resolve(navigator.clipboard.writeText(code)).catch(() => {
+        setCopied(false);
+        toast.error(`Could not copy automatically. Use code: ${code}`);
+      });
+    }
   };
 
   return (

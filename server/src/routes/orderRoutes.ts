@@ -16,7 +16,7 @@ const router = Router();
 
 // Public: place an order without an account, or ask for a link back to one
 router.post('/guest', requireTurnstileIfConfigured, createGuestOrder);
-router.post('/lookup', lookupOrder);
+router.post('/lookup', requireTurnstileIfConfigured, lookupOrder);
 
 // Signed-in customers
 router.post('/', authenticate, rejectDemoAdminWrite, createOrder);

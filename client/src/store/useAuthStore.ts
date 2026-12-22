@@ -13,7 +13,7 @@ interface AuthState {
   login: (email: string, password: string) => Promise<boolean>;
   loginWithGoogle: (credential: string) => Promise<boolean>;
   loginAsDemo: (role?: 'patron' | 'admin') => Promise<boolean>;
-  register: (name: string, email: string, password: string, phone?: string) => Promise<boolean>;
+  register: (name: string, email: string, password: string, phone?: string, turnstileToken?: string) => Promise<boolean>;
   addAddress: (address: SavedAddress) => Promise<boolean>;
   updateProfile: (data: { name?: string; phone?: string }) => Promise<string | null>;
   updateAddress: (id: string, address: Partial<SavedAddress>) => Promise<string | null>;
@@ -108,10 +108,16 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      register: async (name, email, password, phone) => {
+      register: async (name, email, password, phone, turnstileToken) => {
         set({ isLoading: true, error: null });
         try {
-          const res = await authService.register({ name, email, password, phone });
+          const res = await authService.register({
+            name,
+            email,
+            password,
+            phone,
+            ...(turnstileToken ? { turnstileToken } : {}),
+          });
           set({
             user: res.user,
             token: res.token,

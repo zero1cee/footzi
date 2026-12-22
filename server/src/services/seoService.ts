@@ -4,10 +4,11 @@ import { cacheService } from '../utils/cache.js';
 import { supportEmail } from './emailService.js';
 import { settingsService, shippingFor } from './settingsService.js';
 
-/** Public origin of the site. APP_URL wins, then Render's URL, then sanitized request host. */
+/** Public origin of the site. APP_URL wins, then Render's URL; avoids trusting Host header in production. */
 export const publicBaseUrl = (req: Request): string => {
   const configured = process.env.APP_URL || process.env.RENDER_EXTERNAL_URL;
   if (configured) return configured.replace(/\/$/, '');
+  if (process.env.NODE_ENV === 'production') return 'https://footzi.in';
   const proto = req.protocol === 'https' ? 'https' : 'http';
   const rawHost = String(req.get('host') || 'footzi.in').replace(/[^a-zA-Z0-9.:-]/g, '');
   return `${proto}://${rawHost || 'footzi.in'}`.replace(/\/$/, '');

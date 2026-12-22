@@ -3,10 +3,9 @@ services:
     image: mongo:7.0
     container_name: footzi-mongodb
     restart: unless-stopped
-    ports:
-      - "27017:27017"
     volumes:
       - mongo-data:/data/db
+    # MongoDB stays internal to footzi-network (no public 27017 port exposed on host)
     healthcheck:
       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -30,9 +29,11 @@ services:
       - MONGODB_URI=mongodb://mongodb:27017/footzi
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in environment or .env before starting}
       - ORDER_LINK_SECRET=${ORDER_LINK_SECRET:?Set ORDER_LINK_SECRET in environment or .env before starting}
-      - CLIENT_URL=http://localhost
-      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-rzp_test_placeholder}
-      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-rzp_test_placeholder_secret}
+      - APP_URL=${APP_URL:-http://localhost}
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
     depends_on:
       mongodb:
         condition: service_healthy

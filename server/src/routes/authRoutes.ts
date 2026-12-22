@@ -15,16 +15,17 @@ import {
   resetPassword,
 } from '../controllers/authController.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireTurnstileIfConfigured } from '../middleware/turnstile.js';
 
 const router = Router();
 
 // Public auth endpoints
 router.get('/config', getAuthConfig);
-router.post('/register', register);
+router.post('/register', requireTurnstileIfConfigured, register);
 router.post('/login', login);
 router.post('/google', googleAuth);
 router.post('/logout', logout);
-router.post('/forgot-password', forgotPassword);
+router.post('/forgot-password', requireTurnstileIfConfigured, forgotPassword);
 router.post('/reset-password', resetPassword);
 
 // Protected endpoints

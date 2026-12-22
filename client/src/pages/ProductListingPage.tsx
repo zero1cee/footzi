@@ -14,6 +14,7 @@ import { ProductCard } from '@/components/ui/ProductCard';
 import { ShoeSize } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 
 const CATEGORIES = ['All', 'Sports', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'];
 const CATEGORY_META: Record<string, { title: string; description: string }> = {
@@ -58,6 +59,7 @@ const COLOR_FILTERS = [
 export const ProductListingPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const filterDialogRef = useDialogA11y<HTMLDivElement>(mobileFilterOpen, () => setMobileFilterOpen(false));
 
   const selectedCategory = searchParams.get('category') || 'All';
   const selectedBrand = searchParams.get('brand') || 'All';
@@ -570,7 +572,14 @@ export const ProductListingPage: React.FC = () => {
         <div className="fixed inset-0 z-50 overflow-hidden lg:hidden">
           <div className="absolute inset-0 bg-charcoal-950/60 backdrop-blur-sm" onClick={() => setMobileFilterOpen(false)} />
           <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-            <div className="w-screen max-w-xs bg-ivory-50 p-6 flex flex-col justify-between shadow-2xl">
+            <div
+              ref={filterDialogRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Refine catalog filters"
+              className="w-screen max-w-xs bg-ivory-50 p-6 flex flex-col justify-between shadow-2xl"
+            >
               <div className="flex flex-col min-h-0 flex-1">
                 <div className="flex items-center justify-between pb-4 border-b border-ivory-300 shrink-0">
                   <h3 className="font-serif text-lg font-medium text-charcoal-950">Refine Catalog</h3>

@@ -8,6 +8,7 @@ import { ShoeSize } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { ImageLightbox } from './ImageLightbox';
+import { SizeGuideModal } from './SizeGuideModal';
 
 export const QuickViewModal: React.FC = () => {
   const { quickViewProduct, setQuickViewProduct, addItem } = useCartStore();
@@ -16,6 +17,7 @@ export const QuickViewModal: React.FC = () => {
   const [selectedColor, setSelectedColor] = useState<{ name: string; hex: string } | null>(null);
   const [isAdded, setIsAdded] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
 
   const scrollToAngle = (index: number) => {
@@ -308,9 +310,13 @@ export const QuickViewModal: React.FC = () => {
               <div className="mb-5 sm:mb-6">
                 <div className="text-xs uppercase tracking-wider text-charcoal-700 font-medium mb-2 flex justify-between">
                   <span>Shoe Size: <strong>{selectedSize}</strong></span>
-                  <span className={`text-[11px] underline cursor-pointer ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}>
+                  <button
+                    type="button"
+                    onClick={() => setSizeGuideOpen(true)}
+                    className={`text-[11px] underline cursor-pointer ${isV62 ? 'text-[#3B664A]' : 'text-sand-600'}`}
+                  >
                     Indian Fit Guide
-                  </span>
+                  </button>
                 </div>
                 <div className="grid grid-cols-4 gap-2">
                   {quickViewProduct.sizes.map((size) => {
@@ -401,6 +407,8 @@ export const QuickViewModal: React.FC = () => {
         productName={quickViewProduct.name}
         craftsmanshipDetail={quickViewProduct.material || quickViewProduct.craftsmanshipLocation}
       />
+
+      <SizeGuideModal isOpen={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
     </div>
   );
 };

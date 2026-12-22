@@ -19,8 +19,13 @@ declare global {
   }
 }
 
-const META_PIXEL_ID = (import.meta as any).env?.VITE_META_PIXEL_ID;
-const GA4_MEASUREMENT_ID = (import.meta as any).env?.VITE_GA4_MEASUREMENT_ID;
+const RAW_META_PIXEL_ID = (import.meta as any).env?.VITE_META_PIXEL_ID;
+const RAW_GA4_MEASUREMENT_ID = (import.meta as any).env?.VITE_GA4_MEASUREMENT_ID;
+const META_PIXEL_ID = typeof RAW_META_PIXEL_ID === 'string' && /^\d{5,20}$/.test(RAW_META_PIXEL_ID.trim()) ? RAW_META_PIXEL_ID.trim() : undefined;
+const GA4_MEASUREMENT_ID =
+  typeof RAW_GA4_MEASUREMENT_ID === 'string' && /^G-[A-Z0-9]{4,20}$/i.test(RAW_GA4_MEASUREMENT_ID.trim())
+    ? RAW_GA4_MEASUREMENT_ID.trim()
+    : undefined;
 
 let metaPixelInitialized = false;
 let ga4Initialized = false;

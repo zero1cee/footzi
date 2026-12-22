@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { TurnstileWidget, useTurnstileSiteKey } from '@/components/common/TurnstileWidget';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { trackInitiateCheckout, trackPurchase } from '@/lib/analytics';
 
 interface PendingPayment {
@@ -519,6 +520,10 @@ export const CheckoutPage: React.FC = () => {
       setErrorMessage('Payment was cancelled. Reserved inventory has been released.');
     }
   };
+
+  const paymentDialogRef = useDialogA11y<HTMLDivElement>(Boolean(pendingPayment), () => {
+    if (!isVerifyingPayment) void handleCancelPayment();
+  });
 
   if (completedOrderData) {
     return (
@@ -1102,7 +1107,14 @@ export const CheckoutPage: React.FC = () => {
         {/* Interactive Razorpay Payment Modal */}
         {pendingPayment && (
           <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-charcoal-950/70 backdrop-blur-sm animate-fade-in">
-            <div className="relative bg-white max-w-md w-full rounded-xs shadow-2xl border border-ivory-300 overflow-hidden z-10 p-6 sm:p-8 space-y-6">
+            <div
+              ref={paymentDialogRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Razorpay Demo Checkout"
+              className="relative bg-white max-w-md w-full rounded-xs shadow-2xl border border-ivory-300 overflow-hidden z-10 p-6 sm:p-8 space-y-6"
+            >
               <div className="flex items-center justify-between border-b border-ivory-200 pb-3">
                 <div className="flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-sand-600" />

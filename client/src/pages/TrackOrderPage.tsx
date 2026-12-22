@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, Mail } from 'lucide-react';
 import { orderService } from '@/services/orderService';
 import { Button } from '@/components/ui/Button';
+import { TurnstileWidget, useTurnstileSiteKey } from '@/components/common/TurnstileWidget';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 
 /** For customers without an account (or who lost the email): asks for a link back to the order by email. */
@@ -14,15 +15,22 @@ export const TrackOrderPage: React.FC = () => {
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileSiteKey = useTurnstileSiteKey();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (turnstileSiteKey && !turnstileToken) {
+      setError('Please complete the security check before continuing.');
+      return;
+    }
     setSending(true);
     try {
-      setMessage(await orderService.requestOrderLink(orderNumber.trim(), email.trim()));
+      setMessage(await orderService.requestOrderLink(orderNumber.trim(), email.trim(), turnstileToken || undefined));
     } catch (err: any) {
       setError(err.message || 'Could not send the link');
+      if (turnstileSiteKey) setTurnstileToken(null);
     } finally {
       setSending(false);
     }
@@ -62,7 +70,7 @@ export const TrackOrderPage: React.FC = () => {
                   onChange={(e) => setOrderNumber(e.target.value)}
                   placeholder="FTZ-AGR-123456"
                   autoComplete="off"
-                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2.5 text-xs text-charcoal-900 uppercase placeholder:normal-case rounded-xs focus:outline-none focus:border-charcoal-900"
+                  className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2.5 text-base sm:text-xs text-charcoal-900 uppercase placeholder:normal-case rounded-xs focus:outline-none focus:border-charcoal-900"
                 />
               </div>
               <div>
@@ -74,11 +82,14 @@ export const TrackOrderPage: React.FC = () => {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2.5 pl-9 text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
+                    className="w-full bg-ivory-50 border border-ivory-300 px-3 py-2.5 pl-9 text-base sm:text-xs text-charcoal-900 rounded-xs focus:outline-none focus:border-charcoal-900"
                   />
                   <Mail className="w-4 h-4 text-charcoal-400 absolute left-2.5 top-3" aria-hidden="true" />
                 </div>
               </div>
+              {turnstileSiteKey && (
+                <TurnstileWidget onTokenChange={setTurnstileToken} />
+              )}
               <Button type="submit" variant="primary" size="lg" isLoading={sending} className="w-full">
                 Email me the link
               </Button>
@@ -95,10 +106,11 @@ export const TrackOrderPage: React.FC = () => {
             <div className="flex gap-2">
               <input
                 type="text"
+                aria-label="Delhivery AWB tracking number"
                 value={delhiveryAwb}
                 onChange={(e) => setDelhiveryAwb(e.target.value)}
                 placeholder="Enter Delhivery AWB number..."
-                className="flex-1 bg-ivory-50 border border-ivory-300 px-3 py-2 text-xs text-charcoal-900 uppercase placeholder:normal-case rounded-xs focus:outline-none focus:border-charcoal-900"
+                className="flex-1 bg-ivory-50 border border-ivory-300 px-3 py-2 text-base sm:text-xs text-charcoal-900 uppercase placeholder:normal-case rounded-xs focus:outline-none focus:border-charcoal-900"
               />
               <a
                 href={delhiveryAwb.trim() ? `https://www.delhivery.com/track/package/${encodeURIComponent(delhiveryAwb.trim())}` : '#'}

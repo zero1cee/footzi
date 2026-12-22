@@ -207,7 +207,11 @@ describe('Shop settings', () => {
 
         const healthOff = await request(app).get('/api/health');
         expect(healthOff.status).toBe(200);
-        expect(healthOff.body.email).toEqual({ provider: 'none', ready: false, sandboxOnly: false });
+        expect(healthOff.body.email).toBeUndefined();
+
+        const adminHealthOff = await request(app).get('/api/admin/health').set(auth(adminToken));
+        expect(adminHealthOff.status).toBe(200);
+        expect(adminHealthOff.body.email).toEqual({ provider: 'none', ready: false, sandboxOnly: false });
 
         const noProviderTest = await request(app).post('/api/admin/email-test').set(auth(adminToken)).send({});
         expect(noProviderTest.status).toBe(400);

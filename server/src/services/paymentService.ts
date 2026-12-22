@@ -346,10 +346,13 @@ export class PaymentService {
     const hasRealSecret = Boolean(secret) && !secret.includes('placeholder');
 
     if (hasRealSecret) {
+      if (!rawBody || rawBody.length === 0) {
+        throw new Error('Webhook signature verification requires the raw request body');
+      }
       // Razorpay signs the exact bytes it sent, so verify against the raw body
       const expectedSignature = crypto
         .createHmac('sha256', secret)
-        .update(rawBody ?? Buffer.from(JSON.stringify(body)))
+        .update(rawBody)
         .digest('hex');
 
       if (!safeEqual(expectedSignature, webhookSignature)) {
@@ -411,7 +414,13 @@ export class PaymentService {
         // Only an authenticated webhook may confirm an order. In demo mode the
         // webhook is unauthenticated, so it is recorded but never trusted to pay.
         if (hasRealSecret && order) {
-          if (paymentEntity.amount !== Math.round(order.total * 100)) {
+          if (paymentEntity.currency && paymentEntity.currency !== 'INR') {
+            await Payment.updateOne(
+              { _id: payment._id },
+              { $set: { failureReason: `Unexpected currency: ${paymentEntity.currency}` } }
+            );
+            console.error(`[Razorpay Webhook] Currency mismatch on order ${order.orderNumber}: ${paymentEntity.currency}`);
+          } else if (paymentEntity.amount !== Math.round(order.total * 100)) {
             await Payment.updateOne(
               { _id: payment._id },
               { $set: { failureReason: 'Captured amount does not match the order total' } }

@@ -1,6 +1,7 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import {
   getDashboardAnalytics,
+  getSystemHealthAdmin,
   getAllOrdersAdmin,
   getOrderDetailAdmin,
   cancelOrderAdmin,
@@ -64,10 +65,11 @@ router.get('/analytics', requirePermission('analytics:read'), getDashboardAnalyt
 router.get('/orders', requirePermission('orders:read'), getAllOrdersAdmin);
 router.get('/orders/:id', requirePermission('orders:read'), getOrderDetailAdmin);
 router.post('/orders/:id/cancel', requirePermission('orders:manage'), cancelOrderAdmin);
-router.post('/orders/:id/refund', requirePermission('orders:manage'), refundCancelledOrderAdmin);
+router.post('/orders/:id/refund', requirePermission('orders:refund'), refundCancelledOrderAdmin);
 router.delete('/orders/:id', requirePermission('orders:delete'), deleteOrderAdmin);
 
-// Shop settings (shipping rules, expiry, return window, announcement banner, email status)
+// Shop settings & authenticated system diagnostics
+router.get('/health', requirePermission('settings:read'), getSystemHealthAdmin);
 router.get('/settings', requirePermission('settings:read'), getSettingsAdmin);
 router.put('/settings', requirePermission('settings:write'), updateSettingsAdmin);
 router.get('/email-status', requirePermission('settings:read'), getEmailStatusAdmin);
@@ -128,7 +130,12 @@ router.post('/products', requirePermission('catalog:write'), createProductAdmin)
 router.put('/products/:id', requirePermission('catalog:write'), updateProductAdmin);
 router.delete('/products/:id', requirePermission('catalog:write'), deleteProductAdmin);
 router.patch('/products/:id/toggle-active', requirePermission('catalog:write'), toggleProductActiveAdmin);
-router.post('/products/upload-image', requirePermission('catalog:write'), uploadProductImageAdmin);
+router.post(
+  '/products/upload-image',
+  requirePermission('catalog:write'),
+  express.json({ limit: '8mb' }),
+  uploadProductImageAdmin
+);
 router.post('/products/populate-reviews', requirePermission('catalog:write'), populateProductReviewsAdmin);
 
 // Coupons

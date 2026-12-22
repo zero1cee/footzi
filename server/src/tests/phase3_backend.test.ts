@@ -10,6 +10,7 @@ import { WebhookEvent } from '../models/WebhookEvent.js';
 import { Payment } from '../models/Payment.js';
 import { RAZORPAY_CONFIG } from '../config/razorpay.js';
 import { deliver } from '../services/emailService.js';
+import { User } from '../models/User.js';
 
 describe('Phase 3 Backend: Resilient Workers, Retries & Webhook Idempotency', () => {
   let app: any;
@@ -265,7 +266,7 @@ describe('Phase 3 Backend: Resilient Workers, Retries & Webhook Idempotency', ()
       });
     });
 
-    it('records errors without crashing and exposes worker telemetry on /api/health', async () => {
+    it('records errors without crashing and exposes worker telemetry on authenticated /api/admin/health only', async () => {
       const res = await workerRegistry.run('failing-job', async () => {
         throw new Error('DB timeout during sweep');
       });
@@ -276,14 +277,30 @@ describe('Phase 3 Backend: Resilient Workers, Retries & Webhook Idempotency', ()
         error: 'DB timeout during sweep',
       });
 
-      const healthRes = await request(app).get('/api/health');
-      expect(healthRes.status).toBe(200);
-      expect(healthRes.body.workers).toBeDefined();
-      expect(healthRes.body.workers['failing-job']).toMatchObject({
-        runCount: 1,
-        errorCount: 1,
-        lastError: 'DB timeout during sweep',
+      const publicHealth = await request(app).get('/api/health');
+      expect(publicHealth.status).toBe(200);
+      expect(publicHealth.body.workers).toBeUndefined();
+
+      const adminEmail = `p3-health-${Date.now()}@example.com`;
+      const adminUser = await User.create({
+        name: 'Health Admin',
+        email: adminEmail,
+        passwordHash: 'Password123!',
+        role: 'admin',
       });
+      try {
+        const token = adminUser.generateAuthToken();
+        const healthRes = await request(app).get('/api/admin/health').set('Authorization', `Bearer ${token}`);
+        expect(healthRes.status).toBe(200);
+        expect(healthRes.body.workers).toBeDefined();
+        expect(healthRes.body.workers['failing-job']).toMatchObject({
+          runCount: 1,
+          errorCount: 1,
+          lastError: 'DB timeout during sweep',
+        });
+      } finally {
+        await User.deleteOne({ _id: adminUser._id });
+      }
     });
   });
 });

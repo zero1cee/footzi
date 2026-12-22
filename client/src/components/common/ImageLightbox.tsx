@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, Sparkles } from 'lucide-react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 
 export interface ImageLightboxProps {
   isOpen: boolean;
@@ -33,15 +34,8 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
     setPan({ x: 0, y: 0 });
   }, [currentIndex, isOpen]);
 
-  // Lock body scroll while lightbox is open
-  useEffect(() => {
-    if (!isOpen) return;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [isOpen]);
+  // Lock body scroll, trap focus, and handle Escape via shared dialog stack
+  const dialogRef = useDialogA11y<HTMLDivElement>(isOpen && images.length > 0, onClose);
 
   const handlePrev = useCallback(() => {
     if (images.length <= 1) return;
@@ -60,9 +54,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      } else if (e.key === 'ArrowLeft') {
+      if (e.key === 'ArrowLeft') {
         handlePrev();
       } else if (e.key === 'ArrowRight') {
         handleNext();
@@ -176,6 +168,8 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={`Fullscreen craftsmanship view: ${productName}`}

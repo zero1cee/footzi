@@ -21,6 +21,26 @@ import { locationInventoryService } from '../services/locationInventoryService.j
 import { createProductSchema, updateProductSchema } from '../validators/productValidators.js';
 import { cloudinaryService, UploadError } from '../services/cloudinaryService.js';
 import { populateMissingProductReviews } from '../services/reviewSeedService.js';
+import { getEmailDeliveryStatus } from '../services/emailService.js';
+import { workerRegistry } from '../utils/workerRunner.js';
+
+/** Authenticated diagnostics endpoint (moved off public /api/health to prevent leaking internals). */
+export const getSystemHealthAdmin = async (_req: AuthRequest, res: Response): Promise<void> => {
+  const emailStatus = getEmailDeliveryStatus();
+  res.status(200).json({
+    status: 'online',
+    service: 'Footzi Luxury Footwear API',
+    timestamp: new Date().toISOString(),
+    environment: process.env.NODE_ENV || 'development',
+    uptimeSeconds: Math.round(process.uptime()),
+    workers: workerRegistry.getStatus(),
+    email: {
+      provider: emailStatus.provider,
+      ready: emailStatus.ready,
+      sandboxOnly: emailStatus.sandboxOnly,
+    },
+  });
+};
 
 export const getDashboardAnalytics = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
@@ -164,14 +184,33 @@ export const getSupplierOrders = async (_req: AuthRequest, res: Response): Promi
 export const fulfillSupplierOrder = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(404).json({ error: 'Supplier order not found' });
+      return;
+    }
     const { status, note } = req.body;
 
-    if (!status) {
+    if (!status || typeof status !== 'string') {
       res.status(400).json({ error: 'Target supplier status is required' });
       return;
     }
+    const cleanNote = typeof note === 'string' ? note.trim().slice(0, 500) : undefined;
 
-    const updated = await supplierFulfillmentService.transitionSupplierOrderStatus(id, status, note);
+    if (status === 'cancelled' && !hasPermission(req.user?.role, 'orders:refund')) {
+      const existing = await SupplierOrder.findById(id).select('customerOrder').lean();
+      if (existing) {
+        const linked = await Order.findById(existing.customerOrder).select('paymentStatus').lean();
+        if (linked?.paymentStatus === 'paid') {
+          res.status(403).json({
+            error: 'Insufficient permissions: requires orders:refund.',
+            message: 'Cancelling a paid workshop order issues a refund and requires orders:refund permission.',
+          });
+          return;
+        }
+      }
+    }
+
+    const updated = await supplierFulfillmentService.transitionSupplierOrderStatus(id, status as any, cleanNote);
     res.status(200).json({
       message: `Supplier order successfully transitioned to ${status}`,
       supplierOrder: updated,
@@ -250,6 +289,13 @@ export const cancelOrderAdmin = async (req: AuthRequest, res: Response): Promise
     let updated: any;
     const isCodConfirmed =
       order.paymentDetails?.method === 'cod' && ['confirmed', 'processing'].includes(order.orderStatus);
+    if (order.paymentStatus === 'paid' && !hasPermission(req.user?.role, 'orders:refund')) {
+      res.status(403).json({
+        error: 'Insufficient permissions: requires orders:refund.',
+        message: 'Cancelling a paid order issues a refund and requires orders:refund permission.',
+      });
+      return;
+    }
     if (order.paymentStatus === 'paid' || isCodConfirmed) {
       updated = await orderService.cancelPaidOrder(order._id, { reason });
     } else {
@@ -397,12 +443,12 @@ export const updateInventoryStockAdmin = async (req: AuthRequest, res: Response)
 export const uploadProductImageAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { image } = req.body;
-    if (!image) {
-      res.status(400).json({ error: 'Image data or URL is required for Cloudinary upload' });
+    if (!image || typeof image !== 'string') {
+      res.status(400).json({ error: 'Image data or URL string is required for Cloudinary upload' });
       return;
     }
 
-    const uploadResult = await cloudinaryService.uploadProductImage(String(image), 'footzi/products');
+    const uploadResult = await cloudinaryService.uploadProductImage(image, 'footzi/products');
 
     res.status(200).json({
       message: 'Product image successfully uploaded and optimized via Cloudinary CDN',
@@ -416,7 +462,12 @@ export const uploadProductImageAdmin = async (req: AuthRequest, res: Response): 
 /** Retries the refund for a cancelled order whose automatic refund failed. Safe to repeat. */
 export const refundCancelledOrderAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const order = await Order.findById(req.params.id);
+    const id = req.params.id as string;
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(404).json({ error: 'Order not found' });
+      return;
+    }
+    const order = await Order.findById(id);
     if (!order) {
       res.status(404).json({ error: 'Order not found' });
       return;

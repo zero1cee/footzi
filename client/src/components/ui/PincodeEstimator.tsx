@@ -17,9 +17,10 @@ export interface PincodeEstimate {
 
 const PINCODE_MAP: { prefix: RegExp; city: string; state: string; zone: PincodeEstimate['zone']; daysMin: number; daysMax: number; isExpress: boolean }[] = [
   { prefix: /^282/, city: 'Agra', state: 'Uttar Pradesh', zone: 'Local', daysMin: 1, daysMax: 1, isExpress: true },
+  // Match specific Noida pincodes BEFORE the broader 201 Western UP prefix so Noida is not shadowed
+  { prefix: /^(121|122|201301|201302|201303|201304)/, city: 'Gurugram / Noida', state: 'NCR', zone: 'NCR/North', daysMin: 1, daysMax: 2, isExpress: true },
   { prefix: /^(201|202|203|204|281|283)/, city: 'Western UP / Mathura / Aligarh', state: 'Uttar Pradesh', zone: 'Local', daysMin: 1, daysMax: 2, isExpress: true },
   { prefix: /^110/, city: 'Delhi NCR', state: 'Delhi', zone: 'NCR/North', daysMin: 1, daysMax: 2, isExpress: true },
-  { prefix: /^(121|122|201301|201302|201303|201304)/, city: 'Gurugram / Noida', state: 'NCR', zone: 'NCR/North', daysMin: 1, daysMax: 2, isExpress: true },
   { prefix: /^(226|208)/, city: 'Lucknow / Kanpur', state: 'Uttar Pradesh', zone: 'NCR/North', daysMin: 1, daysMax: 2, isExpress: true },
   { prefix: /^302/, city: 'Jaipur', state: 'Rajasthan', zone: 'NCR/North', daysMin: 2, daysMax: 3, isExpress: true },
   { prefix: /^160/, city: 'Chandigarh', state: 'Punjab', zone: 'NCR/North', daysMin: 2, daysMax: 3, isExpress: true },
@@ -39,8 +40,11 @@ export const calculateEstimate = (pincode: string): PincodeEstimate | null => {
   const match = PINCODE_MAP.find((m) => m.prefix.test(clean));
 
   const now = new Date();
-  // Cutoff 2:00 PM: orders after 2 PM ship the next day
-  const cutoffPassed = now.getHours() >= 14;
+  // Cutoff 2:00 PM IST (Asia/Kolkata): orders after 14:00 IST ship the next business day
+  const istHour = Number(
+    new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }).format(now)
+  );
+  const cutoffPassed = istHour >= 14;
   const dispatchDelay = cutoffPassed ? 1 : 0;
 
   if (match) {
