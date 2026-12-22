@@ -352,11 +352,11 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   }, [product.id, product.slug, product.name, product.price, rememberViewed]);
 
   return (
-    <div className="py-8 md:py-12 bg-ivory-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="py-3 sm:py-5 lg:py-12 bg-ivory-100">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
         
         {/* Breadcrumb */}
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs uppercase tracking-widest text-charcoal-400 mb-6">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 lg:gap-2 text-[10px] lg:text-xs uppercase tracking-widest text-charcoal-400 mb-2.5 lg:mb-6">
           <Link to="/" className="hover:text-charcoal-900 transition-colors">Home</Link>
           <span>/</span>
           <Link to="/shop" className="hover:text-charcoal-900 transition-colors">Shop</Link>
@@ -369,12 +369,12 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
         </nav>
 
         {/* Product Core Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 lg:gap-12 items-start">
           
           {/* Left Column: Horizontal Roll-Over Gallery with Fixed Badge & Inspect Overlay */}
-          <div className="lg:col-span-6 lg:sticky lg:top-24">
+          <div className="lg:col-span-6 lg:sticky lg:top-24 relative">
             <div
-              className="w-full h-[320px] sm:h-[420px] lg:h-[min(64vh,520px)] rounded-[22px] overflow-hidden bg-white border border-ivory-200 shadow-sm relative group"
+              className="w-full h-[215px] sm:h-[300px] lg:h-[min(64vh,520px)] rounded-[20px] lg:rounded-[22px] overflow-hidden bg-white border border-ivory-200 shadow-sm relative group"
               onMouseEnter={() => setIsHoverZooming(true)}
               onMouseLeave={() => setIsHoverZooming(false)}
               onMouseMove={handleMouseMove}
@@ -392,7 +392,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                       setActiveImageIndex(idx);
                       setLightboxOpen(true);
                     }}
-                    className="w-full h-full shrink-0 snap-start snap-always flex items-center justify-center p-4 sm:p-6 cursor-pointer"
+                    className="w-full h-full shrink-0 snap-start snap-always flex items-center justify-center p-2.5 sm:p-4 lg:p-6 cursor-pointer"
                   >
                     <img
                       decoding="async"
@@ -442,20 +442,20 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                   e.stopPropagation();
                   setLightboxOpen(true);
                 }}
-                className={`absolute bottom-4 right-4 bg-charcoal-950/85 hover:bg-charcoal-900 text-ivory-100 backdrop-blur-xs px-3 py-1.5 rounded-full text-[11px] font-medium tracking-wider flex items-center gap-1.5 shadow-md border border-sand-500/40 transition-all hover:scale-105 cursor-pointer z-10 ${
+                className={`absolute bottom-2.5 right-2.5 lg:bottom-4 lg:right-4 bg-charcoal-950/85 hover:bg-charcoal-900 text-ivory-100 backdrop-blur-xs px-2.5 py-1 lg:px-3 lg:py-1.5 rounded-full text-[10px] lg:text-[11px] font-medium tracking-wider flex items-center gap-1 lg:gap-1.5 shadow-md border border-sand-500/40 transition-all hover:scale-105 cursor-pointer z-10 ${
                   isHoverZooming ? 'opacity-0 pointer-events-none' : 'opacity-100'
                 }`}
                 aria-label="Inspect craftsmanship"
               >
-                <Maximize2 className="w-3.5 h-3.5 text-sand-400" />
+                <Maximize2 className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sand-400" />
                 <span>Inspect</span>
               </button>
             </div>
 
-            {/* Horizontal Angle Control Bar below the image */}
+            {/* Angle Control Bar: overlaid compact pill on mobile/tablet, below image on desktop */}
             {product.images.length > 1 && (
-              <div className="mt-3 flex items-center justify-center">
-                <div className="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-[#E5E8E3] shadow-xs">
+              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 lg:static lg:translate-x-0 lg:mt-3 flex items-center justify-center z-10">
+                <div className="inline-flex items-center gap-1.5 lg:gap-2 bg-white/95 backdrop-blur-xs px-2.5 py-1 lg:px-3 lg:py-1.5 rounded-full border border-[#E5E8E3] shadow-xs">
                   <button
                     type="button"
                     onClick={() => scrollToAngle(Math.max(0, activeImageIndex - 1))}
@@ -496,7 +496,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
           </div>
 
           {/* Right Column: Buying Options & Details */}
-          <div className="lg:col-span-6 flex flex-col justify-start gap-6">
+          <div className="lg:col-span-6 flex flex-col justify-start gap-3 sm:gap-4 lg:gap-6">
             <div className="order-1">
               {/* Origin & Brand badge (desktop only) */}
               <div className="hidden lg:inline-flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-widest text-sand-600 font-semibold mb-2">
@@ -506,13 +506,15 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 <span>{product.craftsmanshipLocation}</span>
               </div>
 
-              <h1 className="font-serif text-3xl sm:text-4xl font-medium text-charcoal-950 leading-tight">
+              <h1 className="font-serif text-xl sm:text-3xl lg:text-4xl font-medium text-charcoal-950 leading-tight">
                 {product.name}
               </h1>
-              <p className="text-xs text-charcoal-500 mt-1">{product.subtitle}</p>
+              {product.subtitle && (
+                <p className="hidden lg:block text-xs text-charcoal-500 mt-1">{product.subtitle}</p>
+              )}
 
               {/* Rating & Verified Stock / SKU Summary */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-xs">
+              <div className="flex flex-wrap items-center gap-x-2.5 lg:gap-x-3 gap-y-0.5 lg:gap-y-1 mt-1.5 lg:mt-3 text-[11px] lg:text-xs">
                 {displayReviewCount > 0 ? (
                   <div className="flex items-center gap-1.5">
                     <span className="flex items-center text-charcoal-800 font-semibold">
@@ -532,28 +534,28 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 </span>
                 {activeSku && (
                   <>
-                    <span className="text-charcoal-300" aria-hidden="true">•</span>
-                    <span className="text-charcoal-500 font-mono text-[11px]">SKU: {activeSku}</span>
+                    <span className="hidden sm:inline text-charcoal-300" aria-hidden="true">•</span>
+                    <span className="hidden sm:inline text-charcoal-500 font-mono text-[11px]">SKU: {activeSku}</span>
                   </>
                 )}
               </div>
 
               {/* Price */}
-              <div className="flex items-baseline gap-3 mt-5">
-                <span className="text-2xl font-bold text-charcoal-950 font-sans">
+              <div className="flex items-baseline gap-2.5 lg:gap-3 mt-2.5 lg:mt-5">
+                <span className="text-xl lg:text-2xl font-bold text-charcoal-950 font-sans">
                   {formatINR(activePrice)}
                 </span>
                 {product.originalPrice > activePrice && (
-                  <span className="text-sm text-charcoal-400 line-through">
+                  <span className="text-xs lg:text-sm text-charcoal-400 line-through">
                     {formatINR(product.originalPrice)}
                   </span>
                 )}
                 {product.discountPercent > 0 && (
-                  <span className="text-xs font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-xs">
+                  <span className="text-[11px] lg:text-xs font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-xs">
                     Save {product.discountPercent}%
                   </span>
                 )}
-                <span className="text-[11px] text-charcoal-500 font-normal ml-auto">
+                <span className="text-[10px] lg:text-[11px] text-charcoal-500 font-normal ml-auto">
                   Taxes Included
                 </span>
               </div>
@@ -566,11 +568,11 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
 
             {/* Color Swatches */}
             {product.colors.length > 0 && (
-              <div className="order-2 lg:order-3 space-y-2 pt-2 border-t border-ivory-200">
-                <div className="flex items-center justify-between text-xs uppercase tracking-wider text-charcoal-700 font-medium">
+              <div className="order-2 lg:order-3 space-y-1.5 lg:space-y-2 pt-2 border-t border-ivory-200">
+                <div className="flex items-center justify-between text-[11px] lg:text-xs uppercase tracking-wider text-charcoal-700 font-medium">
                   <span>Selected Shade: <strong className="text-charcoal-900">{selectedColor.name}</strong></span>
                 </div>
-                <div className="flex gap-2.5">
+                <div className="flex gap-2 lg:gap-2.5">
                   {product.colors.map((c) => (
                     <button
                       key={c.name}
@@ -583,7 +585,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                           setSelectedSize(product.sizes.find((s) => sizesForColour.includes(s)) ?? sizesForColour[0]);
                         }
                       }}
-                      className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${
+                      className={`w-7 h-7 lg:w-8 lg:h-8 rounded-full border-2 flex items-center justify-center transition-all ${
                         selectedColor.name === c.name
                           ? 'border-charcoal-900 ring-2 ring-sand-400/50 scale-105'
                           : 'border-white hover:scale-105'
@@ -601,18 +603,18 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
             )}
 
             {/* Shoe Size Selector */}
-            <div className="order-3 lg:order-4 space-y-2 pt-2 border-t border-ivory-200">
-              <div className="flex items-center justify-between text-xs uppercase tracking-wider text-charcoal-700 font-medium">
+            <div className="order-3 lg:order-4 space-y-1.5 lg:space-y-2 pt-2 border-t border-ivory-200">
+              <div className="flex items-center justify-between text-[11px] lg:text-xs uppercase tracking-wider text-charcoal-700 font-medium">
                 <span>Select Indian Size (UK): <strong className="text-charcoal-900">{selectedSize}</strong></span>
                 <button
                   type="button"
                   onClick={() => setSizeGuideOpen(true)}
-                  className="text-[11px] text-sand-600 underline flex items-center gap-1 hover:text-sand-800 py-2"
+                  className="text-[11px] text-sand-600 underline flex items-center gap-1 hover:text-sand-800 py-0.5 lg:py-2"
                 >
                   <Ruler className="w-3 h-3" /> Indian Fit Guide
                 </button>
               </div>
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+              <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5 lg:gap-2">
                 {product.sizes.map((size) => {
                   const variant = product.variants.find(
                     (v) => v.size === size && v.color === selectedColor.name
@@ -627,7 +629,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                       aria-label={isAvailable ? size : variant ? `${size}, sold out` : `${size}, not made in ${selectedColor.name}`}
                       aria-pressed={selectedSize === size}
                       onClick={() => setSelectedSize(size)}
-                      className={`py-2.5 text-xs font-semibold rounded-xs border transition-all ${
+                      className={`py-1.5 sm:py-2 lg:py-2.5 text-[11px] lg:text-xs font-semibold rounded-xs border transition-all ${
                         selectedSize === size
                           ? 'bg-charcoal-900 text-white border-charcoal-900 shadow-sm'
                           : isAvailable
@@ -669,27 +671,27 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
             </div>
 
             {/* Quantity and Purchase Buttons */}
-            <div ref={ctaRef} className="order-4 lg:order-5 space-y-4 pt-3">
-              <div className="flex items-center gap-4">
-                <span className="text-xs uppercase tracking-wider text-charcoal-700 font-semibold">Quantity:</span>
+            <div ref={ctaRef} className="order-4 lg:order-5 space-y-2 lg:space-y-4 pt-1 lg:pt-3">
+              <div className="flex items-center gap-3 lg:gap-4">
+                <span className="text-[11px] lg:text-xs uppercase tracking-wider text-charcoal-700 font-semibold">Quantity:</span>
                 <div className="flex items-center border border-ivory-300 rounded-xs bg-white">
                   <button
                     type="button"
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
                     disabled={quantity <= 1}
-                    className="p-3 text-charcoal-600 hover:text-charcoal-950 disabled:opacity-30"
+                    className="p-2 lg:p-3 text-charcoal-600 hover:text-charcoal-950 disabled:opacity-30"
                     aria-label="Decrease quantity"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
-                  <span className="px-4 text-xs font-bold text-charcoal-900 select-none">
+                  <span className="px-3 lg:px-4 text-xs font-bold text-charcoal-900 select-none">
                     {quantity}
                   </span>
                   <button
                     type="button"
                     onClick={() => setQuantity(Math.min(availableStock, quantity + 1))}
                     disabled={quantity >= availableStock}
-                    className="p-3 text-charcoal-600 hover:text-charcoal-950 disabled:opacity-30"
+                    className="p-2 lg:p-3 text-charcoal-600 hover:text-charcoal-950 disabled:opacity-30"
                     aria-label="Increase quantity"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -697,13 +699,13 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 </div>
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex gap-2 lg:gap-3">
                 <Button
                   variant="primary"
                   size="lg"
                   disabled={isOutOfStock}
                   onClick={handleAddToCart}
-                  className="flex-1 flex items-center justify-center gap-2"
+                  className="flex-1 flex items-center justify-center gap-2 !py-2.5 lg:!py-3.5 !text-xs lg:!text-sm"
                 >
                   {isAddedFeedback ? (
                     <>
@@ -721,10 +723,10 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 <button
                   onClick={() => toggleWishlist(product.id)}
                   aria-label="Wishlist toggle"
-                  className="w-13 h-13 rounded-xs border border-charcoal-300 hover:border-charcoal-900 bg-white flex items-center justify-center text-charcoal-800 transition-colors"
+                  className="w-10 h-10 lg:w-13 lg:h-13 rounded-xs border border-charcoal-300 hover:border-charcoal-900 bg-white flex items-center justify-center text-charcoal-800 transition-colors shrink-0"
                 >
                   <Heart
-                    className={`w-5 h-5 ${
+                    className={`w-4 h-4 lg:w-5 lg:h-5 ${
                       wishlisted ? 'fill-red-600 text-red-600' : 'text-charcoal-800'
                     }`}
                   />
@@ -736,7 +738,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 size="lg"
                 disabled={isOutOfStock}
                 onClick={handleBuyNow}
-                className="w-full flex items-center justify-center gap-2"
+                className="w-full flex items-center justify-center gap-2 !py-2.5 lg:!py-3.5 !text-xs lg:!text-sm"
               >
                 Instant Buy Now <ArrowRight className="w-4 h-4" />
               </Button>
