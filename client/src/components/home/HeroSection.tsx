@@ -194,21 +194,21 @@ export const HeroSection: React.FC = () => {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
             {/* Left Bento Editorial Card */}
-            <div className="lg:col-span-7 bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-8 lg:p-10 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-5 sm:gap-7">
+            <div className="lg:col-span-7 bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 lg:p-10 border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-5 sm:gap-6">
               <div className="space-y-3 sm:space-y-4">
                 <span className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-[#E3F2E7] text-[#2F6242] text-[11px] sm:text-xs font-semibold">
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   Agra Leathercraft • Contemporary Design
                 </span>
-                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-[#181A18] leading-[1.1]">
+                <h1 className="text-2xl sm:text-4xl lg:text-[2.75rem] xl:text-5xl font-semibold tracking-tight text-[#181A18] leading-[1.1]">
                   The Architectural Shoe. Handcrafted in Agra, Designed for Now.
                 </h1>
-                <p className="text-xs sm:text-sm lg:text-base text-[#5E635D] max-w-xl leading-relaxed">
-                  At Footzi, we bring you genuine quality, authentic craftsmanship, and premium footwear at prices that make sense. Through our direct relationships with established footwear manufacturers in Agra, we source carefully crafted sneakers, leather loafers, oxfords, and boots straight from the manufacturing ecosystem. By cutting out unnecessary intermediaries and excessive retail markups, we make quality footwear more accessible without compromising on materials, comfort, or design. Experience the difference of factory-direct sourcing, where exceptional quality meets honest pricing.
+                <p className="text-[13px] sm:text-sm lg:text-[15px] text-[#5E635D] max-w-2xl leading-[1.65] text-pretty">
+                  At Footzi, we bring you genuine quality and contemporary footwear sourced directly from trusted manufacturers in Agra. By eliminating unnecessary intermediaries and retail markups, we deliver premium craftsmanship, exceptional comfort, and authentic designs at honest, factory-direct prices.
                 </p>
               </div>
 
-              <div className="space-y-5 sm:space-y-6">
+              <div className="space-y-4 sm:space-y-5">
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <Link
                     to="/shop"
