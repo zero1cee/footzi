@@ -288,7 +288,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile
               compactMobile ? 'hidden sm:block' : 'block'
             } text-[10px] uppercase tracking-wider text-charcoal-500 font-medium shrink-0`}
           >
-            {product.sizes.length} Sizes
+            {product.sizes.length} {product.sizes.length === 1 ? 'Size' : 'Sizes'}
           </div>
         </div>
       </div>
