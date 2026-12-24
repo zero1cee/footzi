@@ -204,7 +204,7 @@ export const HeroSection: React.FC = () => {
                   The Architectural Shoe. Handcrafted in Agra, Designed for Now.
                 </h1>
                 <p className="text-xs sm:text-sm lg:text-base text-[#5E635D] max-w-xl leading-relaxed">
-                  Footzi trendy sneakers, full-grain leather loafers, oxfords, and boots engineered with anatomic memory footbeds for discerning modern India.
+                  At Footzi, we bring you genuine quality, authentic craftsmanship, and premium footwear at prices that make sense. Through our direct relationships with established footwear manufacturers in Agra, we source carefully crafted sneakers, leather loafers, oxfords, and boots straight from the manufacturing ecosystem. By cutting out unnecessary intermediaries and excessive retail markups, we make quality footwear more accessible without compromising on materials, comfort, or design. Experience the difference of factory-direct sourcing, where exceptional quality meets honest pricing.
                 </p>
               </div>
 
