@@ -47,14 +47,48 @@ const CATEGORY_META: Record<string, { title: string; description: string }> = {
 const BRANDS = ['All', 'Footzi Atelier', 'Footzi Studio', 'Footzi Performance'];
 const SIZES: ShoeSize[] = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
 
-const COLOR_FILTERS = [
-  { name: 'Vintage Tan', hex: '#8C4E28' },
-  { name: 'Imperial Onyx', hex: '#1C1C1C' },
-  { name: 'Warm Chalk', hex: '#FAF7F0' },
-  { name: 'Cognac Amber', hex: '#8C3D15' },
-  { name: 'Desert Camel', hex: '#A37C4C' },
-  { name: 'Sand Beige', hex: '#D8C7B0' },
+const MULTI_WORD_LABELS = [
+  'RED TAPE',
+  'SOULED STORE',
+  'NEW BALANCE',
+  'UNDER ARMOUR',
+  'HUSH PUPPIES',
+  'LEE COOPER',
+  'LOUIS PHILIPPE',
+  'VAN HEUSEN',
+  'US POLO',
+  'U.S. POLO',
 ];
+
+function extractShoeLabel(rawName: string): string | null {
+  const cleaned = rawName.trim().replace(/^the\s+/i, '');
+  if (!cleaned) return null;
+  const upper = cleaned.toUpperCase();
+  const multi = MULTI_WORD_LABELS.find((prefix) => upper === prefix || upper.startsWith(`${prefix} `) || upper.startsWith(`${prefix}:`));
+  if (multi) {
+    return cleaned.slice(0, multi.length).trim();
+  }
+  const firstWord = cleaned.split(/\s+/)[0]?.replace(/[:\-–—,.]+$/g, '');
+  return firstWord && firstWord.length >= 2 ? firstWord : null;
+}
+
+function getTopShoeLabels(products: { name: string }[], limit = 5): { label: string; count: number }[] {
+  const buckets = new Map<string, { label: string; count: number }>();
+  for (const p of products) {
+    const label = extractShoeLabel(p.name);
+    if (!label) continue;
+    const key = label.toUpperCase();
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      buckets.set(key, { label, count: 1 });
+    }
+  }
+  return [...buckets.values()]
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    .slice(0, limit);
+}
 
 export const ProductListingPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -132,6 +166,10 @@ export const ProductListingPage: React.FC = () => {
   const products = data?.products || [];
   const total = data?.total || 0;
   const totalPages = data?.totalPages || 1;
+
+  // Derive top 4–5 brand/style prefixes live from the active catalogue (reuses cached query)
+  const { data: catalogData } = useProducts({ limit: 100 });
+  const popularLabels = getTopShoeLabels(catalogData?.products || [], 5);
 
   const updateParam = (key: string, value: string | undefined) => {
     const next = new URLSearchParams(searchParams);
@@ -343,43 +381,49 @@ export const ProductListingPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Leather Shades & Colorways */}
+            {/* Popular Brands (derived from available shoe names) */}
             <div className="bg-white p-5 rounded-xs border border-ivory-200 shadow-sm">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-serif text-sm font-semibold uppercase tracking-wider text-charcoal-900">
-                  Leather Shades
+                  Popular Brands
                 </h3>
-                {selectedColor && (
+                {searchQuery && (
                   <button
-                    onClick={() => updateParam('color', undefined)}
+                    type="button"
+                    onClick={() => updateParam('search', undefined)}
                     className="text-[10px] text-sand-600 underline"
                   >
                     Reset
                   </button>
                 )}
               </div>
-              <div className="space-y-1.5">
-                {COLOR_FILTERS.map((c) => (
-                  <button
-                    key={c.name}
-                    onClick={() => updateParam('color', selectedColor === c.name ? undefined : c.name)}
-                    className={`w-full text-left text-xs py-1.5 px-2 rounded-xs flex items-center justify-between transition-colors ${
-                      selectedColor === c.name
-                        ? 'bg-ivory-200 text-charcoal-950 font-semibold'
-                        : 'text-charcoal-600 hover:bg-ivory-100'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="w-3.5 h-3.5 rounded-full border border-charcoal-300"
-                        style={{ backgroundColor: c.hex }}
-                      />
-                      <span>{c.name}</span>
-                    </div>
-                    {selectedColor === c.name && <Check className="w-3 h-3 text-sand-600" />}
-                  </button>
-                ))}
-              </div>
+              {popularLabels.length === 0 ? (
+                <p className="text-xs text-charcoal-500">Brands will appear as styles go live.</p>
+              ) : (
+                <div className="space-y-1">
+                  {popularLabels.map(({ label, count }) => {
+                    const isSelected = searchQuery.trim().toLowerCase() === label.toLowerCase();
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => updateParam('search', isSelected ? undefined : label)}
+                        className={`w-full text-left text-xs py-1.5 px-2 rounded-xs flex items-center justify-between transition-colors ${
+                          isSelected
+                            ? 'bg-ivory-200 text-charcoal-950 font-semibold'
+                            : 'text-charcoal-600 hover:bg-ivory-100 hover:text-charcoal-900'
+                        }`}
+                      >
+                        <span className="truncate">{label}</span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] text-charcoal-500">{count}</span>
+                          {isSelected && <Check className="w-3 h-3 text-sand-600" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Price Range Filter */}
@@ -501,7 +545,7 @@ export const ProductListingPage: React.FC = () => {
                   No footwear matched your exact criteria
                 </h3>
                 <p className="text-xs text-charcoal-500 max-w-sm mx-auto leading-relaxed">
-                  Try broadening your price range or clearing selected shoe sizes and leather shades.
+                  Try broadening your price range or clearing selected shoe sizes and brands.
                 </p>
                 <Button variant="primary" size="md" onClick={clearAllFilters}>
                   Reset All Filters
@@ -641,29 +685,34 @@ export const ProductListingPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Leather Shades */}
+                  {/* Popular Brands */}
                   <div>
-                    <h4 className="text-xs uppercase font-semibold tracking-wider text-charcoal-800 mb-2">Leather Shades</h4>
-                    <div className="space-y-1">
-                      {COLOR_FILTERS.map((c) => (
-                        <button
-                          key={c.name}
-                          onClick={() => updateParam('color', selectedColor === c.name ? undefined : c.name)}
-                          className={`w-full text-left text-xs py-1.5 px-2 rounded-xs flex items-center justify-between ${
-                            selectedColor === c.name ? 'bg-ivory-200 text-charcoal-950 font-semibold' : 'text-charcoal-700'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="w-3.5 h-3.5 rounded-full border border-charcoal-300"
-                              style={{ backgroundColor: c.hex }}
-                            />
-                            <span>{c.name}</span>
-                          </div>
-                          {selectedColor === c.name && <Check className="w-3 h-3 text-sand-600" />}
-                        </button>
-                      ))}
-                    </div>
+                    <h4 className="text-xs uppercase font-semibold tracking-wider text-charcoal-800 mb-2">Popular Brands</h4>
+                    {popularLabels.length === 0 ? (
+                      <p className="text-xs text-charcoal-500">Brands will appear as styles go live.</p>
+                    ) : (
+                      <div className="space-y-1">
+                        {popularLabels.map(({ label, count }) => {
+                          const isSelected = searchQuery.trim().toLowerCase() === label.toLowerCase();
+                          return (
+                            <button
+                              key={label}
+                              type="button"
+                              onClick={() => updateParam('search', isSelected ? undefined : label)}
+                              className={`w-full text-left text-xs py-1.5 px-2 rounded-xs flex items-center justify-between ${
+                                isSelected ? 'bg-ivory-200 text-charcoal-950 font-semibold' : 'text-charcoal-700'
+                              }`}
+                            >
+                              <span className="truncate">{label}</span>
+                              <span className="flex items-center gap-1.5 shrink-0">
+                                <span className="text-[10px] text-charcoal-500">{count}</span>
+                                {isSelected && <Check className="w-3 h-3 text-sand-600" />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {/* Price Range */}

@@ -135,17 +135,53 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     }
   });
 
-  it('ProductListingPage mobile filter drawer includes full parity (Leather Shades, Price Range, Footzi Line, In-Stock)', () => {
+  it('ProductListingPage mobile filter drawer includes full parity (Popular Brands, Price Range, Footzi Line, In-Stock)', () => {
     renderWithProviders(<ProductListingPage />);
 
     const filtersBtn = screen.getByRole('button', { name: /Filters/i });
     fireEvent.click(filtersBtn);
 
     expect(screen.getByText(/Refine Catalog/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Leather Shades/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Popular Brands/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Price Range/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Footzi Line/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/In-Stock Only/i).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('ProductListingPage derives top 5 popular shoe brands dynamically from the catalog', async () => {
+    const sample = [
+      { ...MOCK_PRODUCTS[0], id: 'b1', name: 'ADIDAS Torbar Runner' },
+      { ...MOCK_PRODUCTS[0], id: 'b2', name: 'ADIDAS Court Classic' },
+      { ...MOCK_PRODUCTS[0], id: 'b3', name: 'ADIDAS Cloudfoam' },
+      { ...MOCK_PRODUCTS[0], id: 'b4', name: 'RED TAPE Urban Loafer' },
+      { ...MOCK_PRODUCTS[0], id: 'b5', name: 'RED TAPE Classic Sneaker' },
+      { ...MOCK_PRODUCTS[0], id: 'b6', name: 'Neeman Pure Motion Sneakers' },
+      { ...MOCK_PRODUCTS[0], id: 'b7', name: 'Bugatti Leather Derby' },
+      { ...MOCK_PRODUCTS[0], id: 'b8', name: 'PUMA Retro High-Top' },
+      { ...MOCK_PRODUCTS[0], id: 'b9', name: 'Zara Minimalist Slip-On' },
+    ];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ products: sample, total: sample.length, page: 1, totalPages: 1 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    renderWithProviders(<ProductListingPage />);
+
+    const sidebar = document.querySelector('aside') as HTMLElement;
+    expect(sidebar).toBeTruthy();
+    const { within } = await import('@testing-library/react');
+    const panel = within(sidebar);
+    expect(await panel.findByRole('button', { name: /ADIDAS/i })).toBeInTheDocument();
+    expect(panel.getByRole('button', { name: /RED TAPE/i })).toBeInTheDocument();
+    expect(panel.getByRole('button', { name: /Neeman/i })).toBeInTheDocument();
+    expect(panel.getByRole('button', { name: /Bugatti/i })).toBeInTheDocument();
+    expect(panel.getByRole('button', { name: /PUMA/i })).toBeInTheDocument();
+    // 6th brand is excluded to keep the top 5 majority
+    expect(panel.queryByRole('button', { name: /Zara/i })).not.toBeInTheDocument();
   });
 
   it('NewArrivalsGrid shows empty curated message (and never falls back to mock shoes) when all shoes are archived', async () => {
