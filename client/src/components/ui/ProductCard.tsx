@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Eye, Star } from 'lucide-react';
 import { Product } from '@/types';
-import { formatINR, optimizeImageUrl, buildImageSrcSet } from '@/lib/utils';
+import { formatINR, optimizeImageUrl, buildImageSrcSet, getColorImages } from '@/lib/utils';
 import { useCartStore } from '@/store/useCartStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { Badge } from './Badge';
@@ -16,15 +16,28 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile = false, priority = false, className = '' }) => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [selectedColorName, setSelectedColorName] = useState<string | null>(null);
   const [isHovered, setIsHovered] = useState(false);
   const { toggleWishlist, isInWishlist, setQuickViewProduct } = useCartStore();
   const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
   const isV62 = storefrontTheme !== 'classic';
   const wishlisted = isInWishlist(product.id);
 
-  // If there is a secondary image and card is hovered (and color isn't manually switched), show secondary image
-  const displayImage =
-    isHovered && product.images.length > 1 && selectedImageIndex === 0
+  const selectedColorObj = selectedColorName
+    ? product.colors.find((c) => c.name === selectedColorName)
+    : undefined;
+  const hasDedicatedColorImages = Boolean(selectedColorObj?.images && selectedColorObj.images.filter(Boolean).length > 0);
+  const activeGallery = selectedColorName ? getColorImages(product, selectedColorName) : product.images;
+  const productHref = selectedColorName
+    ? `/product/${product.slug}?color=${encodeURIComponent(selectedColorName)}`
+    : `/product/${product.slug}`;
+
+  // If there is a secondary image and card is hovered (and color isn't manually switched to a shared index), show secondary image
+  const displayImage = hasDedicatedColorImages
+    ? isHovered && activeGallery.length > 1
+      ? activeGallery[1]
+      : activeGallery[0]
+    : isHovered && product.images.length > 1 && selectedImageIndex === 0
       ? product.images[1]
       : product.images[selectedImageIndex] || product.images[0];
 
@@ -51,7 +64,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile
         }`}
       >
         <Link
-          to={`/product/${product.slug}`}
+          to={productHref}
           className={`flex items-center justify-center w-full h-full ${
             compactMobile ? 'p-2.5 sm:p-3.5 lg:p-4' : 'p-3 sm:p-4'
           }`}
@@ -194,7 +207,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile
         </div>
 
         {/* Product Title */}
-        <Link to={`/product/${product.slug}`} className={`${isV62 ? 'group-hover:text-[#3B664A]' : 'group-hover:text-sand-600'} transition-colors duration-200`}>
+        <Link to={productHref} className={`${isV62 ? 'group-hover:text-[#3B664A]' : 'group-hover:text-sand-600'} transition-colors duration-200`}>
           <h3
             className={
               isV62
@@ -218,21 +231,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile
         {/* Color swatches preview */}
         {product.colors.length > 0 && (
           <div className={`${compactMobile ? 'hidden sm:flex' : 'flex'} items-center gap-1.5 mb-3`}>
-            {product.colors.map((c) => (
-              <button
-                key={c.name}
-                type="button"
-                aria-label={`Preview ${c.name} shade`}
-                onClick={() => setSelectedImageIndex(c.imageIndex)}
-                className={`w-3.5 h-3.5 rounded-full border transition-all ${
-                  selectedImageIndex === c.imageIndex
-                    ? 'ring-1 ring-charcoal-900 ring-offset-1 scale-110'
-                    : 'border-charcoal-300 hover:scale-105'
-                }`}
-                style={{ backgroundColor: c.hex }}
-                title={c.name}
-              />
-            ))}
+            {product.colors.map((c) => {
+              const isSelected = selectedColorName ? selectedColorName === c.name : selectedImageIndex === c.imageIndex;
+              return (
+                <button
+                  key={c.name}
+                  type="button"
+                  aria-label={`Preview ${c.name} shade`}
+                  onClick={() => {
+                    setSelectedColorName(c.name);
+                    setSelectedImageIndex(c.images && c.images.length > 0 ? 0 : c.imageIndex);
+                  }}
+                  className={`w-3.5 h-3.5 rounded-full border transition-all ${
+                    isSelected
+                      ? 'ring-1 ring-charcoal-900 ring-offset-1 scale-110'
+                      : 'border-charcoal-300 hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={c.name}
+                />
+              );
+            })}
             <span className="text-[10px] text-charcoal-400 ml-1">
               {product.colors.length} {product.colors.length > 1 ? 'shades' : 'shade'}
             </span>

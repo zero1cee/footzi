@@ -44,6 +44,7 @@ export interface IProduct extends Document {
     name: string;
     hex: string;
     imageIndex: number;
+    images?: string[];
   }[];
   sizes: ShoeSize[];
   variants: IProductVariant[];
@@ -116,6 +117,7 @@ const ProductSchema = new Schema<IProduct>(
         name: { type: String, required: true },
         hex: { type: String, required: true },
         imageIndex: { type: Number, default: 0 },
+        images: { type: [String], default: undefined },
       },
     ],
     sizes: [

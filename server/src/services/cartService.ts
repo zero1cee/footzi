@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { Cart, ICart } from '../models/Cart.js';
 import { Product } from '../models/Product.js';
 import { Inventory } from '../models/Inventory.js';
+import { resolveColorImage } from '../utils/productImages.js';
 
 export interface AddItemDTO {
   productId: string;
@@ -20,6 +21,25 @@ export class CartService {
     let cart = await Cart.findOne({ user: userId });
     if (!cart) {
       cart = await Cart.create({ user: userId, items: [], subtotal: 0 });
+      return cart;
+    }
+    if (cart.items.length > 0) {
+      const ids = [...new Set(cart.items.map((i) => String(i.product)).filter((id) => mongoose.isValidObjectId(id)))];
+      if (ids.length > 0) {
+        const products = await Product.find({ _id: { $in: ids } }).select('images colors').lean();
+        const byId = new Map(products.map((p) => [String(p._id), p]));
+        let dirty = false;
+        for (const item of cart.items) {
+          const p = byId.get(String(item.product));
+          if (!p) continue;
+          const nextImg = resolveColorImage(p as any, item.color);
+          if (nextImg && item.image !== nextImg) {
+            item.image = nextImg;
+            dirty = true;
+          }
+        }
+        if (dirty) await cart.save();
+      }
     }
     return cart;
   }
@@ -66,6 +86,7 @@ export class CartService {
 
       cart.items[existingIndex].quantity = newQty;
       cart.items[existingIndex].lineTotal = newQty * price;
+      cart.items[existingIndex].image = resolveColorImage(product, variant.color);
     } else {
       if (data.quantity > sellableStock) {
         throw new Error(`Only ${sellableStock} pairs are currently available.`);
@@ -75,7 +96,7 @@ export class CartService {
         product: product._id as any,
         productName: product.name,
         productSlug: product.slug,
-        image: product.images[0],
+        image: resolveColorImage(product, variant.color),
         variantSku: variant.sku,
         size: variant.size,
         color: variant.color,
@@ -133,12 +154,13 @@ export class CartService {
         existing.quantity = quantity;
         existing.unitPrice = price;
         existing.lineTotal = quantity * price;
+        existing.image = resolveColorImage(product, variant.color);
       } else {
         cart.items.push({
           product: product._id as any,
           productName: product.name,
           productSlug: product.slug,
-          image: product.images[0],
+          image: resolveColorImage(product, variant.color),
           variantSku: variant.sku,
           size: variant.size,
           color: variant.color,

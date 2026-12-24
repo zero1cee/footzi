@@ -8,6 +8,7 @@ import { wishlistService } from '@/services/wishlistService';
 import { currentSettings } from '@/store/useSettingsStore';
 import { isBackendUnreachable } from '@/lib/utils';
 import { toast } from './useToastStore';
+import { getColorThumbnail } from '@/lib/utils';
 
 // Monotonic per-product counter so an older failed wishlist request never reverts a newer toggle
 const wishlistSeq = new Map<string, number>();
@@ -104,7 +105,7 @@ export const useCartStore = create<CartState>()(
             color,
             colorHex,
             price: variant?.priceOverride ?? product.price,
-            image: product.images?.[0] || '',
+            image: getColorThumbnail(product, color),
             quantity: Math.min(quantity, stockLimit),
             stock: stockLimit,
           };

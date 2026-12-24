@@ -191,7 +191,7 @@ export class ProductService {
    * size pair exists once, and colours point at images that exist. Colours and sizes in use cannot be taken away.
    */
   private assertShape(shape: {
-    colors: { name: string; hex: string; imageIndex: number }[];
+    colors: { name: string; hex: string; imageIndex: number; images?: string[] }[];
     sizes: string[];
     images: string[];
     variants: { sku: string; size: string; color: string }[];
@@ -202,7 +202,13 @@ export class ProductService {
     if (new Set(sizes).size !== sizes.length) throw new Error('A size is listed twice.');
 
     for (const c of colors) {
-      if (c.imageIndex >= images.length) throw new Error(`Colour "${c.name}" points at image ${c.imageIndex + 1}, but the style has ${images.length} image${images.length === 1 ? '' : 's'}.`);
+      const hasOwnImages = Array.isArray(c.images) && c.images.length > 0;
+      if (hasOwnImages && c.images!.length > 8) {
+        throw new Error(`Colour "${c.name}" can have at most 8 images.`);
+      }
+      if (!hasOwnImages && c.imageIndex >= images.length) {
+        throw new Error(`Colour "${c.name}" points at image ${c.imageIndex + 1}, but the style has ${images.length} image${images.length === 1 ? '' : 's'}.`);
+      }
     }
 
     const pairs = new Set<string>();

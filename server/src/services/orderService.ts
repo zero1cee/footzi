@@ -21,6 +21,7 @@ import {
 } from './locationInventoryService.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { cacheService } from '../utils/cache.js';
+import { resolveColorImage } from '../utils/productImages.js';
 
 const MAX_UNPAID_GUEST_ORDERS = 3;
 const MAX_UNPAID_USER_ORDERS = 5;
@@ -311,7 +312,7 @@ export class OrderService {
         unitPrice,
         discount: 0,
         lineTotal,
-        image: product.images[0],
+        image: resolveColorImage(product, variant.color),
         allocations,
       });
     }

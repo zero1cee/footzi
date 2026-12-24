@@ -63,6 +63,41 @@ export function buildImageSrcSet(
   return widths.map((w) => `${optimizeImageUrl(url, w)} ${w}w`).join(', ');
 }
 
+type ColorImageSource = {
+  images: string[];
+  colors?: { name: string; hex: string; imageIndex: number; images?: string[] }[];
+};
+
+/** Returns the gallery array for a colour when it has dedicated photos; otherwise falls back to product.images. */
+export function getColorImages(product: ColorImageSource, colorName?: string): string[] {
+  const color = colorName ? product.colors?.find((c) => c.name === colorName) : undefined;
+  const own = (color?.images ?? []).filter(Boolean);
+  return own.length > 0 ? own : product.images;
+}
+
+/** Returns the primary thumbnail URL for a colour variant (dedicated cover -> imageIndex -> product cover). */
+export function getColorThumbnail(product: ColorImageSource, colorName?: string): string {
+  const color = colorName ? product.colors?.find((c) => c.name === colorName) : undefined;
+  const ownFirst = (color?.images ?? []).find(Boolean);
+  if (ownFirst) return ownFirst;
+  if (color && typeof color.imageIndex === 'number' && product.images?.[color.imageIndex]) {
+    return product.images[color.imageIndex];
+  }
+  return product.images?.[0] || '';
+}
+
+/** True when a #RRGGBB swatch is light enough that a dark checkmark/border is needed for contrast. */
+export function isLightColor(hex: string | undefined): boolean {
+  if (!hex) return false;
+  const clean = hex.trim().replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return false;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.65;
+}
+
 export function formatINR(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',

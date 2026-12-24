@@ -30,7 +30,14 @@ const fields = {
   originalPrice: z.number(wrongType('Original price must be a number')).positive().max(1_000_000),
   images: z.array(imageUrl).min(1, 'Add at least one image').max(8, 'At most 8 images'),
   colors: z
-    .array(z.object({ name: z.string().trim().min(1).max(40), hex: z.string().regex(/^#[0-9a-fA-F]{6}$/), imageIndex: z.number().int().min(0).default(0) }))
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(40),
+        hex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+        imageIndex: z.number().int().min(0).default(0),
+        images: z.array(imageUrl).max(8, 'At most 8 images per colour').optional(),
+      })
+    )
     .max(12, 'At most 12 colours'),
   sizes: z.array(z.enum(SIZES)).max(6, 'At most 6 sizes'),
   variants: z.array(variant).max(60, 'At most 60 size and colour combinations'),

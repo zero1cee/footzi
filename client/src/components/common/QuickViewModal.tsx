@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { X, Star, Check, ShoppingBag, ArrowRight, Maximize2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
-import { formatINR, optimizeImageUrl } from '@/lib/utils';
+import { formatINR, optimizeImageUrl, getColorImages, isLightColor } from '@/lib/utils';
 import { ShoeSize } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -20,6 +20,10 @@ export const QuickViewModal: React.FC = () => {
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
 
+  const activeImages = quickViewProduct
+    ? getColorImages(quickViewProduct, selectedColor?.name)
+    : [];
+
   const scrollToAngle = (index: number) => {
     setSelectedImageIndex(index);
     const el = galleryRef.current;
@@ -33,7 +37,7 @@ export const QuickViewModal: React.FC = () => {
     if (!el || el.clientWidth <= 0 || !quickViewProduct) return;
     const nextIdx = Math.max(
       0,
-      Math.min(quickViewProduct.images.length - 1, Math.round(el.scrollLeft / el.clientWidth))
+      Math.min(activeImages.length - 1, Math.round(el.scrollLeft / el.clientWidth))
     );
     if (nextIdx !== selectedImageIndex) {
       setSelectedImageIndex(nextIdx);
@@ -128,9 +132,9 @@ export const QuickViewModal: React.FC = () => {
                 aria-label="Scrollable shoe gallery"
                 className="flex flex-row h-full w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar scroll-smooth"
               >
-                {quickViewProduct.images.map((img, idx) => (
+                {activeImages.map((img, idx) => (
                   <div
-                    key={`${img}-${idx}`}
+                    key={`${selectedColor?.name || 'default'}-${img}-${idx}`}
                     onClick={() => {
                       setSelectedImageIndex(idx);
                       setLightboxOpen(true);
@@ -141,7 +145,7 @@ export const QuickViewModal: React.FC = () => {
                       decoding="async"
                       loading={idx === 0 ? 'eager' : 'lazy'}
                       src={optimizeImageUrl(img, 800)}
-                      alt={`${quickViewProduct.name}, view ${idx + 1}`}
+                      alt={`${quickViewProduct.name}, ${selectedColor?.name || 'default'}, view ${idx + 1}`}
                       className={`w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-105 ${
                         isV62 ? 'mix-blend-multiply' : ''
                       }`}
@@ -151,10 +155,10 @@ export const QuickViewModal: React.FC = () => {
               </div>
 
               {/* Angle Counter & Bottom Horizontal Control Bar (aligned cleanly with Inspect) */}
-              {quickViewProduct.images.length > 1 && (
+              {activeImages.length > 1 && (
                 <>
                   <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-[#181A18] border border-[#E5E8E3] px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider shadow-xs pointer-events-none z-10">
-                    {selectedImageIndex + 1} / {quickViewProduct.images.length}
+                    {selectedImageIndex + 1} / {activeImages.length}
                   </div>
 
                   <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-white/90 backdrop-blur-xs px-2 py-1.5 rounded-full border border-[#E5E8E3] shadow-xs z-10">
@@ -170,7 +174,7 @@ export const QuickViewModal: React.FC = () => {
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
-                    {quickViewProduct.images.map((_, idx) => (
+                    {activeImages.map((_, idx) => (
                       <button
                         key={idx}
                         type="button"
@@ -191,9 +195,9 @@ export const QuickViewModal: React.FC = () => {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        scrollToAngle(Math.min(quickViewProduct.images.length - 1, selectedImageIndex + 1));
+                        scrollToAngle(Math.min(activeImages.length - 1, selectedImageIndex + 1));
                       }}
-                      disabled={selectedImageIndex >= quickViewProduct.images.length - 1}
+                      disabled={selectedImageIndex >= activeImages.length - 1}
                       aria-label="Next shoe angle"
                       className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default focus:outline-none"
                     >
@@ -276,32 +280,54 @@ export const QuickViewModal: React.FC = () => {
                     <span>Color: <strong>{selectedColor?.name}</strong></span>
                   </div>
                   <div className="flex gap-2">
-                    {quickViewProduct.colors.map((c) => (
-                      <button
-                        key={c.name}
-                        onClick={() => {
-                          setSelectedColor({ name: c.name, hex: c.hex });
-                          scrollToAngle(c.imageIndex);
-                          const sizesForColour = quickViewProduct.variants.filter((v) => v.color === c.name).map((v) => v.size);
-                          if (sizesForColour.length > 0 && !(selectedSize && sizesForColour.includes(selectedSize))) {
-                            setSelectedSize(quickViewProduct.sizes.find((s) => sizesForColour.includes(s)) ?? sizesForColour[0]);
-                          }
-                        }}
-                        className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all ${
-                          selectedColor?.name === c.name
-                            ? isV62
-                              ? 'border-[#111311] ring-2 ring-[#3B664A]/35 scale-105'
-                              : 'border-charcoal-900 ring-2 ring-sand-400/50 scale-105'
-                            : 'border-white hover:scale-105'
-                        }`}
-                        style={{ backgroundColor: c.hex }}
-                        title={c.name}
-                      >
-                        {selectedColor?.name === c.name && (
-                          <Check className="w-3 h-3 text-white drop-shadow" />
-                        )}
-                      </button>
-                    ))}
+                    {quickViewProduct.colors.map((c) => {
+                      const isLight = isLightColor(c.hex);
+                      const isSelected = selectedColor?.name === c.name;
+                      return (
+                        <button
+                          key={c.name}
+                          type="button"
+                          onClick={() => {
+                            const prevHasOwn = Boolean(
+                              quickViewProduct.colors
+                                .find((col) => col.name === selectedColor?.name)
+                                ?.images?.filter(Boolean).length
+                            );
+                            const nextHasOwn = Boolean(c.images?.filter(Boolean).length);
+                            setSelectedColor({ name: c.name, hex: c.hex });
+                            if (nextHasOwn || prevHasOwn) {
+                              setSelectedImageIndex(0);
+                              if (galleryRef.current) {
+                                galleryRef.current.scrollLeft = 0;
+                              }
+                            } else {
+                              scrollToAngle(c.imageIndex);
+                            }
+                            const sizesForColour = quickViewProduct.variants.filter((v) => v.color === c.name).map((v) => v.size);
+                            if (sizesForColour.length > 0 && !(selectedSize && sizesForColour.includes(selectedSize))) {
+                              setSelectedSize(quickViewProduct.sizes.find((s) => sizesForColour.includes(s)) ?? sizesForColour[0]);
+                            }
+                          }}
+                          aria-label={`Select shade ${c.name}`}
+                          aria-pressed={isSelected}
+                          className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all ${
+                            isSelected
+                              ? isV62
+                                ? 'border-[#111311] ring-2 ring-[#3B664A]/35 scale-105'
+                                : 'border-charcoal-900 ring-2 ring-sand-400/50 scale-105'
+                              : isLight
+                                ? 'border-charcoal-300 hover:scale-105'
+                                : 'border-white hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: c.hex }}
+                          title={c.name}
+                        >
+                          {isSelected && (
+                            <Check className={`w-3 h-3 ${isLight ? 'text-charcoal-950' : 'text-white drop-shadow'}`} />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -401,7 +427,7 @@ export const QuickViewModal: React.FC = () => {
       <ImageLightbox
         isOpen={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
-        images={quickViewProduct.images}
+        images={activeImages}
         currentIndex={selectedImageIndex}
         onIndexChange={setSelectedImageIndex}
         productName={quickViewProduct.name}

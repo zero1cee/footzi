@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Star,
   Heart,
@@ -24,7 +24,7 @@ import { useProducts, useProductBySlug, useSubmitReview } from '@/hooks/useProdu
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { useCartStore } from '@/store/useCartStore';
 import { useAuthStore } from '@/store/useAuthStore';
-import { formatINR, optimizeImageUrl, buildImageSrcSet } from '@/lib/utils';
+import { formatINR, optimizeImageUrl, buildImageSrcSet, getColorImages, getColorThumbnail, isLightColor } from '@/lib/utils';
 import { Product, ShoeSize, ProductReview } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -71,15 +71,44 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   const returnWindowDays = useSettingsStore((s) => s.settings.returnWindowDays);
   const codEnabled = useSettingsStore((s) => s.settings.codEnabled);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { addItem, toggleWishlist, isInWishlist } = useCartStore();
 
   const wishlisted = isInWishlist(product.id);
+  const colorParam = searchParams.get('color');
+  const initialColor =
+    (colorParam
+      ? product.colors.find((c) => c.name.toLowerCase() === colorParam.trim().toLowerCase())
+      : undefined) ||
+    product.colors[0] || { name: 'Natural', hex: '#8C4E28' };
+  const initialColorHasOwn = Boolean(
+    'images' in initialColor && Array.isArray(initialColor.images) && initialColor.images.filter(Boolean).length > 0
+  );
+  const initialAngle =
+    !initialColorHasOwn && 'imageIndex' in initialColor && typeof initialColor.imageIndex === 'number'
+      ? Math.max(0, Math.min(product.images.length - 1, initialColor.imageIndex))
+      : 0;
 
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [activeImageIndex, setActiveImageIndex] = useState(initialAngle);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [isHoverZooming, setIsHoverZooming] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
   const galleryRef = useRef<HTMLDivElement>(null);
+
+  const [selectedSize, setSelectedSize] = useState<ShoeSize>(() => {
+    const sizesForInitial = product.variants
+      .filter((v) => v.color === initialColor.name)
+      .map((v) => v.size);
+    if (sizesForInitial.length > 0) {
+      return product.sizes.find((s) => sizesForInitial.includes(s)) ?? sizesForInitial[0];
+    }
+    return product.sizes[0] || 'UK 8';
+  });
+  const [selectedColor, setSelectedColor] = useState<{ name: string; hex: string }>({
+    name: initialColor.name,
+    hex: initialColor.hex,
+  });
+  const activeImages = getColorImages(product, selectedColor.name);
 
   const scrollToAngle = (index: number) => {
     setActiveImageIndex(index);
@@ -94,7 +123,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
     if (!el || el.clientWidth <= 0) return;
     const nextIdx = Math.max(
       0,
-      Math.min(product.images.length - 1, Math.round(el.scrollLeft / el.clientWidth))
+      Math.min(activeImages.length - 1, Math.round(el.scrollLeft / el.clientWidth))
     );
     if (nextIdx !== activeImageIndex) {
       setActiveImageIndex(nextIdx);
@@ -114,10 +143,6 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
     const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
     setZoomOrigin({ x, y });
   };
-  const [selectedSize, setSelectedSize] = useState<ShoeSize>(product.sizes[0] || 'UK 8');
-  const [selectedColor, setSelectedColor] = useState<{ name: string; hex: string }>(
-    product.colors[0] || { name: 'Natural', hex: '#8C4E28' }
-  );
   const [quantity, setQuantity] = useState(1);
   const [isAddedFeedback, setIsAddedFeedback] = useState(false);
   const [openAccordion, setOpenAccordion] = useState<string | null>('specs');
@@ -155,21 +180,64 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   const submitReviewMutation = useSubmitReview(product.id);
 
   useEffect(() => {
-    if (product) {
-      setSelectedSize(product.sizes[0] || 'UK 8');
-      if (product.colors.length > 0) {
-        setSelectedColor(product.colors[0]);
+    const targetColor =
+      (colorParam
+        ? product.colors.find((c) => c.name.toLowerCase() === colorParam.trim().toLowerCase())
+        : undefined) || product.colors[0];
+    if (targetColor) {
+      setSelectedColor({ name: targetColor.name, hex: targetColor.hex });
+      const sizesForColour = product.variants.filter((v) => v.color === targetColor.name).map((v) => v.size);
+      setSelectedSize(
+        sizesForColour.length > 0
+          ? product.sizes.find((s) => sizesForColour.includes(s)) ?? sizesForColour[0]
+          : product.sizes[0] || 'UK 8'
+      );
+      const hasOwn = Boolean(targetColor.images?.filter(Boolean).length);
+      const startIdx = !hasOwn && typeof targetColor.imageIndex === 'number'
+        ? Math.max(0, Math.min(product.images.length - 1, targetColor.imageIndex))
+        : 0;
+      setActiveImageIndex(startIdx);
+      if (galleryRef.current) {
+        galleryRef.current.scrollLeft = startIdx * (galleryRef.current.clientWidth || 0);
       }
+    } else {
+      setSelectedSize(product.sizes[0] || 'UK 8');
       setActiveImageIndex(0);
-      setReviewsList(product.reviews || []);
-      trackViewContent({
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        category: product.category,
-      });
     }
-  }, [product]);
+    setReviewsList(product.reviews || []);
+    trackViewContent({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      category: product.category,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
+
+  // Preload alternate colour covers during idle time so swatch switching feels instant
+  useEffect(() => {
+    if (product.colors.length <= 1 || typeof Image === 'undefined') return;
+    const preload = () => {
+      for (const c of product.colors) {
+        if (c.name === selectedColor.name) continue;
+        const cover = getColorThumbnail(product, c.name);
+        if (!cover) continue;
+        const img = new Image();
+        img.src = optimizeImageUrl(cover, 800);
+      }
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(preload, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(preload, 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
 
   // Variant resolution
   const currentVariant = product.variants.find(
@@ -185,13 +253,18 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   const shippingCost = activePrice >= shopSettings.freeShippingThreshold ? 0 : shopSettings.shippingFee;
   const priceValidUntil = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
 
+  const seoLeadImages = Array.from(new Set([...activeImages, ...(product.images || [])].filter(Boolean)));
+  const seoPrimaryImage = seoLeadImages[0]
+    ? new URL(seoLeadImages[0], window.location.origin).href
+    : `${window.location.origin}/og-image.png`;
+
   useDocumentMeta({
     title: `${product.name} — Footzi`,
     description: `Buy ${product.name} (${product.category}) online at Footzi India for ${formatINR(activePrice)}. ${product.description}`
       .replace(/\s+/g, ' ')
       .slice(0, 160),
     canonicalUrl: `${window.location.origin}/product/${product.slug}`,
-    image: product.images?.[0] ? new URL(product.images[0], window.location.origin).href : `${window.location.origin}/og-image.png`,
+    image: seoPrimaryImage,
     type: 'product',
     jsonLd: {
       '@context': 'https://schema.org',
@@ -199,7 +272,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
       name: product.name,
       description: product.description,
       url: `${window.location.origin}/product/${product.slug}`,
-      image: (product.images || []).filter(Boolean).map((i) => new URL(i, window.location.origin).href),
+      image: seoLeadImages.map((i) => new URL(i, window.location.origin).href),
       ...(activeSku ? { sku: activeSku } : {}),
       category: product.category,
       ...(product.material ? { material: product.material } : {}),
@@ -385,9 +458,9 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                 aria-label="Horizontal scrollable shoe gallery"
                 className="flex h-full w-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth"
               >
-                {product.images.map((img, idx) => (
+                {activeImages.map((img, idx) => (
                   <div
-                    key={`${img}-${idx}`}
+                    key={`${selectedColor.name}-${img}-${idx}`}
                     onClick={() => {
                       setActiveImageIndex(idx);
                       setLightboxOpen(true);
@@ -403,7 +476,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                       src={optimizeImageUrl(img, 800)}
                       srcSet={buildImageSrcSet(img, [480, 768, 1200])}
                       sizes="(max-width: 639px) 92vw, (max-width: 1023px) 88vw, 560px"
-                      alt={`${product.name} — ${product.category} by ${product.brand || 'Footzi Atelier'} (View ${idx + 1})`}
+                      alt={`${product.name} — ${selectedColor.name} (${product.category} by ${product.brand || 'Footzi Atelier'}, View ${idx + 1})`}
                       style={{
                         transformOrigin:
                           isHoverZooming && activeImageIndex === idx
@@ -433,9 +506,9 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
               )}
 
               {/* Pinned Angle Counter */}
-              {product.images.length > 1 && (
+              {activeImages.length > 1 && (
                 <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-xs text-[#181A18] border border-[#E5E8E3] px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider shadow-xs pointer-events-none z-10">
-                  {activeImageIndex + 1} / {product.images.length}
+                  {activeImageIndex + 1} / {activeImages.length}
                 </div>
               )}
 
@@ -456,46 +529,78 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
               </button>
             </div>
 
-            {/* Angle Control Bar: overlaid compact pill on mobile/tablet, below image on desktop */}
-            {product.images.length > 1 && (
-              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 lg:static lg:translate-x-0 lg:mt-3 flex items-center justify-center z-10">
-                <div className="inline-flex items-center gap-1.5 lg:gap-2 bg-white/95 backdrop-blur-xs px-2.5 py-1 lg:px-3 lg:py-1.5 rounded-full border border-[#E5E8E3] shadow-xs">
-                  <button
-                    type="button"
-                    onClick={() => scrollToAngle(Math.max(0, activeImageIndex - 1))}
-                    disabled={activeImageIndex === 0}
-                    aria-label="Previous shoe angle"
-                    className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <div className="flex items-center gap-1.5">
-                    {product.images.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => scrollToAngle(idx)}
-                        aria-label={`View angle ${idx + 1}`}
-                        aria-pressed={activeImageIndex === idx}
-                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                          activeImageIndex === idx
-                            ? 'w-5 bg-[#111311]'
-                            : 'w-1.5 bg-[#C5CBC3] hover:bg-[#3B664A]'
-                        }`}
-                      />
-                    ))}
+            {/* Angle Control Bar: overlaid compact pill on mobile/tablet, thumbnails + arrows on desktop */}
+            {activeImages.length > 1 && (
+              <>
+                <div className="lg:hidden absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center justify-center z-10">
+                  <div className="inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-xs px-2.5 py-1 rounded-full border border-[#E5E8E3] shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => scrollToAngle(Math.max(0, activeImageIndex - 1))}
+                      disabled={activeImageIndex === 0}
+                      aria-label="Previous shoe angle"
+                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {activeImages.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => scrollToAngle(idx)}
+                          aria-label={`View angle ${idx + 1}`}
+                          aria-pressed={activeImageIndex === idx}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            activeImageIndex === idx
+                              ? 'w-5 bg-[#111311]'
+                              : 'w-1.5 bg-[#C5CBC3] hover:bg-[#3B664A]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => scrollToAngle(Math.min(activeImages.length - 1, activeImageIndex + 1))}
+                      disabled={activeImageIndex >= activeImages.length - 1}
+                      aria-label="Next shoe angle"
+                      className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => scrollToAngle(Math.min(product.images.length - 1, activeImageIndex + 1))}
-                    disabled={activeImageIndex >= product.images.length - 1}
-                    aria-label="Next shoe angle"
-                    className="text-charcoal-600 hover:text-[#111311] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default p-0.5"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
                 </div>
-              </div>
+
+                {/* Desktop clickable angle thumbnail strip */}
+                <div
+                  className="hidden lg:flex items-center gap-2.5 mt-3 overflow-x-auto no-scrollbar pb-1"
+                  aria-label="Angle thumbnails"
+                >
+                  {activeImages.map((img, idx) => (
+                    <button
+                      key={`thumb-${selectedColor.name}-${img}-${idx}`}
+                      type="button"
+                      onClick={() => scrollToAngle(idx)}
+                      aria-label={`Thumbnail view ${idx + 1}`}
+                      aria-pressed={activeImageIndex === idx}
+                      className={`w-16 h-16 shrink-0 rounded-[14px] bg-white border p-1 overflow-hidden transition-all cursor-pointer ${
+                        activeImageIndex === idx
+                          ? 'border-[#111311] ring-2 ring-[#111311]/15 shadow-xs'
+                          : 'border-[#E5E8E3] hover:border-[#8E948C] opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={optimizeImageUrl(img, 160)}
+                        alt=""
+                        loading="lazy"
+                        width={64}
+                        height={64}
+                        className="w-full h-full object-contain object-center"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
           </div>
 
@@ -577,31 +682,54 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                   <span>Selected Shade: <strong className="text-charcoal-900">{selectedColor.name}</strong></span>
                 </div>
                 <div className="flex gap-2 lg:gap-2.5">
-                  {product.colors.map((c) => (
-                    <button
-                      key={c.name}
-                      onClick={() => {
-                        setSelectedColor({ name: c.name, hex: c.hex });
-                        scrollToAngle(c.imageIndex);
-                        // Keep the size if this colour comes in it; otherwise move to the first size it does come in
-                        const sizesForColour = product.variants.filter((v) => v.color === c.name).map((v) => v.size);
-                        if (sizesForColour.length > 0 && !sizesForColour.includes(selectedSize)) {
-                          setSelectedSize(product.sizes.find((s) => sizesForColour.includes(s)) ?? sizesForColour[0]);
-                        }
-                      }}
-                      className={`w-7 h-7 lg:w-8 lg:h-8 rounded-full border-2 flex items-center justify-center transition-all ${
-                        selectedColor.name === c.name
-                          ? 'border-charcoal-900 ring-2 ring-sand-400/50 scale-105'
-                          : 'border-white hover:scale-105'
-                      }`}
-                      style={{ backgroundColor: c.hex }}
-                      title={c.name}
-                    >
-                      {selectedColor.name === c.name && (
-                        <Check className="w-3.5 h-3.5 text-white drop-shadow" />
-                      )}
-                    </button>
-                  ))}
+                  {product.colors.map((c) => {
+                    const isLight = isLightColor(c.hex);
+                    const isSelected = selectedColor.name === c.name;
+                    return (
+                      <button
+                        key={c.name}
+                        type="button"
+                        onClick={() => {
+                          const prevHasOwn = Boolean(
+                            product.colors.find((col) => col.name === selectedColor.name)?.images?.filter(Boolean).length
+                          );
+                          const nextHasOwn = Boolean(c.images?.filter(Boolean).length);
+                          setSelectedColor({ name: c.name, hex: c.hex });
+                          const nextParams = new URLSearchParams(searchParams);
+                          nextParams.set('color', c.name);
+                          setSearchParams(nextParams, { replace: true });
+                          if (nextHasOwn || prevHasOwn) {
+                            setActiveImageIndex(0);
+                            if (galleryRef.current) {
+                              galleryRef.current.scrollLeft = 0;
+                            }
+                          } else {
+                            scrollToAngle(c.imageIndex);
+                          }
+                          // Keep the size if this colour comes in it; otherwise move to the first size it does come in
+                          const sizesForColour = product.variants.filter((v) => v.color === c.name).map((v) => v.size);
+                          if (sizesForColour.length > 0 && !sizesForColour.includes(selectedSize)) {
+                            setSelectedSize(product.sizes.find((s) => sizesForColour.includes(s)) ?? sizesForColour[0]);
+                          }
+                        }}
+                        aria-label={`Select shade ${c.name}`}
+                        aria-pressed={isSelected}
+                        className={`w-7 h-7 lg:w-8 lg:h-8 rounded-full border-2 flex items-center justify-center transition-all ${
+                          isSelected
+                            ? 'border-charcoal-900 ring-2 ring-sand-400/50 scale-105'
+                            : isLight
+                              ? 'border-charcoal-300 hover:scale-105'
+                              : 'border-white hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                        title={c.name}
+                      >
+                        {isSelected && (
+                          <Check className={`w-3.5 h-3.5 ${isLight ? 'text-charcoal-950' : 'text-white drop-shadow'}`} />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1083,7 +1211,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
         >
           <div className="max-w-md mx-auto flex items-center justify-between gap-3">
             <img
-              src={product.images[activeImageIndex] || product.images[0]}
+              src={activeImages[activeImageIndex] || activeImages[0]}
               alt={product.name}
               className="w-11 h-12 object-cover rounded-xs border border-ivory-300 shrink-0 bg-ivory-200"
             />
@@ -1127,7 +1255,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
       <ImageLightbox
         isOpen={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
-        images={product.images}
+        images={activeImages}
         currentIndex={activeImageIndex}
         onIndexChange={setActiveImageIndex}
         productName={product.name}

@@ -42,6 +42,7 @@ export interface Product {
     name: string;
     hex: string;
     imageIndex: number;
+    images?: string[];
   }[];
   sizes: ShoeSize[];
   variants: ProductVariant[];
