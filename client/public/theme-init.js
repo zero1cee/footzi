@@ -19,4 +19,19 @@
       }
     }
   } catch (e) {}
+  try {
+    // Prevent accidental pinch-zoom gestures on iOS Safari mobile/tablet while scrolling (lightbox keeps zoom)
+    document.addEventListener(
+      'gesturestart',
+      function (e) {
+        if (window.innerWidth >= 1024) return;
+        var target = e.target;
+        if (target && target.closest && target.closest('[role="dialog"][aria-label^="Fullscreen craftsmanship view"]')) {
+          return;
+        }
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+  } catch (e) {}
 })();

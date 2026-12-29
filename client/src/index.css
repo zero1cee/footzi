@@ -19,6 +19,19 @@
     overflow-x: clip;
   }
 
+  /* Prevent accidental pinch/double-tap zoom and horizontal drift while scrolling on mobile & tablet */
+  @media (max-width: 1023px) {
+    html,
+    body {
+      touch-action: pan-x pan-y;
+      overscroll-behavior-x: none;
+    }
+
+    [role="dialog"][aria-label^="Fullscreen craftsmanship view"] {
+      touch-action: auto;
+    }
+  }
+
   h1, h2, h3, h4, .font-serif {
     font-family: var(--font-serif);
     letter-spacing: -0.01em;
@@ -228,5 +241,14 @@
 
   .theme-v62-admin :is(input:focus, select:focus, textarea:focus) {
     border-color: #3B664A;
+  }
+}
+
+/* Prevent iOS Safari from auto-zooming the viewport when tapping form inputs on mobile & tablet */
+@media (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
