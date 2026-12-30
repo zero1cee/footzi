@@ -229,4 +229,58 @@ describe('per-colour image galleries', () => {
     expect(sent.colors[0].images).toEqual(['https://cdn.example.com/shared-1.jpg']);
     expect(sent.variants[0].priceOverride).toBe(2299);
   });
+
+  it('keeps legacy ?color= slide index on mount and recalculates Save % from variant priceOverride', async () => {
+    const legacyWithOverride: Product = {
+      ...multiColorProduct,
+      id: 'p-legacy-override',
+      slug: 'legacy-override-shoe',
+      price: 2000,
+      originalPrice: 4000,
+      discountPercent: 50,
+      images: ['https://cdn.example.com/a.jpg', 'https://cdn.example.com/b.jpg'],
+      colors: [
+        { name: 'Ivory White', hex: '#F5F3EE', imageIndex: 0 },
+        { name: 'Mocha Brown', hex: '#6E422D', imageIndex: 1 },
+      ],
+      variants: [
+        { id: 'l1', sku: 'LEG-IVO-10', size: 'UK 10', color: 'Ivory White', colorHex: '#F5F3EE', stock: 3 },
+        {
+          id: 'l2',
+          sku: 'LEG-MOC-10',
+          size: 'UK 10',
+          color: 'Mocha Brown',
+          colorHex: '#6E422D',
+          stock: 3,
+          priceOverride: 4200,
+        },
+      ],
+    };
+
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes('/api/products/legacy-override-shoe')) {
+        return { ok: true, status: 200, json: async () => legacyWithOverride };
+      }
+      return { ok: true, status: 200, json: async () => ({ products: [] }) };
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/product/legacy-override-shoe?color=Mocha+Brown']}>
+          <Routes>
+            <Route path="/product/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    // Must remain on slide 2 / 2 (not reset back to 1 / 2) and hide Save 50% when active price >= originalPrice
+    expect(await screen.findByText('2 / 2')).toBeInTheDocument();
+    expect(screen.queryByText(/Save \d+%/)).not.toBeInTheDocument();
+
+    // Switching to Ivory White (₹2,000 vs ₹4,000) restores Save 50%
+    fireEvent.click(screen.getByRole('button', { name: /Select shade Ivory White/i }));
+    expect(await screen.findByText('Save 50%')).toBeInTheDocument();
+  });
 });

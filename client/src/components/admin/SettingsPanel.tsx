@@ -141,6 +141,8 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
   const [pickerOpen, setPickerOpen] = useState(false);
   const [initialFeaturedIds, setInitialFeaturedIds] = useState<string[]>([]);
   const [catalog, setCatalog] = useState<Product[] | null>(null);
+  const [knownProducts, setKnownProducts] = useState<Record<string, Product>>({});
+  const [hasServerSearch, setHasServerSearch] = useState(false);
   const [catalogTotal, setCatalogTotal] = useState<number>(0);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
@@ -176,14 +178,24 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
   const fetchCatalog = async (search = '') => {
     setLoadingCatalog(true);
     setCatalogError(null);
+    const trimmed = search.trim();
     try {
       const qs = new URLSearchParams({ limit: '100' });
-      if (search.trim()) qs.set('search', search.trim());
+      if (trimmed) qs.set('search', trimmed);
       const res = await fetch(`/api/products?${qs.toString()}`);
       if (!res.ok) throw new Error('Could not load existing shoes from the server.');
       const data = await res.json();
       const loaded: Product[] = (data.products ?? []).map((p: any) => storefrontView(normalizeProduct(p)));
       setCatalog(loaded);
+      setHasServerSearch(Boolean(trimmed));
+      setKnownProducts((prev) => {
+        const next = { ...prev };
+        for (const p of loaded) {
+          const id = p.id || (p as any)._id;
+          if (id) next[id] = p;
+        }
+        return next;
+      });
       setCatalogTotal(typeof data.total === 'number' ? data.total : loaded.length);
     } catch (err: any) {
       setCatalogError(err.message || 'Could not load existing shoes.');
@@ -217,9 +229,9 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
     set('featuredProductIds', next);
   };
 
-  const catalogById = new Map((catalog ?? []).map((p) => [p.id || (p as any)._id, p]));
+  const catalogById = new Map<string, Product>(Object.entries(knownProducts));
   const unavailableIds =
-    catalog !== null && catalogTotal <= catalog.length && !catalogSearch.trim()
+    catalog !== null && !hasServerSearch && catalogTotal <= catalog.length && !catalogSearch.trim()
       ? form.featuredProductIds.filter((id) => !catalogById.has(id))
       : [];
   const featuredDirty =
@@ -270,8 +282,10 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
       setForm(saved);
       setInitialFeaturedIds(saved.featuredProductIds);
       writeCachedFeaturedIds(saved.featuredProductIds);
-      // The storefront in this browser picks up the change at once
-      useSettingsStore.setState({ settings: res.settings });
+      // The storefront in this browser picks up the change at once while keeping public runtime fields (e.g. turnstileSiteKey, socialLinks)
+      useSettingsStore.setState((state) => ({
+        settings: { ...state.settings, ...res.settings },
+      }));
       onMessage(res.message);
     } catch (err: any) {
       setError(err.message || 'Could not save the settings');

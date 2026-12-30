@@ -275,26 +275,44 @@ describe('shop settings on the storefront and in the admin', () => {
       const onMessage = vi.fn();
       const pool = MOCK_PRODUCTS.slice(0, 4);
       const savedIds = [pool[2].id, pool[0].id];
+      useSettingsStore.setState({
+        settings: {
+          ...stored,
+          turnstileSiteKey: 'cf-live-key',
+          socialLinks: ['https://www.instagram.com/footzi.in/'],
+        },
+      });
+      const { turnstileSiteKey: _tk, socialLinks: _sl, ...serverSettings } = stored;
       fetchMock
-        .mockResolvedValueOnce(ok({ ...stored, featuredProductIds: ['stale-archived-id'] }))
-        .mockResolvedValueOnce(ok({ products: pool, total: pool.length, page: 1, totalPages: 1 }))
-        .mockResolvedValueOnce(ok({ message: 'Settings saved.', settings: { ...stored, featuredProductIds: savedIds } }));
+        .mockResolvedValueOnce(ok({ ...serverSettings, featuredProductIds: ['stale-archived-id'] }))
+        .mockResolvedValueOnce(ok({ products: pool, total: 120, page: 1, totalPages: 2 }))
+        .mockResolvedValueOnce(ok({ products: [pool[1]], total: 1, page: 1, totalPages: 1 }))
+        .mockResolvedValueOnce(ok({ message: 'Settings saved.', settings: { ...serverSettings, featuredProductIds: savedIds } }));
 
       const { unmount } = render(<SettingsPanel token="secret" isReadOnly={false} onMessage={onMessage} />);
       fireEvent.click(await screen.findByRole('button', { name: /choose shoes/i }));
 
-      // Stale archived ID is flagged and cleared in one click
-      fireEvent.click(await screen.findByRole('button', { name: /remove 1 unavailable/i }));
-
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(pool[0].name, 'i') }));
+      // Wait for initial catalog to load, remove unavailable? Here total=120 > loaded=4 so unavailable stays hidden until known
+      fireEvent.click(await screen.findByRole('button', { name: new RegExp(pool[0].name, 'i') }));
       fireEvent.click(screen.getByRole('button', { name: new RegExp(pool[2].name, 'i') }));
+      fireEvent.click(screen.getByRole('button', { name: /remove stale-archived-id from homepage/i }));
       fireEvent.click(screen.getByRole('button', { name: new RegExp(`move ${pool[2].name} up`, 'i') }));
+
+      // Searching server must keep already-selected shoes visible with their real names (not "Unavailable shoe")
+      fireEvent.change(screen.getByLabelText(/search existing shoes for homepage/i), { target: { value: pool[1].name } });
+      fireEvent.click(screen.getByRole('button', { name: /search server/i }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+      expect(screen.queryByText(/unavailable shoe/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: new RegExp(`move ${pool[2].name} up`, 'i') })).toBeInTheDocument();
+
       expect(screen.getByText(/unsaved changes/i)).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
       await waitFor(() => expect(onMessage).toHaveBeenCalled());
-      expect(JSON.parse(fetchMock.mock.calls[2][1].body).featuredProductIds).toEqual(savedIds);
+      expect(JSON.parse(fetchMock.mock.calls[3][1].body).featuredProductIds).toEqual(savedIds);
       expect(useSettingsStore.getState().settings.featuredProductIds).toEqual(savedIds);
+      expect(useSettingsStore.getState().settings.turnstileSiteKey).toBe('cf-live-key');
+      expect(useSettingsStore.getState().settings.socialLinks).toEqual(['https://www.instagram.com/footzi.in/']);
       expect(JSON.parse(localStorage.getItem(FEATURED_SHOES_STORAGE_KEY) || '[]')).toEqual(savedIds);
       unmount();
 

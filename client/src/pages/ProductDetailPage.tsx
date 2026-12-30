@@ -130,13 +130,6 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
     }
   };
 
-  useEffect(() => {
-    setActiveImageIndex(0);
-    if (galleryRef.current) {
-      galleryRef.current.scrollLeft = 0;
-    }
-  }, [product.id]);
-
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
@@ -184,6 +177,7 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
       (colorParam
         ? product.colors.find((c) => c.name.toLowerCase() === colorParam.trim().toLowerCase())
         : undefined) || product.colors[0];
+    let rafId: number | null = null;
     if (targetColor) {
       setSelectedColor({ name: targetColor.name, hex: targetColor.hex });
       const sizesForColour = product.variants.filter((v) => v.color === targetColor.name).map((v) => v.size);
@@ -197,12 +191,20 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
         ? Math.max(0, Math.min(product.images.length - 1, targetColor.imageIndex))
         : 0;
       setActiveImageIndex(startIdx);
-      if (galleryRef.current) {
-        galleryRef.current.scrollLeft = startIdx * (galleryRef.current.clientWidth || 0);
+      const alignScroll = () => {
+        const el = galleryRef.current;
+        if (el) {
+          el.scrollLeft = startIdx * (el.clientWidth || 0);
+        }
+      };
+      alignScroll();
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        rafId = window.requestAnimationFrame(alignScroll);
       }
     } else {
       setSelectedSize(product.sizes[0] || 'UK 8');
       setActiveImageIndex(0);
+      if (galleryRef.current) galleryRef.current.scrollLeft = 0;
     }
     setReviewsList(product.reviews || []);
     trackViewContent({
@@ -211,6 +213,11 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
       price: product.price,
       category: product.category,
     });
+    return () => {
+      if (rafId !== null && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.id]);
 
@@ -247,6 +254,10 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
   const isOutOfStock = availableStock <= 0;
   const activeSku = currentVariant?.sku || product.variants?.[0]?.sku;
   const activePrice = currentVariant?.priceOverride ?? product.price;
+  const activeDiscountPercent =
+    product.originalPrice > activePrice && activePrice > 0
+      ? Math.round(((product.originalPrice - activePrice) / product.originalPrice) * 100)
+      : 0;
   const anyVariantInStock = (product.variants || []).some((v) => v.stock > 0);
   const displayReviewCount = product.reviewCount > 0 ? product.reviewCount : reviewsList.length;
   const shopSettings = useSettingsStore.getState().settings;
@@ -659,9 +670,9 @@ const ProductDetailContent: React.FC<{ product: Product }> = ({ product }) => {
                     {formatINR(product.originalPrice)}
                   </span>
                 )}
-                {product.discountPercent > 0 && (
+                {activeDiscountPercent > 0 && (
                   <span className="text-[11px] lg:text-xs font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-xs">
-                    Save {product.discountPercent}%
+                    Save {activeDiscountPercent}%
                   </span>
                 )}
                 <span className="text-[10px] lg:text-[11px] text-charcoal-500 font-normal ml-auto">
