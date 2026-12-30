@@ -11,6 +11,10 @@ export const updateSettingsSchema = z
     returnWindowDays: z.number({ error: 'The return window must be a number' }).int('Use whole days').min(1, 'The return window must be at least 1 day').max(60, 'The return window can be at most 60 days'),
     codEnabled: z.boolean({ error: 'Cash on Delivery setting must be true or false' }),
     storefrontTheme: z.enum(['bento', 'dark_drop', 'classic'], { error: 'Choose a valid storefront appearance' }),
+    featuredProductIds: z
+      .array(z.string().trim().min(1).max(64))
+      .transform((ids) => [...new Set(ids)])
+      .pipe(z.array(z.string()).max(8, 'Choose at most 8 homepage shoes')),
     announcement: z
       .object({
         enabled: z.boolean(),

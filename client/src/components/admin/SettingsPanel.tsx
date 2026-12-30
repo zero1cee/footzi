@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Check, Plus, Search, X } from 'lucide-react';
 import { adminService } from '@/services/adminService';
-import { DEFAULT_SETTINGS, ShopSettings, StorefrontTheme, useSettingsStore } from '@/store/useSettingsStore';
-import { formatINR } from '@/lib/utils';
+import { normalizeProduct, storefrontView } from '@/services/productService';
+import { DEFAULT_SETTINGS, ShopSettings, StorefrontTheme, useSettingsStore, writeCachedFeaturedIds } from '@/store/useSettingsStore';
+import { formatINR, optimizeImageUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import type { Product } from '@/types';
 
 const inputClass = 'w-full bg-white border border-[#DFE3DC] px-3.5 py-2.5 rounded-xl text-xs focus:outline-none focus:border-[#111311] disabled:opacity-60';
 
@@ -13,6 +16,7 @@ interface Form {
   returnWindowDays: string;
   codEnabled: boolean;
   storefrontTheme: StorefrontTheme;
+  featuredProductIds: string[];
   enabled: boolean;
   label: string;
   message: string;
@@ -87,6 +91,7 @@ const toForm = (s: ShopSettings): Form => {
     returnWindowDays: String(s.returnWindowDays),
     codEnabled: s.codEnabled ?? true,
     storefrontTheme: s.storefrontTheme ?? 'bento',
+    featuredProductIds: Array.isArray(s.featuredProductIds) ? s.featuredProductIds : [],
     enabled: s.announcement.enabled,
     label: s.announcement.label,
     message: s.announcement.message,
@@ -133,6 +138,13 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
   const [testEmailResult, setTestEmailResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [initialFeaturedIds, setInitialFeaturedIds] = useState<string[]>([]);
+  const [catalog, setCatalog] = useState<Product[] | null>(null);
+  const [catalogTotal, setCatalogTotal] = useState<number>(0);
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogError, setCatalogError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -140,7 +152,9 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
       .getSettings(token)
       .then((s) => {
         if (!active) return;
-        setForm(toForm(s));
+        const parsed = toForm(s);
+        setForm(parsed);
+        setInitialFeaturedIds(parsed.featuredProductIds);
         if (s?.emailStatus) setEmailStatus(s.emailStatus);
       })
       .catch((err) => active && setError(err.message || 'Could not load the settings'));
@@ -159,6 +173,66 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm({ ...form, [key]: value });
 
+  const fetchCatalog = async (search = '') => {
+    setLoadingCatalog(true);
+    setCatalogError(null);
+    try {
+      const qs = new URLSearchParams({ limit: '100' });
+      if (search.trim()) qs.set('search', search.trim());
+      const res = await fetch(`/api/products?${qs.toString()}`);
+      if (!res.ok) throw new Error('Could not load existing shoes from the server.');
+      const data = await res.json();
+      const loaded: Product[] = (data.products ?? []).map((p: any) => storefrontView(normalizeProduct(p)));
+      setCatalog(loaded);
+      setCatalogTotal(typeof data.total === 'number' ? data.total : loaded.length);
+    } catch (err: any) {
+      setCatalogError(err.message || 'Could not load existing shoes.');
+    } finally {
+      setLoadingCatalog(false);
+    }
+  };
+
+  const openPicker = async () => {
+    const next = !pickerOpen;
+    setPickerOpen(next);
+    if (next && catalog === null && !loadingCatalog) {
+      await fetchCatalog();
+    }
+  };
+
+  const toggleFeaturedShoe = (id: string) => {
+    const current = Array.from(new Set(form.featuredProductIds));
+    if (current.includes(id)) {
+      set('featuredProductIds', current.filter((x) => x !== id));
+    } else if (current.length < 8) {
+      set('featuredProductIds', [...current, id]);
+    }
+  };
+
+  const moveFeaturedShoe = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= form.featuredProductIds.length) return;
+    const next = [...form.featuredProductIds];
+    [next[index], next[target]] = [next[target], next[index]];
+    set('featuredProductIds', next);
+  };
+
+  const catalogById = new Map((catalog ?? []).map((p) => [p.id || (p as any)._id, p]));
+  const unavailableIds =
+    catalog !== null && catalogTotal <= catalog.length && !catalogSearch.trim()
+      ? form.featuredProductIds.filter((id) => !catalogById.has(id))
+      : [];
+  const featuredDirty =
+    form.featuredProductIds.length !== initialFeaturedIds.length ||
+    form.featuredProductIds.some((id, idx) => id !== initialFeaturedIds[idx]);
+  const isOutOfStock = (p: Product) =>
+    Array.isArray(p.variants) && p.variants.length > 0 && !p.variants.some((v) => v.stock > 0);
+  const filteredCatalog = (catalog ?? []).filter((p) => {
+    const q = catalogSearch.trim().toLowerCase();
+    if (!q) return true;
+    return p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+  });
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -172,6 +246,7 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
           returnWindowDays: Number(form.returnWindowDays),
           codEnabled: form.codEnabled,
           storefrontTheme: form.storefrontTheme,
+          featuredProductIds: form.featuredProductIds,
           announcement: { enabled: form.enabled, label: form.label.trim(), message: form.message.trim(), code: form.code.trim() },
           billing: {
             companyName: form.companyName.trim(),
@@ -191,7 +266,10 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
         },
         token
       );
-      setForm(toForm(res.settings));
+      const saved = toForm(res.settings);
+      setForm(saved);
+      setInitialFeaturedIds(saved.featuredProductIds);
+      writeCachedFeaturedIds(saved.featuredProductIds);
       // The storefront in this browser picks up the change at once
       useSettingsStore.setState({ settings: res.settings });
       onMessage(res.message);
@@ -375,6 +453,258 @@ export const SettingsPanel: React.FC<Props> = ({ token, isReadOnly, onMessage })
             );
           })}
         </div>
+      </section>
+
+      <section aria-labelledby="settings-home-shoes" className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h4 id="settings-home-shoes" className="text-[11px] uppercase tracking-widest font-bold text-charcoal-700">
+              Homepage Shoes (Mobile &amp; Tablet)
+            </h4>
+            <p className="text-[11px] text-charcoal-500 mt-0.5">
+              Choose up to 8 existing shoes and their exact order for the homepage Curated Collection grid (2 × 4 on mobile/tablet; shown first on desktop).
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {form.featuredProductIds.length > 0 && !isReadOnly && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => set('featuredProductIds', [])}
+              >
+                Reset to auto
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={isReadOnly}
+              onClick={() => void openPicker()}
+            >
+              {pickerOpen ? 'Hide picker' : 'Choose shoes'}
+            </Button>
+          </div>
+        </div>
+
+        <div className="p-3.5 bg-[#F6F7F5] border border-[#DFE3DC] rounded-2xl text-xs text-charcoal-700 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            {form.featuredProductIds.length === 0 ? (
+              'Currently showing automatic catalog order (first 8 active shoes on mobile/tablet).'
+            ) : (
+              <>
+                <strong>{form.featuredProductIds.length}</strong> custom {form.featuredProductIds.length === 1 ? 'shoe' : 'shoes'} selected (max 8).
+                {featuredDirty && <span className="ml-1 font-semibold text-[#3B664A]">Unsaved changes — save settings to publish live.</span>}
+              </>
+            )}
+            {form.featuredProductIds.length === 0 && featuredDirty && (
+              <span className="ml-1 font-semibold text-[#3B664A]">Unsaved changes — save settings to revert to automatic order.</span>
+            )}
+          </span>
+          {unavailableIds.length > 0 && !isReadOnly && (
+            <button
+              type="button"
+              onClick={() => set('featuredProductIds', form.featuredProductIds.filter((id) => !unavailableIds.includes(id)))}
+              className="text-[11px] font-semibold text-red-700 underline hover:text-red-900 shrink-0"
+            >
+              Remove {unavailableIds.length} unavailable
+            </button>
+          )}
+        </div>
+
+        {pickerOpen && (
+          <div className="p-4 bg-[#F6F7F5] border border-[#DFE3DC] rounded-2xl space-y-4">
+            {catalogError && (
+              <div role="alert" className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl">
+                {catalogError}
+              </div>
+            )}
+
+            {/* Selected ordered list */}
+            {form.featuredProductIds.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-700">
+                  Selected display order ({form.featuredProductIds.length} / 8)
+                </p>
+                <div className="space-y-1.5">
+                  {form.featuredProductIds.map((id, idx) => {
+                    const p = catalogById.get(id);
+                    const soldOut = p ? isOutOfStock(p) : false;
+                    return (
+                      <div
+                        key={id}
+                        className="flex items-center gap-2.5 bg-white border border-[#DFE3DC] rounded-xl px-2.5 py-2"
+                      >
+                        <span className="w-5 text-[11px] font-bold text-[#3B664A] shrink-0 text-center">
+                          #{idx + 1}
+                        </span>
+                        {p?.images?.[0] ? (
+                          <img
+                            src={optimizeImageUrl(p.images[0], 120)}
+                            alt=""
+                            className="w-9 h-9 rounded-lg object-contain bg-[#F4F6F3] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-lg bg-[#E3E7E1] shrink-0" />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p className="text-xs font-semibold text-[#181A18] truncate">
+                              {p ? p.name : `Unavailable shoe (${id.slice(-6)})`}
+                            </p>
+                            {soldOut && (
+                              <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                                Out of stock
+                              </span>
+                            )}
+                          </div>
+                          {p && (
+                            <p className="text-[10px] text-charcoal-500">
+                              {p.category} · {formatINR(p.price)}{idx === 0 ? ' · Desktop Hero #1' : ''}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            aria-label={`Move ${p?.name || id} up`}
+                            disabled={idx === 0}
+                            onClick={() => moveFeaturedShoe(idx, -1)}
+                            className="p-1.5 rounded-lg border border-[#E5E8E3] hover:bg-[#ECEEEB] disabled:opacity-30"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${p?.name || id} down`}
+                            disabled={idx === form.featuredProductIds.length - 1}
+                            onClick={() => moveFeaturedShoe(idx, 1)}
+                            className="p-1.5 rounded-lg border border-[#E5E8E3] hover:bg-[#ECEEEB] disabled:opacity-30"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${p?.name || id} from homepage`}
+                            onClick={() => toggleFeaturedShoe(id)}
+                            className="p-1.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Compact 2-column mobile/tablet grid preview */}
+                <div className="pt-2 space-y-1.5">
+                  <p className="text-[10px] uppercase tracking-wider font-semibold text-charcoal-600">
+                    Mobile / tablet grid preview (2 per row)
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-md sm:max-w-lg">
+                    {form.featuredProductIds.map((id, idx) => {
+                      const p = catalogById.get(id);
+                      return (
+                        <div key={`prev-${id}`} className="bg-white border border-[#DFE3DC] rounded-xl p-1.5 text-center space-y-1">
+                          <div className="aspect-square rounded-lg bg-[#F4F6F3] flex items-center justify-center overflow-hidden relative">
+                            <span className="absolute top-1 left-1 text-[9px] font-bold bg-[#111311] text-white px-1.5 py-0.5 rounded-full">
+                              {idx + 1}
+                            </span>
+                            {p?.images?.[0] && (
+                              <img src={optimizeImageUrl(p.images[0], 160)} alt="" className="w-full h-full object-contain p-1" />
+                            )}
+                          </div>
+                          <p className="text-[10px] font-medium text-[#181A18] truncate">{p ? p.name : 'Removed'}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Existing catalog selector */}
+            <div className="space-y-2.5">
+              <div className="flex gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    aria-label="Search existing shoes for homepage"
+                    placeholder="Search existing shoes by name or category…"
+                    value={catalogSearch}
+                    onChange={(e) => setCatalogSearch(e.target.value)}
+                    className={`${inputClass} pl-8`}
+                  />
+                </div>
+                {catalogTotal > (catalog?.length ?? 0) && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => void fetchCatalog(catalogSearch)}>
+                    Search server
+                  </Button>
+                )}
+              </div>
+
+              {loadingCatalog ? (
+                <p className="text-xs text-charcoal-500 py-4 text-center">Loading catalog shoes…</p>
+              ) : filteredCatalog.length === 0 ? (
+                <p className="text-xs text-charcoal-500 py-4 text-center">No matching active shoes found.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                  {filteredCatalog.map((p) => {
+                    const id = p.id || (p as any)._id;
+                    const isSelected = form.featuredProductIds.includes(id);
+                    const isFull = form.featuredProductIds.length >= 8 && !isSelected;
+                    const soldOut = isOutOfStock(p);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={isFull}
+                        onClick={() => toggleFeaturedShoe(id)}
+                        className={`flex items-center gap-2.5 p-2 rounded-xl border text-left transition-all disabled:opacity-45 ${
+                          isSelected
+                            ? 'bg-[#EAF2EC] border-[#3B664A] text-[#181A18]'
+                            : 'bg-white border-[#DFE3DC] hover:border-[#111311]'
+                        }`}
+                      >
+                        {p.images?.[0] && (
+                          <img
+                            src={optimizeImageUrl(p.images[0], 120)}
+                            alt=""
+                            className="w-10 h-10 rounded-lg object-contain bg-[#F4F6F3] shrink-0"
+                          />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p className="text-xs font-semibold text-[#181A18] truncate">{p.name}</p>
+                            {soldOut && (
+                              <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                                Sold out
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[10px] text-charcoal-500">
+                            {p.category} · {formatINR(p.price)}
+                          </p>
+                        </div>
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                            isSelected ? 'bg-[#3B664A] text-white' : 'bg-[#ECEEEB] text-[#181A18]'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {isSelected ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="settings-banner" className="space-y-4">

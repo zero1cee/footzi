@@ -25,6 +25,7 @@ export interface ShopSettings {
   returnWindowDays: number;
   codEnabled: boolean;
   storefrontTheme: StorefrontTheme;
+  featuredProductIds?: string[];
   announcement: { enabled: boolean; label: string; message: string; code: string };
   billing?: BillingEntity;
   turnstileSiteKey?: string | null;
@@ -39,6 +40,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   returnWindowDays: 7,
   codEnabled: true,
   storefrontTheme: 'bento',
+  featuredProductIds: [],
   announcement: { enabled: true, label: 'Festive Privilege:', message: 'Use code {code} for 15% off first order', code: 'AGRAFIRST' },
   billing: {
     companyName: 'FOOTZI LUXURY FOOTWEAR PRIVATE LIMITED',
@@ -72,10 +74,17 @@ const valid = (s: any): s is ShopSettings =>
   typeof s.orderExpiryMinutes === 'number' &&
   typeof s.codEnabled === 'boolean' &&
   (s.storefrontTheme === undefined || ['bento', 'dark_drop', 'classic'].includes(s.storefrontTheme)) &&
+  (s.featuredProductIds === undefined || Array.isArray(s.featuredProductIds)) &&
   s.announcement &&
   typeof s.announcement.message === 'string';
 
 export const THEME_STORAGE_KEY = 'footzi_storefront_theme';
+export const FEATURED_SHOES_STORAGE_KEY = 'footzi_featured_product_ids';
+
+const dedupeIds = (ids: unknown): string[] =>
+  Array.isArray(ids)
+    ? [...new Set(ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))]
+    : [];
 
 const isStorefrontTheme = (val: unknown): val is StorefrontTheme =>
   val === 'bento' || val === 'dark_drop' || val === 'classic';
@@ -97,10 +106,30 @@ export const writeCachedTheme = (theme: StorefrontTheme): void => {
   }
 };
 
+const readCachedFeaturedIds = (): string[] => {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(FEATURED_SHOES_STORAGE_KEY) : null;
+    return raw ? dedupeIds(JSON.parse(raw)).slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const writeCachedFeaturedIds = (ids: string[]): void => {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(FEATURED_SHOES_STORAGE_KEY, JSON.stringify(dedupeIds(ids).slice(0, 8)));
+    }
+  } catch {
+    // Ignore storage errors (private mode / blocked storage)
+  }
+};
+
 export const useSettingsStore = create<SettingsState>()((set) => ({
   settings: {
     ...DEFAULT_SETTINGS,
     storefrontTheme: readCachedTheme() ?? DEFAULT_SETTINGS.storefrontTheme,
+    featuredProductIds: readCachedFeaturedIds(),
   },
   load: async () => {
     try {
@@ -109,12 +138,15 @@ export const useSettingsStore = create<SettingsState>()((set) => ({
       const body = await res.json();
       if (valid(body)) {
         const storefrontTheme = body.storefrontTheme || DEFAULT_SETTINGS.storefrontTheme;
+        const featuredProductIds = dedupeIds(body.featuredProductIds).slice(0, 8);
         writeCachedTheme(storefrontTheme);
+        writeCachedFeaturedIds(featuredProductIds);
         set({
           settings: {
             ...DEFAULT_SETTINGS,
             ...body,
             storefrontTheme,
+            featuredProductIds,
             billing: { ...DEFAULT_SETTINGS.billing!, ...(body.billing || {}) },
           },
         });

@@ -9,6 +9,7 @@ export const defaultSettings = (): IShopSettings => ({
   returnWindowDays: 7,
   codEnabled: true,
   storefrontTheme: 'bento',
+  featuredProductIds: [],
   announcement: {
     enabled: true,
     label: 'Festive Privilege:',
@@ -50,6 +51,9 @@ export class SettingsService {
       returnWindowDays: stored?.returnWindowDays ?? defaults.returnWindowDays,
       codEnabled: stored?.codEnabled ?? defaults.codEnabled,
       storefrontTheme: stored?.storefrontTheme ?? defaults.storefrontTheme,
+      featuredProductIds: Array.isArray(stored?.featuredProductIds)
+        ? [...new Set(stored.featuredProductIds)]
+        : defaults.featuredProductIds,
       announcement: {
         enabled: stored?.announcement?.enabled ?? defaults.announcement.enabled,
         label: stored?.announcement?.label ?? defaults.announcement.label,
@@ -85,8 +89,10 @@ export class SettingsService {
     updatedBy?: string
   ): Promise<IShopSettings> {
     const $set: Record<string, unknown> = { updatedBy };
-    for (const key of ['freeShippingThreshold', 'shippingFee', 'orderExpiryMinutes', 'returnWindowDays', 'codEnabled', 'storefrontTheme'] as const) {
-      if (patch[key] !== undefined) $set[key] = patch[key];
+    for (const key of ['freeShippingThreshold', 'shippingFee', 'orderExpiryMinutes', 'returnWindowDays', 'codEnabled', 'storefrontTheme', 'featuredProductIds'] as const) {
+      if (patch[key] !== undefined) {
+        $set[key] = key === 'featuredProductIds' && Array.isArray(patch[key]) ? [...new Set(patch[key])] : patch[key];
+      }
     }
     for (const [key, value] of Object.entries(patch.announcement ?? {})) {
       if (value !== undefined) $set[`announcement.${key}`] = value;

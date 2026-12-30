@@ -361,5 +361,32 @@ describe('Shop settings', () => {
         await request(app).put('/api/admin/settings').set(auth(adminToken)).send({ storefrontTheme: before.storefrontTheme });
       }
     });
+
+    it('saves and exposes ordered unique featuredProductIds (max 8) for homepage shoes', async () => {
+      const before = (await request(app).get('/api/admin/settings').set(auth(adminToken))).body;
+      try {
+        const tooMany = await request(app)
+          .put('/api/admin/settings')
+          .set(auth(adminToken))
+          .send({ featuredProductIds: Array.from({ length: 9 }, (_, i) => `p-${i}`) });
+        expect(tooMany.status).toBe(400);
+
+        const picked = ['shoe-b', 'shoe-a'];
+        const res = await request(app)
+          .put('/api/admin/settings')
+          .set(auth(adminToken))
+          .send({ featuredProductIds: ['shoe-b', 'shoe-b', 'shoe-a'] });
+        expect(res.status).toBe(200);
+        expect(res.body.settings.featuredProductIds).toEqual(picked);
+
+        const seen = await request(app).get('/api/settings');
+        expect(seen.body.featuredProductIds).toEqual(picked);
+      } finally {
+        await request(app)
+          .put('/api/admin/settings')
+          .set(auth(adminToken))
+          .send({ featuredProductIds: before.featuredProductIds ?? [] });
+      }
+    });
   });
 });

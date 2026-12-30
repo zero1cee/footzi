@@ -40,6 +40,8 @@ export interface IShopSettings {
   codEnabled: boolean;
   /** Live visual appearance of the customer storefront. */
   storefrontTheme: StorefrontTheme;
+  /** Optional ordered list of product IDs featured in the homepage Curated Collection (especially mobile/tablet). */
+  featuredProductIds: string[];
   announcement: IAnnouncement;
   /** Legal / tax registration fields displayed on printable GST invoices and footer notices. */
   billing: IBillingEntity;
@@ -61,6 +63,7 @@ const SettingSchema = new Schema<ISetting>(
     returnWindowDays: { type: Number, min: 1, max: 60 },
     codEnabled: { type: Boolean },
     storefrontTheme: { type: String, enum: ['bento', 'dark_drop', 'classic'] },
+    featuredProductIds: { type: [String], default: undefined },
     announcement: {
       enabled: { type: Boolean },
       label: { type: String, maxlength: 40 },

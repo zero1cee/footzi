@@ -173,13 +173,20 @@ const V62HeroShowcaseCard: React.FC<ShowcaseProps> = ({ variant, shoes }) => {
 };
 
 export const HeroSection: React.FC = () => {
-  const { freeShippingThreshold, returnWindowDays, storefrontTheme } = useSettingsStore((s) => s.settings);
+  const { freeShippingThreshold, returnWindowDays, storefrontTheme, featuredProductIds } = useSettingsStore((s) => s.settings);
   const { data } = useProducts({ limit: 100 });
 
   const activeProducts = data?.products ?? [];
   const featuredShoe =
-    activeProducts.find((p) => p.slug === 'agra-belgravia-penny-loafer') || activeProducts[0];
+    (featuredProductIds?.[0]
+      ? activeProducts.find((p) => (p.id || (p as any)._id) === featuredProductIds[0])
+      : undefined) ||
+    activeProducts.find((p) => p.slug === 'agra-belgravia-penny-loafer') ||
+    activeProducts[0];
   const secondaryShoe =
+    (featuredProductIds?.[1]
+      ? activeProducts.find((p) => (p.id || (p as any)._id) === featuredProductIds[1] && p.id !== featuredShoe?.id)
+      : undefined) ||
     activeProducts.find((p) => p.slug === 'monolith-minimalist-court-sneaker' && p.id !== featuredShoe?.id) ||
     activeProducts.find((p) => p.category === 'Sneakers' && p.id !== featuredShoe?.id) ||
     activeProducts.find((p) => p.id !== featuredShoe?.id);

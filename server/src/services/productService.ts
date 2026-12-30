@@ -9,6 +9,8 @@ import { Cart } from '../models/Cart.js';
 import { PurchaseOrder } from '../models/PurchaseOrder.js';
 import { StockTransfer } from '../models/StockTransfer.js';
 import { ReturnRequest } from '../models/ReturnRequest.js';
+import { Setting } from '../models/Setting.js';
+import { settingsService } from './settingsService.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { cacheService } from '../utils/cache.js';
 import { locationInventoryService, AuditActor } from './locationInventoryService.js';
@@ -388,6 +390,10 @@ export class ProductService {
 
     product.isActive = !product.isActive;
     await product.save();
+    if (!product.isActive) {
+      await Setting.updateOne({ key: 'shop' }, { $pull: { featuredProductIds: product._id.toString() } });
+      settingsService.clearCache();
+    }
     cacheService.invalidatePrefix('products:');
     return product;
   }
@@ -438,10 +444,12 @@ export class ProductService {
         LocationInventory.deleteMany({ product: product._id }, session ? { session } : undefined),
         StockAlert.deleteMany({ product: product._id }, session ? { session } : undefined),
         User.updateMany({ wishlist: product._id }, { $pull: { wishlist: product._id } }, session ? { session } : undefined),
+        Setting.updateOne({ key: 'shop' }, { $pull: { featuredProductIds: product._id.toString() } }, session ? { session } : undefined),
         Product.deleteOne({ _id: product._id }, session ? { session } : undefined),
       ]);
     });
 
+    settingsService.clearCache();
     cacheService.invalidatePrefix('products:');
     return true;
   }

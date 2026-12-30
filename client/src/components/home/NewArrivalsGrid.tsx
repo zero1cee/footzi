@@ -28,6 +28,7 @@ export const NewArrivalsGrid: React.FC = () => {
   const [filters, setFilters] = useState<CuratedFiltersState>(EMPTY_CURATED_FILTERS);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const storefrontTheme = useSettingsStore((s) => s.settings.storefrontTheme);
+  const featuredProductIds = useSettingsStore((s) => s.settings.featuredProductIds);
   const isV62 = storefrontTheme !== 'classic';
 
   // Share the homepage catalog query with HeroSection & FeaturedCollections so
@@ -103,7 +104,39 @@ export const NewArrivalsGrid: React.FC = () => {
     return sorted;
   }, [allProducts, selectedCategory, filters]);
 
-  const displayedProducts = useMemo(() => filteredProducts.slice(0, 12), [filteredProducts]);
+  const { displayedProducts, customMobileLimit } = useMemo(() => {
+    const customIds = Array.from(new Set((featuredProductIds ?? []).filter(Boolean))).slice(0, 8);
+    const isDefaultView =
+      selectedCategory === 'All' &&
+      filters.sort === 'featured' &&
+      filters.minPrice === undefined &&
+      filters.maxPrice === undefined &&
+      filters.sizes.length === 0 &&
+      filters.brands.length === 0 &&
+      filters.colors.length === 0 &&
+      filters.minDiscount === undefined &&
+      filters.minRating === undefined &&
+      !filters.inStockOnly;
+
+    if (isDefaultView && customIds.length > 0) {
+      const byId = new Map(filteredProducts.map((p) => [p.id || (p as any)._id, p]));
+      const picked = customIds
+        .map((id) => byId.get(id))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p));
+      if (picked.length > 0) {
+        const pickedSet = new Set(picked.map((p) => p.id || (p as any)._id));
+        const rest = filteredProducts.filter((p) => !pickedSet.has(p.id || (p as any)._id));
+        return {
+          displayedProducts: [...picked, ...rest].slice(0, 12),
+          customMobileLimit: Math.min(8, picked.length),
+        };
+      }
+    }
+    return {
+      displayedProducts: filteredProducts.slice(0, 12),
+      customMobileLimit: 8,
+    };
+  }, [filteredProducts, featuredProductIds, selectedCategory, filters]);
 
   const activeFilterCount =
     (filters.minPrice !== undefined || filters.maxPrice !== undefined ? 1 : 0) +
@@ -374,7 +407,7 @@ export const NewArrivalsGrid: React.FC = () => {
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 lg:gap-8">
             {displayedProducts.map((product, index) => (
-              <div key={product.id || product.slug} className={index >= 8 ? 'hidden lg:flex' : 'flex'}>
+              <div key={product.id || product.slug} className={index >= customMobileLimit ? 'hidden lg:flex' : 'flex'}>
                 <ProductCard product={product} compactMobile priority={index < 2} className="w-full" />
               </div>
             ))}

@@ -9,8 +9,9 @@ import { PincodeEstimator } from '../components/ui/PincodeEstimator';
 import { CheckoutPage } from '../pages/CheckoutPage';
 import { OrderReceiptPage } from '../pages/OrderReceiptPage';
 import { HeroSection } from '../components/home/HeroSection';
+import { NewArrivalsGrid } from '../components/home/NewArrivalsGrid';
 import { MainLayout } from '../layouts/MainLayout';
-import { DEFAULT_SETTINGS, THEME_STORAGE_KEY, useSettingsStore } from '../store/useSettingsStore';
+import { DEFAULT_SETTINGS, FEATURED_SHOES_STORAGE_KEY, THEME_STORAGE_KEY, useSettingsStore } from '../store/useSettingsStore';
 import { useCartStore } from '../store/useCartStore';
 import { MOCK_PRODUCTS } from '../data/mockProducts';
 
@@ -268,6 +269,49 @@ describe('shop settings on the storefront and in the admin', () => {
         </QueryClientProvider>
       );
       expect(container.querySelector('.theme-v62')).not.toBeInTheDocument();
+    });
+
+    it('lets admins pick and reorder existing shoes for the homepage Curated Collection', async () => {
+      const onMessage = vi.fn();
+      const pool = MOCK_PRODUCTS.slice(0, 4);
+      const savedIds = [pool[2].id, pool[0].id];
+      fetchMock
+        .mockResolvedValueOnce(ok({ ...stored, featuredProductIds: ['stale-archived-id'] }))
+        .mockResolvedValueOnce(ok({ products: pool, total: pool.length, page: 1, totalPages: 1 }))
+        .mockResolvedValueOnce(ok({ message: 'Settings saved.', settings: { ...stored, featuredProductIds: savedIds } }));
+
+      const { unmount } = render(<SettingsPanel token="secret" isReadOnly={false} onMessage={onMessage} />);
+      fireEvent.click(await screen.findByRole('button', { name: /choose shoes/i }));
+
+      // Stale archived ID is flagged and cleared in one click
+      fireEvent.click(await screen.findByRole('button', { name: /remove 1 unavailable/i }));
+
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(pool[0].name, 'i') }));
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(pool[2].name, 'i') }));
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`move ${pool[2].name} up`, 'i') }));
+      expect(screen.getByText(/unsaved changes/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
+      await waitFor(() => expect(onMessage).toHaveBeenCalled());
+      expect(JSON.parse(fetchMock.mock.calls[2][1].body).featuredProductIds).toEqual(savedIds);
+      expect(useSettingsStore.getState().settings.featuredProductIds).toEqual(savedIds);
+      expect(JSON.parse(localStorage.getItem(FEATURED_SHOES_STORAGE_KEY) || '[]')).toEqual(savedIds);
+      unmount();
+
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      fetchMock.mockResolvedValue(ok({ products: pool, total: pool.length, page: 1, totalPages: 1 }));
+      render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <NewArrivalsGrid />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      const headings = await screen.findAllByRole('heading', { level: 3 });
+      expect(headings[0]).toHaveTextContent(pool[2].name);
+      expect(headings[1]).toHaveTextContent(pool[0].name);
+      expect(headings[0].closest('div.flex')).not.toHaveClass('hidden');
+      expect(headings[2].closest('div.hidden')).toHaveClass('lg:flex');
     });
 
     it('updates statutory billing entity details in Admin Settings and reflects them on OrderReceiptPage', async () => {
