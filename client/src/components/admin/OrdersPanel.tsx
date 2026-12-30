@@ -154,32 +154,32 @@ export const OrdersPanel: React.FC<Props> = ({
   };
 
   return (
-    <div className="bg-white p-6 sm:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-5">
+    <div className="bg-white p-4 sm:p-6 lg:p-8 rounded-[24px] border border-[#E5E8E3]/80 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#ECEEEB] pb-4">
         <div>
           <h3 className="text-lg font-semibold text-[#181A18]">Customer Orders {data ? `(${data.total})` : ''}</h3>
           <p className="text-xs text-charcoal-500 mt-0.5">Search by order number, customer name or email. Open a row for the full picture.</p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
           <form
-            className="flex gap-2"
+            className="flex gap-2 w-full sm:w-auto"
             onSubmit={(e) => {
               e.preventDefault();
               setPage(1);
               setSubmittedSearch(search.trim());
             }}
           >
-            <div className="relative">
+            <div className="relative flex-1 min-w-0">
               <input
                 aria-label="Search orders"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search orders"
-                className="bg-ivory-50 border border-ivory-300 pl-8 pr-3 py-2 text-xs rounded-xs focus:outline-none focus:border-charcoal-900 w-56"
+                className="bg-ivory-50 border border-ivory-300 pl-8 pr-3 py-2 text-xs rounded-xs focus:outline-none focus:border-charcoal-900 w-full sm:w-56"
               />
-              <Search className="w-3.5 h-3.5 text-charcoal-400 absolute left-2.5 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-charcoal-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
-            <Button type="submit" variant="secondary" size="sm">Search</Button>
+            <Button type="submit" variant="secondary" size="sm" className="shrink-0">Search</Button>
           </form>
           <select
             aria-label="Filter by status"
@@ -225,59 +225,76 @@ export const OrdersPanel: React.FC<Props> = ({
           const open = openId === order._id;
           return (
             <div key={order._id}>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 sm:gap-3">
                 <button
                   onClick={() => toggleExpand(order._id)}
                   aria-expanded={open}
-                  className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left hover:bg-ivory-50/60 px-1"
+                  className="flex-1 min-w-0 flex flex-wrap md:flex-nowrap items-center gap-x-2.5 md:gap-x-3 gap-y-1.5 py-3 text-left hover:bg-ivory-50/60 px-1 rounded-lg transition-colors"
                 >
-                  {open ? <ChevronDown className="w-4 h-4 text-charcoal-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-charcoal-400 shrink-0" />}
-                  <span className="font-mono text-xs font-bold text-charcoal-900 w-36 shrink-0">#{order.orderNumber}</span>
-                  <span className="text-xs text-charcoal-600 flex-1 truncate">{order.customerName}</span>
-                  <span className="text-[11px] text-charcoal-400 hidden md:block w-40">{when(order.createdAt)}</span>
+                  <span className="order-1 shrink-0">
+                    {open ? <ChevronDown className="w-4 h-4 text-charcoal-400" /> : <ChevronRight className="w-4 h-4 text-charcoal-400" />}
+                  </span>
+                  <span className="order-2 font-mono text-xs font-bold text-charcoal-900 md:w-36 shrink-0">#{order.orderNumber}</span>
+                  <span className="order-3 md:order-7 ml-auto md:ml-0 text-xs font-semibold text-charcoal-900 md:w-20 md:text-right shrink-0">{formatINR(order.total)}</span>
+                  <span className="order-3 basis-full h-0 md:hidden" aria-hidden="true" />
+                  <span className="order-4 md:order-3 text-[11px] md:text-xs text-charcoal-600 pl-6 md:pl-0 flex-1 min-w-0 truncate">{order.customerName}</span>
+                  <span className="hidden md:block md:order-4 text-[11px] text-charcoal-400 md:w-40 shrink-0">{when(order.createdAt)}</span>
                   {order.fulfillmentLocationCode && (
-                    <Badge variant="outline" className="hidden sm:inline-flex font-mono text-[10px]">
+                    <Badge variant="outline" className="hidden sm:inline-flex order-5 font-mono text-[10px] shrink-0">
                       {order.fulfillmentLocationCode}
                     </Badge>
                   )}
-                  <Badge variant="sand">{label(order.orderStatus)}</Badge>
-                  <span className="text-xs font-semibold text-charcoal-900 w-20 text-right">{formatINR(order.total)}</span>
-                  {needsRefund(order) && <Badge variant="outline">Refund due</Badge>}
-                </button>
-                <div className="shrink-0 pr-1">
-                  {confirmDeleteId === order._id ? (
-                    <span className="inline-flex items-center gap-2 text-[11px] text-red-700">
-                      Delete?
-                      <button
-                        type="button"
-                        onClick={() => void removeOrder(order)}
-                        disabled={deletingId === order._id}
-                        className="font-semibold underline disabled:opacity-50"
-                      >
-                        {deletingId === order._id ? 'Deleting…' : 'Confirm'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="text-charcoal-600 underline"
-                      >
-                        Cancel
-                      </button>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(order._id)}
-                      disabled={isReadOnly || !allowDelete}
-                      className="p-1.5 hover:bg-red-50 text-charcoal-400 hover:text-red-700 rounded-xs transition-colors disabled:opacity-40"
-                      title={allowDelete ? 'Delete order' : 'Owner role required to delete orders'}
-                      aria-label="Delete order"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                  <Badge variant="sand" className="order-6 text-[10px] px-2 py-0.5 md:px-2.5 shrink-0">{label(order.orderStatus)}</Badge>
+                  {needsRefund(order) && (
+                    <Badge variant="outline" className="order-7 md:order-8 text-[10px] px-2 py-0.5 shrink-0">Refund due</Badge>
                   )}
+                </button>
+                <div className="shrink-0 pl-1">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(confirmDeleteId === order._id ? null : order._id)}
+                    disabled={isReadOnly || !allowDelete}
+                    className={`p-2 rounded-lg transition-colors disabled:opacity-40 ${
+                      confirmDeleteId === order._id
+                        ? 'bg-red-50 text-red-700'
+                        : 'hover:bg-red-50 text-charcoal-400 hover:text-red-700'
+                    }`}
+                    title={allowDelete ? 'Delete order' : 'Owner role required to delete orders'}
+                    aria-label="Delete order"
+                    aria-expanded={confirmDeleteId === order._id}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
+
+              {confirmDeleteId === order._id && (
+                <div
+                  role="alert"
+                  className="mb-3 mx-1 px-3 py-2.5 bg-red-50 border border-red-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-red-900"
+                >
+                  <span className="font-medium">
+                    Delete order <span className="font-mono font-bold">#{order.orderNumber}</span>?
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void removeOrder(order)}
+                      disabled={deletingId === order._id}
+                      className="px-3 py-1 rounded-full bg-red-700 text-white font-semibold hover:bg-red-800 disabled:opacity-50 transition-colors"
+                    >
+                      {deletingId === order._id ? 'Deleting…' : 'Confirm'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="px-3 py-1 rounded-full border border-red-200 bg-white text-charcoal-700 font-medium hover:bg-ivory-100 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {open && (() => {
                 const extra = detailCache[order._id];
@@ -286,7 +303,7 @@ export const OrdersPanel: React.FC<Props> = ({
                 const orderReturns = extra?.returns || [];
                 const canCancel = !['cancelled', 'delivered', 'returned'].includes(fullOrder.orderStatus);
                 return (
-                <div className="pb-5 pl-8 pr-2 grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
+                <div className="pb-5 pl-3 sm:pl-8 pr-1 sm:pr-2 grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
                   <div className="space-y-2">
                     <h4 className="uppercase tracking-widest text-[10px] font-bold text-charcoal-700">Items</h4>
                     {fullOrder.items.map((item: any) => (
