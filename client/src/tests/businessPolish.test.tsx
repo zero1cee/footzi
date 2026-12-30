@@ -394,6 +394,7 @@ describe('Business-Ready Storefront UI/UX Audit & Polish', () => {
     expect(screen.getByText('Catalog Breakdown')).toBeInTheDocument();
     expect(screen.getByText('Last Transaction')).toBeInTheDocument();
     expect(screen.getByText(/FTZ-AGR-771122/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mobile/Tablet View' })).toBeInTheDocument();
 
     // Quick search jumps straight to Orders view with query
     fireEvent.change(screen.getByLabelText(/quick search orders/i), { target: { value: 'FTZ-AGR-771122' } });

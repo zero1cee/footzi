@@ -8,6 +8,7 @@ export type AdminTab =
   | 'suppliers'
   | 'suppliers_dropship'
   | 'products'
+  | 'mobile_view'
   | 'customers'
   | 'sales'
   | 'coupons'

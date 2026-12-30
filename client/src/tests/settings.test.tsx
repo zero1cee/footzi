@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnnouncementBar } from '../components/common/AnnouncementBar';
 import { SettingsPanel } from '../components/admin/SettingsPanel';
+import { MobileTabletViewPanel } from '../components/admin/MobileTabletViewPanel';
 import { PincodeEstimator } from '../components/ui/PincodeEstimator';
 import { CheckoutPage } from '../pages/CheckoutPage';
 import { OrderReceiptPage } from '../pages/OrderReceiptPage';
@@ -271,7 +272,7 @@ describe('shop settings on the storefront and in the admin', () => {
       expect(container.querySelector('.theme-v62')).not.toBeInTheDocument();
     });
 
-    it('lets admins pick and reorder existing shoes for the homepage Curated Collection', async () => {
+    it('lets admins pick and reorder existing shoes in MobileTabletViewPanel (separate from Settings)', async () => {
       const onMessage = vi.fn();
       const pool = MOCK_PRODUCTS.slice(0, 4);
       const savedIds = [pool[2].id, pool[0].id];
@@ -289,10 +290,13 @@ describe('shop settings on the storefront and in the admin', () => {
         .mockResolvedValueOnce(ok({ products: [pool[1]], total: 1, page: 1, totalPages: 1 }))
         .mockResolvedValueOnce(ok({ message: 'Settings saved.', settings: { ...serverSettings, featuredProductIds: savedIds } }));
 
-      const { unmount } = render(<SettingsPanel token="secret" isReadOnly={false} onMessage={onMessage} />);
-      fireEvent.click(await screen.findByRole('button', { name: /choose shoes/i }));
+      const { unmount } = render(
+        <MemoryRouter>
+          <MobileTabletViewPanel token="secret" isReadOnly={false} onMessage={onMessage} />
+        </MemoryRouter>
+      );
 
-      // Wait for initial catalog to load, remove unavailable? Here total=120 > loaded=4 so unavailable stays hidden until known
+      expect(await screen.findByRole('heading', { name: 'Mobile/Tablet View' })).toBeInTheDocument();
       fireEvent.click(await screen.findByRole('button', { name: new RegExp(pool[0].name, 'i') }));
       fireEvent.click(screen.getByRole('button', { name: new RegExp(pool[2].name, 'i') }));
       fireEvent.click(screen.getByRole('button', { name: /remove stale-archived-id from homepage/i }));
@@ -307,9 +311,9 @@ describe('shop settings on the storefront and in the admin', () => {
 
       expect(screen.getByText(/unsaved changes/i)).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
+      fireEvent.click(screen.getByRole('button', { name: /save layout/i }));
       await waitFor(() => expect(onMessage).toHaveBeenCalled());
-      expect(JSON.parse(fetchMock.mock.calls[3][1].body).featuredProductIds).toEqual(savedIds);
+      expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ featuredProductIds: savedIds });
       expect(useSettingsStore.getState().settings.featuredProductIds).toEqual(savedIds);
       expect(useSettingsStore.getState().settings.turnstileSiteKey).toBe('cf-live-key');
       expect(useSettingsStore.getState().settings.socialLinks).toEqual(['https://www.instagram.com/footzi.in/']);

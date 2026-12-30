@@ -19,6 +19,7 @@ import {
   Shield,
   ShieldAlert,
   ShoppingBag,
+  Smartphone,
   Tag,
   Truck,
   Users,
@@ -32,6 +33,7 @@ import { CouponsPanel } from '@/components/admin/CouponsPanel';
 import { SalesPanel } from '@/components/admin/SalesPanel';
 import { CustomersPanel } from '@/components/admin/CustomersPanel';
 import { SettingsPanel } from '@/components/admin/SettingsPanel';
+import { MobileTabletViewPanel } from '@/components/admin/MobileTabletViewPanel';
 import { ProductEditor } from '@/components/admin/ProductEditor';
 import { OverviewAnalyticsGrid, OverviewDateFilter } from '@/components/admin/OverviewAnalyticsGrid';
 import { InventoryPanel } from '@/components/admin/InventoryPanel';
@@ -59,6 +61,7 @@ const VALID_TABS: ReadonlySet<AdminTab> = new Set([
   'suppliers',
   'suppliers_dropship',
   'products',
+  'mobile_view',
   'customers',
   'sales',
   'coupons',
@@ -77,6 +80,7 @@ const TAB_TITLES: Record<AdminTab, string> = {
   suppliers: 'Supplier Directory',
   suppliers_dropship: 'Agra Dropship Queue',
   products: 'Footwear Catalog',
+  mobile_view: 'Mobile/Tablet View',
   customers: 'Customers',
   sales: 'Sales & Reports',
   coupons: 'Coupons & Promotions',
@@ -95,6 +99,7 @@ const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
   suppliers: 'suppliers:read',
   suppliers_dropship: 'fulfillment:read',
   products: 'catalog:read',
+  mobile_view: 'settings:read',
   customers: 'customers:read',
   sales: 'reports:read',
   coupons: 'coupons:read',
@@ -304,6 +309,7 @@ export const AdminDashboardPage: React.FC = () => {
       group: 'Merchandising & Insights',
       items: [
         { id: 'products', label: `Catalog (${productsList.length})`, icon: Layers },
+        { id: 'mobile_view', label: 'Mobile/Tablet View', icon: Smartphone },
         { id: 'customers', label: 'Customers', icon: Users },
         { id: 'sales', label: 'Sales & Reports', icon: BarChart3 },
         { id: 'coupons', label: 'Coupons', icon: Tag },
@@ -711,6 +717,14 @@ export const AdminDashboardPage: React.FC = () => {
                   onEditProduct={setEditingProduct}
                   onCreateProduct={() => setIsCreatingProduct(true)}
                   onRefreshAll={() => fetchAdminData()}
+                  onMessage={flash}
+                />
+              )}
+
+              {activeTab === 'mobile_view' && (
+                <MobileTabletViewPanel
+                  token={activeToken}
+                  isReadOnly={isReadOnly || !hasPermission(userRole, 'settings:write')}
                   onMessage={flash}
                 />
               )}
