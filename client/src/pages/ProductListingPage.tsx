@@ -6,6 +6,7 @@ import {
   X,
   Filter,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import { ShoeSize } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { getTopShoeLabels } from '@/lib/utils';
 
 const CATEGORIES = ['All', 'Sports', 'Sneakers', 'Oxfords', 'Boots', 'Slip-ons'];
 const CATEGORY_META: Record<string, { title: string; description: string }> = {
@@ -46,49 +48,6 @@ const CATEGORY_META: Record<string, { title: string; description: string }> = {
 };
 const BRANDS = ['All', 'Footzi Atelier', 'Footzi Studio', 'Footzi Performance'];
 const SIZES: ShoeSize[] = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
-
-const MULTI_WORD_LABELS = [
-  'RED TAPE',
-  'SOULED STORE',
-  'NEW BALANCE',
-  'UNDER ARMOUR',
-  'HUSH PUPPIES',
-  'LEE COOPER',
-  'LOUIS PHILIPPE',
-  'VAN HEUSEN',
-  'US POLO',
-  'U.S. POLO',
-];
-
-function extractShoeLabel(rawName: string): string | null {
-  const cleaned = rawName.trim().replace(/^the\s+/i, '');
-  if (!cleaned) return null;
-  const upper = cleaned.toUpperCase();
-  const multi = MULTI_WORD_LABELS.find((prefix) => upper === prefix || upper.startsWith(`${prefix} `) || upper.startsWith(`${prefix}:`));
-  if (multi) {
-    return cleaned.slice(0, multi.length).trim();
-  }
-  const firstWord = cleaned.split(/\s+/)[0]?.replace(/[:\-–—,.]+$/g, '');
-  return firstWord && firstWord.length >= 2 ? firstWord : null;
-}
-
-function getTopShoeLabels(products: { name: string }[], limit = 5): { label: string; count: number }[] {
-  const buckets = new Map<string, { label: string; count: number }>();
-  for (const p of products) {
-    const label = extractShoeLabel(p.name);
-    if (!label) continue;
-    const key = label.toUpperCase();
-    const existing = buckets.get(key);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      buckets.set(key, { label, count: 1 });
-    }
-  }
-  return [...buckets.values()]
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
-    .slice(0, limit);
-}
 
 export const ProductListingPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -249,16 +208,28 @@ export const ProductListingPage: React.FC = () => {
                 <Filter className="w-3.5 h-3.5" /> Filters
               </button>
 
-              <div className="flex items-center gap-2 bg-white border border-ivory-300 px-3 py-1.5 rounded-xs shadow-sm">
-                <ArrowUpDown className="w-3.5 h-3.5 text-charcoal-400" />
+              <div className="relative inline-flex items-center gap-1.5 bg-white border border-ivory-300 px-3 py-2 rounded-xs shadow-sm text-xs font-medium text-charcoal-900">
+                <ArrowUpDown className="w-3.5 h-3.5 text-charcoal-400 shrink-0" aria-hidden="true" />
                 <span className="text-[11px] uppercase tracking-wider text-charcoal-500 hidden sm:inline">
                   Sort:
                 </span>
+                <span className="whitespace-nowrap">
+                  {sortBy === 'price-asc'
+                    ? 'Price: Low to High'
+                    : sortBy === 'price-desc'
+                      ? 'Price: High to Low'
+                      : sortBy === 'rating'
+                        ? 'Highest Rated'
+                        : sortBy === 'newest'
+                          ? 'Newest Releases'
+                          : 'Featured Edit'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-charcoal-500 shrink-0" aria-hidden="true" />
                 <select
                   value={sortBy}
                   onChange={(e) => updateParam('sort', e.target.value)}
                   aria-label="Sort products"
-                  className="bg-transparent text-xs font-medium text-charcoal-900 focus:outline-none cursor-pointer"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 >
                   <option value="featured">Featured Edit</option>
                   <option value="price-asc">Price: Low to High</option>

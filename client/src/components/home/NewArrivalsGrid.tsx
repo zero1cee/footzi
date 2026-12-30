@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpDown, Loader2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, ChevronDown, Loader2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { Button } from '@/components/ui/Button';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import { extractShoeLabel, getTopShoeLabels } from '@/lib/utils';
 import {
   CuratedFilterSheet,
   CuratedFiltersState,
@@ -37,25 +38,8 @@ export const NewArrivalsGrid: React.FC = () => {
 
   const allProducts = data ? data.products ?? [] : [];
 
-  // Derive brands and colors dynamically from live catalog products
-  const { availableBrands, availableColors } = useMemo(() => {
-    const brandSet = new Set<string>();
-    const colorMap = new Map<string, string>();
-    for (const p of allProducts) {
-      if (p.brand) brandSet.add(p.brand);
-      for (const c of p.colors ?? []) {
-        if (c.name && !colorMap.has(c.name)) {
-          colorMap.set(c.name, c.hex || '#181A18');
-        }
-      }
-    }
-    return {
-      availableBrands: Array.from(brandSet).sort((a, b) => a.localeCompare(b)),
-      availableColors: Array.from(colorMap.entries())
-        .map(([name, hex]) => ({ name, hex }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    };
-  }, [allProducts]);
+  // Derive top 5 Popular Brands dynamically from live catalog product names (synced with /shop)
+  const popularBrands = useMemo(() => getTopShoeLabels(allProducts, 5), [allProducts]);
 
   // Apply category, Flipkart-style filters, and sorting instantaneously
   const filteredProducts = useMemo(() => {
@@ -79,7 +63,12 @@ export const NewArrivalsGrid: React.FC = () => {
       list = list.filter((p) => p.variants?.some((v) => v.stock > 0));
     }
     if (filters.brands.length > 0) {
-      list = list.filter((p) => filters.brands.includes(p.brand));
+      const wanted = filters.brands.map((b) => b.toLowerCase());
+      list = list.filter((p) => {
+        const prefix = extractShoeLabel(p.name)?.toLowerCase() ?? '';
+        const nameLower = p.name.toLowerCase();
+        return wanted.some((w) => prefix === w || nameLower.includes(w) || p.brand?.toLowerCase() === w);
+      });
     }
     if (filters.colors.length > 0) {
       list = list.filter((p) =>
@@ -158,7 +147,7 @@ export const NewArrivalsGrid: React.FC = () => {
     if (filters.minPrice !== undefined) q.set('minPrice', String(filters.minPrice));
     if (filters.maxPrice !== undefined) q.set('maxPrice', String(filters.maxPrice));
     if (filters.sizes.length === 1) q.set('size', filters.sizes[0]);
-    if (filters.brands.length === 1) q.set('brand', filters.brands[0]);
+    if (filters.brands.length === 1) q.set('search', filters.brands[0]);
     if (filters.colors.length === 1) q.set('color', filters.colors[0]);
     if (filters.minDiscount !== undefined) q.set('minDiscount', String(filters.minDiscount));
     if (filters.minRating !== undefined) q.set('minRating', String(filters.minRating));
@@ -247,14 +236,15 @@ export const NewArrivalsGrid: React.FC = () => {
             )}
           </button>
 
-          <label className="relative inline-flex items-center shrink-0">
-            <ArrowUpDown className="w-3.5 h-3.5 text-[#5E635D] absolute left-3 pointer-events-none" aria-hidden="true" />
-            <span className="sr-only">Sort footwear</span>
+          <div className="relative inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-medium rounded-full border border-[#DCE0D9] bg-white text-[#181A18] hover:border-[#181A18] whitespace-nowrap shrink-0 transition-colors">
+            <ArrowUpDown className="w-3.5 h-3.5 text-[#5E635D] shrink-0" aria-hidden="true" />
+            <span>{SORT_LABELS.find((opt) => opt.value === filters.sort)?.label ?? 'Featured'}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-[#5E635D] shrink-0" aria-hidden="true" />
             <select
               aria-label="Sort footwear"
               value={filters.sort}
               onChange={(e) => setFilters({ ...filters, sort: e.target.value as CuratedSort })}
-              className="pl-8 pr-6 py-1.5 sm:py-2 text-[11px] sm:text-xs font-medium rounded-full border border-[#DCE0D9] bg-white text-[#181A18] focus:outline-none focus:border-[#111311] cursor-pointer appearance-none"
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             >
               {SORT_LABELS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -262,7 +252,7 @@ export const NewArrivalsGrid: React.FC = () => {
                 </option>
               ))}
             </select>
-          </label>
+          </div>
 
           <span className="h-5 w-px bg-[#D4D9D2] shrink-0 mx-0.5" aria-hidden="true" />
 
@@ -439,8 +429,7 @@ export const NewArrivalsGrid: React.FC = () => {
         onChange={setFilters}
         onReset={resetAllFilters}
         matchCount={filteredProducts.length}
-        availableBrands={availableBrands}
-        availableColors={availableColors}
+        popularBrands={popularBrands}
         isV62={isV62}
       />
     </section>

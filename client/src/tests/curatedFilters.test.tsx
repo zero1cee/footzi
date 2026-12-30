@@ -11,7 +11,7 @@ const makeShoes = () => [
     ...MOCK_PRODUCTS[0],
     id: 'shoe-1',
     slug: 'budget-sneaker',
-    name: 'Budget Runner',
+    name: 'PUMA Budget Runner',
     category: 'Sneakers' as const,
     brand: 'PUMA',
     price: 1399,
@@ -24,7 +24,7 @@ const makeShoes = () => [
     ...MOCK_PRODUCTS[0],
     id: 'shoe-2',
     slug: 'mid-sport',
-    name: 'Mid Trainer',
+    name: 'ADIDAS Mid Trainer',
     category: 'Sports' as const,
     brand: 'ADIDAS',
     price: 2299,
@@ -37,7 +37,7 @@ const makeShoes = () => [
     ...MOCK_PRODUCTS[0],
     id: 'shoe-3',
     slug: 'premium-boot',
-    name: 'Premium Boot',
+    name: 'FOOTZI Premium Boot',
     category: 'Boots' as const,
     brand: 'FOOTZI',
     price: 4599,
@@ -73,15 +73,15 @@ describe('The Curated Collection Flipkart-style filters', () => {
     );
 
     renderGrid();
-    expect(await screen.findByText('Budget Runner')).toBeInTheDocument();
-    expect(screen.getByText('Mid Trainer')).toBeInTheDocument();
-    expect(screen.getByText('Premium Boot')).toBeInTheDocument();
+    expect(await screen.findByText('PUMA Budget Runner')).toBeInTheDocument();
+    expect(screen.getByText('ADIDAS Mid Trainer')).toBeInTheDocument();
+    expect(screen.getByText('FOOTZI Premium Boot')).toBeInTheDocument();
 
     // Quick Under ₹1,500 chip
     fireEvent.click(screen.getByRole('button', { name: 'Under ₹1,500' }));
-    expect(screen.getByText('Budget Runner')).toBeInTheDocument();
-    expect(screen.queryByText('Mid Trainer')).not.toBeInTheDocument();
-    expect(screen.queryByText('Premium Boot')).not.toBeInTheDocument();
+    expect(screen.getByText('PUMA Budget Runner')).toBeInTheDocument();
+    expect(screen.queryByText('ADIDAS Mid Trainer')).not.toBeInTheDocument();
+    expect(screen.queryByText('FOOTZI Premium Boot')).not.toBeInTheDocument();
 
     // Explore All link carries active maxPrice filter
     const exploreLink = screen.getByRole('link', { name: /Explore All Footwear Styles/i });
@@ -89,20 +89,21 @@ describe('The Curated Collection Flipkart-style filters', () => {
 
     // Clear resets back to all 3 shoes
     fireEvent.click(screen.getByRole('button', { name: /Clear/i }));
-    expect(screen.getByText('Premium Boot')).toBeInTheDocument();
+    expect(screen.getByText('FOOTZI Premium Boot')).toBeInTheDocument();
 
-    // In Stock hides Mid Trainer (stock 0)
+    // In Stock hides ADIDAS Mid Trainer (stock 0)
     fireEvent.click(screen.getByRole('button', { name: 'In Stock' }));
-    expect(screen.queryByText('Mid Trainer')).not.toBeInTheDocument();
-    expect(screen.getByText('Budget Runner')).toBeInTheDocument();
-    expect(screen.getByText('Premium Boot')).toBeInTheDocument();
+    expect(screen.queryByText('ADIDAS Mid Trainer')).not.toBeInTheDocument();
+    expect(screen.getByText('PUMA Budget Runner')).toBeInTheDocument();
+    expect(screen.getByText('FOOTZI Premium Boot')).toBeInTheDocument();
 
-    // Open full Filters modal/sheet and filter by Brand
+    // Open full Filters modal/sheet and filter by Popular Brands (synced with /shop)
     fireEvent.click(screen.getByRole('button', { name: /Open filters/i }));
     expect(screen.getByRole('dialog', { name: /Filter curated collection/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'FOOTZI' }));
-    expect(screen.queryByText('Budget Runner')).not.toBeInTheDocument();
-    expect(screen.getByText('Premium Boot')).toBeInTheDocument();
+    expect(screen.getByText('Popular Brands')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /FOOTZI\s*1/i }));
+    expect(screen.queryByText('PUMA Budget Runner')).not.toBeInTheDocument();
+    expect(screen.getByText('FOOTZI Premium Boot')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Show 1 Style/i }));
     expect(screen.queryByRole('dialog', { name: /Filter curated collection/i })).not.toBeInTheDocument();

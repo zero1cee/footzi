@@ -43,8 +43,7 @@ interface CuratedFilterSheetProps {
   onChange: (next: CuratedFiltersState) => void;
   onReset: () => void;
   matchCount: number;
-  availableBrands: string[];
-  availableColors: { name: string; hex: string }[];
+  popularBrands: { label: string; count: number }[];
   isV62: boolean;
 }
 
@@ -55,8 +54,7 @@ export const CuratedFilterSheet: React.FC<CuratedFilterSheetProps> = ({
   onChange,
   onReset,
   matchCount,
-  availableBrands,
-  availableColors,
+  popularBrands,
   isV62,
 }) => {
   const dialogRef = useDialogA11y<HTMLDivElement>(open, onClose);
@@ -292,63 +290,39 @@ export const CuratedFilterSheet: React.FC<CuratedFilterSheetProps> = ({
             </div>
           </div>
 
-          {/* Brands (dynamic from catalog) */}
-          {availableBrands.length > 0 && (
+          {/* Popular Brands (synced with /shop dynamic top-5 prefixes) */}
+          {popularBrands.length > 0 && (
             <div className="pt-4 border-t border-[#ECEEEB]">
               <p className="text-[11px] uppercase tracking-wider font-semibold text-[#181A18] mb-2.5">
-                Brand
+                Popular Brands
               </p>
               <div className="flex flex-wrap gap-2">
-                {availableBrands.map((brand) => {
-                  const active = filters.brands.includes(brand);
+                {popularBrands.map(({ label, count }) => {
+                  const active = filters.brands.some((b) => b.toLowerCase() === label.toLowerCase());
                   return (
                     <button
-                      key={brand}
+                      key={label}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => onChange({ ...filters, brands: toggleItem(filters.brands, brand) })}
-                      className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-full border transition-colors cursor-pointer ${
+                      onClick={() =>
+                        onChange({
+                          ...filters,
+                          brands: active
+                            ? filters.brands.filter((b) => b.toLowerCase() !== label.toLowerCase())
+                            : [...filters.brands, label],
+                        })
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full border transition-colors cursor-pointer ${
                         active
                           ? 'bg-[#111311] text-white border-[#111311]'
                           : 'bg-[#F6F7F5] text-[#181A18] border-[#E5E8E3] hover:border-[#181A18]'
                       }`}
                     >
                       {active && <Check className="w-3 h-3" />}
-                      {brand}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Colors (dynamic from catalog) */}
-          {availableColors.length > 0 && (
-            <div className="pt-4 border-t border-[#ECEEEB]">
-              <p className="text-[11px] uppercase tracking-wider font-semibold text-[#181A18] mb-2.5">
-                Color
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {availableColors.map((color) => {
-                  const active = filters.colors.includes(color.name);
-                  return (
-                    <button
-                      key={color.name}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onChange({ ...filters, colors: toggleItem(filters.colors, color.name) })}
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-full border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#111311] text-white border-[#111311]'
-                          : 'bg-[#F6F7F5] text-[#181A18] border-[#E5E8E3] hover:border-[#181A18]'
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full border border-black/15 shrink-0"
-                        style={{ backgroundColor: color.hex }}
-                        aria-hidden="true"
-                      />
-                      {color.name}
+                      <span>{label}</span>
+                      <span className={`text-[10px] ${active ? 'text-white/75' : 'text-[#565B55]'}`}>
+                        {count}
+                      </span>
                     </button>
                   );
                 })}

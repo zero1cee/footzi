@@ -98,6 +98,56 @@ export function isLightColor(hex: string | undefined): boolean {
   return lum > 0.65;
 }
 
+const MULTI_WORD_SHOE_LABELS = [
+  'RED TAPE',
+  'SOULED STORE',
+  'NEW BALANCE',
+  'UNDER ARMOUR',
+  'HUSH PUPPIES',
+  'LEE COOPER',
+  'LOUIS PHILIPPE',
+  'VAN HEUSEN',
+  'US POLO',
+  'U.S. POLO',
+];
+
+/** Extracts the brand/label prefix from a product name (e.g. "RED TAPE", "ADIDAS", "Neeman", "Bugatti"). */
+export function extractShoeLabel(rawName: string): string | null {
+  const cleaned = rawName.trim().replace(/^the\s+/i, '');
+  if (!cleaned) return null;
+  const upper = cleaned.toUpperCase();
+  const multi = MULTI_WORD_SHOE_LABELS.find(
+    (prefix) => upper === prefix || upper.startsWith(`${prefix} `) || upper.startsWith(`${prefix}:`)
+  );
+  if (multi) {
+    return cleaned.slice(0, multi.length).trim();
+  }
+  const firstWord = cleaned.split(/\s+/)[0]?.replace(/[:\-–—,.]+$/g, '');
+  return firstWord && firstWord.length >= 2 ? firstWord : null;
+}
+
+/** Returns the top N most common shoe label prefixes from active products, sorted by count then alphabetically. */
+export function getTopShoeLabels(
+  products: { name: string }[],
+  limit = 5
+): { label: string; count: number }[] {
+  const buckets = new Map<string, { label: string; count: number }>();
+  for (const p of products) {
+    const label = extractShoeLabel(p.name);
+    if (!label) continue;
+    const key = label.toUpperCase();
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      buckets.set(key, { label, count: 1 });
+    }
+  }
+  return [...buckets.values()]
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    .slice(0, limit);
+}
+
 export function formatINR(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
